@@ -50,24 +50,34 @@ export async function POST(request: NextRequest) {
     );
   }
   try {
-    const limit = await checkRateLimit({
-      key: getClientRateLimitIdentity(request).key,
-      action: "reports:create",
-      degradedMode: "block",
-    });
-    if (limit.degraded || limit.limited)
-      return context.respond(
-        NextResponse.json(
-          { error: "Report protection unavailable or too many reports" },
-          { status: limit.degraded ? 503 : 429, headers }
-        )
-      );
+    // Signed-out reports have only the address ceiling: many people share one
+    // mobile network address, and every report already passed the robot check.
+    const refused = async (key: string, action: string) => {
+      const limit = await checkRateLimit({ key, action, degradedMode: "block" });
+      return limit.degraded || limit.limited
+        ? NextResponse.json(
+            {
+              error: limit.degraded
+                ? "Reports are not available right now. Please try again in a few minutes."
+                : "Too many reports in a short time. Please try again later.",
+            },
+            { status: limit.degraded ? 503 : 429, headers }
+          )
+        : null;
+    };
+    const address = await refused(
+      getClientRateLimitIdentity(request).key,
+      "reports:create:address"
+    );
+    if (address) return context.respond(address);
     let actor: string | null = null;
     try {
       actor = (await context.authenticateCaller()).accountId;
     } catch (error) {
       if (!(error instanceof FoundationSessionError) || error.status === 503) throw error;
     }
+    const own = actor ? await refused(actor, "reports:create") : null;
+    if (own) return context.respond(own);
     const secret = process.env.IP_HASH_SECRET;
     if (!secret || secret.length < 32) throw new Error();
     const result = await createFoundationServiceApi().rpc("submit_frontend_report", {

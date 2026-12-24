@@ -153,6 +153,36 @@
       ]
     },
     {
+      "id": "LIM-RL-account-social-share-address",
+      "title": "Shared rate limit for \"account:social-share:address\"",
+      "value": "300 per minute, 5000 per day",
+      "category": "rate",
+      "action": "account:social-share:address",
+      "tiers": [
+        {
+          "limit": 300,
+          "ttl": 60
+        },
+        {
+          "limit": 5000,
+          "ttl": 86400
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"account:social-share:address\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-F-list_shareable_posts-withdrawn",
       "title": "internal.list_shareable_posts: a change to no after a yes stays on the staff list for 30 days",
       "value": "30 days",
@@ -8233,6 +8263,36 @@
       ]
     },
     {
+      "id": "LIM-RL-account-delete-address",
+      "title": "Shared rate limit for \"account:delete:address\"",
+      "value": "30 per minute, 50 per hour",
+      "category": "rate",
+      "action": "account:delete:address",
+      "tiers": [
+        {
+          "limit": 30,
+          "ttl": 60
+        },
+        {
+          "limit": 50,
+          "ttl": 3600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"account:delete:address\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-account-email-change",
       "title": "Shared rate limit for \"account:email-change\"",
       "value": "3 per minute, 5 per hour",
@@ -8399,6 +8459,36 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"account:posting-terms\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-account-posting-terms-address",
+      "title": "Shared rate limit for \"account:posting-terms:address\"",
+      "value": "300 per minute, 10000 per day",
+      "category": "rate",
+      "action": "account:posting-terms:address",
+      "tiers": [
+        {
+          "limit": 300,
+          "ttl": 60
+        },
+        {
+          "limit": 10000,
+          "ttl": 86400
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"account:posting-terms:address\": ["
         }
       ],
       "tests": [
@@ -8579,6 +8669,36 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"appeals:submit\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-appeals-submit-address",
+      "title": "Shared rate limit for \"appeals:submit:address\"",
+      "value": "30 per hour, 100 per day",
+      "category": "rate",
+      "action": "appeals:submit:address",
+      "tiers": [
+        {
+          "limit": 30,
+          "ttl": 3600
+        },
+        {
+          "limit": 100,
+          "ttl": 86400
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"appeals:submit:address\": ["
         }
       ],
       "tests": [
@@ -9017,6 +9137,32 @@
       ]
     },
     {
+      "id": "LIM-RL-billing-checkout-address",
+      "title": "Shared rate limit for \"billing:checkout:address\"",
+      "value": "100 per minute",
+      "category": "rate",
+      "action": "billing:checkout:address",
+      "tiers": [
+        {
+          "limit": 100,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"billing:checkout:address\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-billing-read",
       "title": "Shared rate limit for \"billing:read\"",
       "value": "60 per minute",
@@ -9073,6 +9219,36 @@
       ]
     },
     {
+      "id": "LIM-RL-business_create-address",
+      "title": "Shared rate limit for \"business_create:address\"",
+      "value": "100 per minute, 300 per hour",
+      "category": "rate",
+      "action": "business_create:address",
+      "tiers": [
+        {
+          "limit": 100,
+          "ttl": 60
+        },
+        {
+          "limit": 300,
+          "ttl": 3600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"business_create:address\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-business-verification-cipc",
       "title": "Shared rate limit for \"business-verification:cipc\"",
       "value": "5 per day",
@@ -9089,6 +9265,32 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"business-verification:cipc\": [{ limit: 5, ttl: 86400 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-business-verification-cipc-address",
+      "title": "Shared rate limit for \"business-verification:cipc:address\"",
+      "value": "50 per day",
+      "category": "rate",
+      "action": "business-verification:cipc:address",
+      "tiers": [
+        {
+          "limit": 50,
+          "ttl": 86400
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"business-verification:cipc:address\": ["
         }
       ],
       "tests": [
@@ -9119,6 +9321,36 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"business-verification:message\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-business-verification-message-address",
+      "title": "Shared rate limit for \"business-verification:message:address\"",
+      "value": "100 per 600 s, 400 per day",
+      "category": "rate",
+      "action": "business-verification:message:address",
+      "tiers": [
+        {
+          "limit": 100,
+          "ttl": 600
+        },
+        {
+          "limit": 400,
+          "ttl": 86400
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"business-verification:message:address\": ["
         }
       ],
       "tests": [
@@ -9163,6 +9395,40 @@
       ]
     },
     {
+      "id": "LIM-RL-business-verification-preview-address",
+      "title": "Shared rate limit for \"business-verification:preview:address\"",
+      "value": "100 per minute, 400 per hour, 600 per day",
+      "category": "rate",
+      "action": "business-verification:preview:address",
+      "tiers": [
+        {
+          "limit": 100,
+          "ttl": 60
+        },
+        {
+          "limit": 400,
+          "ttl": 3600
+        },
+        {
+          "limit": 600,
+          "ttl": 86400
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"business-verification:preview:address\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-business-verification-renew",
       "title": "Shared rate limit for \"business-verification:renew\"",
       "value": "5 per day",
@@ -9179,6 +9445,32 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"business-verification:renew\": [{ limit: 5, ttl: 86400 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-business-verification-renew-address",
+      "title": "Shared rate limit for \"business-verification:renew:address\"",
+      "value": "50 per day",
+      "category": "rate",
+      "action": "business-verification:renew:address",
+      "tiers": [
+        {
+          "limit": 50,
+          "ttl": 86400
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"business-verification:renew:address\": ["
         }
       ],
       "tests": [
@@ -9215,6 +9507,32 @@
       ]
     },
     {
+      "id": "LIM-RL-business-verification-seen-address",
+      "title": "Shared rate limit for \"business-verification:seen:address\"",
+      "value": "30 per day",
+      "category": "rate",
+      "action": "business-verification:seen:address",
+      "tiers": [
+        {
+          "limit": 30,
+          "ttl": 86400
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"business-verification:seen:address\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-business-verification-settings",
       "title": "Shared rate limit for \"business-verification:settings\"",
       "value": "20 per hour",
@@ -9231,6 +9549,32 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"business-verification:settings\": [{ limit: 20, ttl: 3600 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-business-verification-settings-address",
+      "title": "Shared rate limit for \"business-verification:settings:address\"",
+      "value": "200 per hour",
+      "category": "rate",
+      "action": "business-verification:settings:address",
+      "tiers": [
+        {
+          "limit": 200,
+          "ttl": 3600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"business-verification:settings:address\": ["
         }
       ],
       "tests": [
@@ -9619,6 +9963,32 @@
       ]
     },
     {
+      "id": "LIM-RL-inbox-read-address",
+      "title": "Shared rate limit for \"inbox:read:address\"",
+      "value": "600 per minute",
+      "category": "rate",
+      "action": "inbox:read:address",
+      "tiers": [
+        {
+          "limit": 600,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"inbox:read:address\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-inbox-update",
       "title": "Shared rate limit for \"inbox:update\"",
       "value": "30 per minute",
@@ -9645,6 +10015,32 @@
       ]
     },
     {
+      "id": "LIM-RL-inbox-update-address",
+      "title": "Shared rate limit for \"inbox:update:address\"",
+      "value": "300 per minute",
+      "category": "rate",
+      "action": "inbox:update:address",
+      "tiers": [
+        {
+          "limit": 300,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"inbox:update:address\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-posts-action",
       "title": "Shared rate limit for \"posts:action\"",
       "value": "30 per minute",
@@ -9661,6 +10057,32 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"posts:action\": [{ limit: 30, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-posts-action-address",
+      "title": "Shared rate limit for \"posts:action:address\"",
+      "value": "300 per minute",
+      "category": "rate",
+      "action": "posts:action:address",
+      "tiers": [
+        {
+          "limit": 300,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"posts:action:address\": ["
         }
       ],
       "tests": [
@@ -9701,6 +10123,36 @@
       ]
     },
     {
+      "id": "LIM-RL-listing_create-address",
+      "title": "Shared rate limit for \"listing_create:address\"",
+      "value": "100 per minute, 300 per hour",
+      "category": "rate",
+      "action": "listing_create:address",
+      "tiers": [
+        {
+          "limit": 100,
+          "ttl": 60
+        },
+        {
+          "limit": 300,
+          "ttl": 3600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"listing_create:address\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-media-upload",
       "title": "Shared rate limit for \"media:upload\"",
       "value": "120 per minute, 600 per hour",
@@ -9721,6 +10173,36 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"media:upload\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-media-upload-address",
+      "title": "Shared rate limit for \"media:upload:address\"",
+      "value": "1200 per minute, 6000 per hour",
+      "category": "rate",
+      "action": "media:upload:address",
+      "tiers": [
+        {
+          "limit": 1200,
+          "ttl": 60
+        },
+        {
+          "limit": 6000,
+          "ttl": 3600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"media:upload:address\": ["
         }
       ],
       "tests": [
@@ -9761,6 +10243,36 @@
       ]
     },
     {
+      "id": "LIM-RL-organisation-apply-address",
+      "title": "Shared rate limit for \"organisation:apply:address\"",
+      "value": "50 per minute, 200 per day",
+      "category": "rate",
+      "action": "organisation:apply:address",
+      "tiers": [
+        {
+          "limit": 50,
+          "ttl": 60
+        },
+        {
+          "limit": 200,
+          "ttl": 86400
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"organisation:apply:address\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-organisation-invite",
       "title": "Shared rate limit for \"organisation:invite\"",
       "value": "5 per minute, 20 per hour",
@@ -9791,6 +10303,36 @@
       ]
     },
     {
+      "id": "LIM-RL-organisation-invite-address",
+      "title": "Shared rate limit for \"organisation:invite:address\"",
+      "value": "50 per minute, 200 per hour",
+      "category": "rate",
+      "action": "organisation:invite:address",
+      "tiers": [
+        {
+          "limit": 50,
+          "ttl": 60
+        },
+        {
+          "limit": 200,
+          "ttl": 3600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"organisation:invite:address\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-organisation-manage",
       "title": "Shared rate limit for \"organisation:manage\"",
       "value": "30 per minute",
@@ -9807,6 +10349,32 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"organisation:manage\": [{ limit: 30, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-organisation-manage-address",
+      "title": "Shared rate limit for \"organisation:manage:address\"",
+      "value": "300 per minute",
+      "category": "rate",
+      "action": "organisation:manage:address",
+      "tiers": [
+        {
+          "limit": 300,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"organisation:manage:address\": ["
         }
       ],
       "tests": [
@@ -9859,6 +10427,32 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"organisation:read\": [{ limit: 60, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-organisation-read-address",
+      "title": "Shared rate limit for \"organisation:read:address\"",
+      "value": "600 per minute",
+      "category": "rate",
+      "action": "organisation:read:address",
+      "tiers": [
+        {
+          "limit": 600,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"organisation:read:address\": ["
         }
       ],
       "tests": [
@@ -10127,6 +10721,36 @@
       ]
     },
     {
+      "id": "LIM-RL-partner-code-address",
+      "title": "Shared rate limit for \"partner:code:address\"",
+      "value": "50 per minute, 200 per day",
+      "category": "rate",
+      "action": "partner:code:address",
+      "tiers": [
+        {
+          "limit": 50,
+          "ttl": 60
+        },
+        {
+          "limit": 200,
+          "ttl": 86400
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"partner:code:address\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-partner-agreement",
       "title": "Shared rate limit for \"partner:agreement\"",
       "value": "10 per hour",
@@ -10179,6 +10803,32 @@
       ]
     },
     {
+      "id": "LIM-RL-profile-avatar-address",
+      "title": "Shared rate limit for \"profile:avatar:address\"",
+      "value": "50 per minute",
+      "category": "rate",
+      "action": "profile:avatar:address",
+      "tiers": [
+        {
+          "limit": 50,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"profile:avatar:address\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-profile-avatar-read",
       "title": "Shared rate limit for \"profile:avatar:read\"",
       "value": "120 per minute",
@@ -10205,6 +10855,32 @@
       ]
     },
     {
+      "id": "LIM-RL-profile-avatar-read-address",
+      "title": "Shared rate limit for \"profile:avatar:read:address\"",
+      "value": "1200 per minute",
+      "category": "rate",
+      "action": "profile:avatar:read:address",
+      "tiers": [
+        {
+          "limit": 1200,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"profile:avatar:read:address\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-profile-update",
       "title": "Shared rate limit for \"profile:update\"",
       "value": "10 per minute",
@@ -10221,6 +10897,32 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"profile:update\": [{ limit: 10, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-profile-update-address",
+      "title": "Shared rate limit for \"profile:update:address\"",
+      "value": "100 per minute",
+      "category": "rate",
+      "action": "profile:update:address",
+      "tiers": [
+        {
+          "limit": 100,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"profile:update:address\": ["
         }
       ],
       "tests": [
@@ -10261,6 +10963,36 @@
       ]
     },
     {
+      "id": "LIM-RL-promotion-create-address",
+      "title": "Shared rate limit for \"promotion:create:address\"",
+      "value": "100 per minute, 300 per hour",
+      "category": "rate",
+      "action": "promotion:create:address",
+      "tiers": [
+        {
+          "limit": 100,
+          "ttl": 60
+        },
+        {
+          "limit": 300,
+          "ttl": 3600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"promotion:create:address\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-reports-create",
       "title": "Shared rate limit for \"reports:create\"",
       "value": "5 per minute, 20 per hour",
@@ -10281,6 +11013,36 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"reports:create\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-reports-create-address",
+      "title": "Shared rate limit for \"reports:create:address\"",
+      "value": "25 per minute, 100 per hour",
+      "category": "rate",
+      "action": "reports:create:address",
+      "tiers": [
+        {
+          "limit": 25,
+          "ttl": 60
+        },
+        {
+          "limit": 100,
+          "ttl": 3600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"reports:create:address\": ["
         }
       ],
       "tests": [
@@ -15999,6 +16761,36 @@
       ]
     },
     {
+      "id": "LIM-RL-listing_update-address",
+      "title": "Shared rate limit for \"listing_update:address\"",
+      "value": "1200 per minute, 3000 per hour",
+      "category": "rate",
+      "action": "listing_update:address",
+      "tiers": [
+        {
+          "limit": 1200,
+          "ttl": 60
+        },
+        {
+          "limit": 3000,
+          "ttl": 3600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"listing_update:address\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-post_templates",
       "title": "Shared rate limit for \"post_templates\"",
       "value": "60 per minute",
@@ -16015,6 +16807,32 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "post_templates: [{ limit: 60, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-post_templates-address",
+      "title": "Shared rate limit for \"post_templates:address\"",
+      "value": "600 per minute",
+      "category": "rate",
+      "action": "post_templates:address",
+      "tiers": [
+        {
+          "limit": 600,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"post_templates:address\": ["
         }
       ],
       "tests": [
@@ -16051,6 +16869,32 @@
       ]
     },
     {
+      "id": "LIM-RL-profile-read-address",
+      "title": "Shared rate limit for \"profile:read:address\"",
+      "value": "1200 per minute",
+      "category": "rate",
+      "action": "profile:read:address",
+      "tiers": [
+        {
+          "limit": 1200,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"profile:read:address\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-drafts-sync",
       "title": "Shared rate limit for \"drafts:sync\"",
       "value": "60 per minute",
@@ -16067,6 +16911,32 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"drafts:sync\": [{ limit: 60, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-drafts-sync-address",
+      "title": "Shared rate limit for \"drafts:sync:address\"",
+      "value": "600 per minute",
+      "category": "rate",
+      "action": "drafts:sync:address",
+      "tiers": [
+        {
+          "limit": 600,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"drafts:sync:address\": ["
         }
       ],
       "tests": [
@@ -16097,6 +16967,36 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"dsar:submit\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-dsar-submit-address",
+      "title": "Shared rate limit for \"dsar:submit:address\"",
+      "value": "30 per hour, 100 per day",
+      "category": "rate",
+      "action": "dsar:submit:address",
+      "tiers": [
+        {
+          "limit": 30,
+          "ttl": 3600
+        },
+        {
+          "limit": 100,
+          "ttl": 86400
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"dsar:submit:address\": ["
         }
       ],
       "tests": [
@@ -16159,6 +17059,32 @@
       ]
     },
     {
+      "id": "LIM-RL-business-verification-read-address",
+      "title": "Shared rate limit for \"business-verification:read:address\"",
+      "value": "600 per minute",
+      "category": "rate",
+      "action": "business-verification:read:address",
+      "tiers": [
+        {
+          "limit": 600,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"business-verification:read:address\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-verification-summary-read",
       "title": "Shared rate limit for \"verification-summary:read\"",
       "value": "30 per minute",
@@ -16175,6 +17101,32 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"verification-summary:read\": [{ limit: 30, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-verification-summary-read-address",
+      "title": "Shared rate limit for \"verification-summary:read:address\"",
+      "value": "300 per minute",
+      "category": "rate",
+      "action": "verification-summary:read:address",
+      "tiers": [
+        {
+          "limit": 300,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"verification-summary:read:address\": ["
         }
       ],
       "tests": [
@@ -16205,6 +17157,36 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"business-verification:withdraw\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-business-verification-withdraw-address",
+      "title": "Shared rate limit for \"business-verification:withdraw:address\"",
+      "value": "100 per minute, 300 per hour",
+      "category": "rate",
+      "action": "business-verification:withdraw:address",
+      "tiers": [
+        {
+          "limit": 100,
+          "ttl": 60
+        },
+        {
+          "limit": 300,
+          "ttl": 3600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"business-verification:withdraw:address\": ["
         }
       ],
       "tests": [
