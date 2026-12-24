@@ -123,7 +123,8 @@ for (const role of ["moderator", "governor"] as const) {
         const reply = await context.request.get(`${APP_ORIGIN}${path}`);
         expect(await reply.text()).not.toMatch(/Visits in the last 30 minutes|Most viewed posts/);
       }
-      await page.goto("/admin/growth");
+      // WebKit reports a redirect during the load as a failed goto.
+      await page.goto("/admin/growth", { waitUntil: "commit" });
       await expect(page).toHaveURL(`${APP_ORIGIN}/admin`, { timeout: 20_000 });
       await expect(page.getByRole("link", { name: /Growth|graphs/ })).toHaveCount(0);
     });

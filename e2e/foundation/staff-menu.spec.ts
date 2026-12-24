@@ -248,8 +248,12 @@ for (const who of ROLES) {
         const others = ADMIN_NAV.filter(({ href, flag }) => !flag && !own.has(href));
         expect(others.length).toBeGreaterThan(5);
         for (const { href } of others) {
-          await page.goto(href);
-          await expect(page, href).toHaveURL(`${APP_ORIGIN}/admin`, { timeout: 20_000 });
+          // The redirect can start before the page has loaded, and WebKit reports
+          // that as a failed goto. A tab each keeps a late redirect out of the next.
+          const tab = await context.newPage();
+          await tab.goto(href, { waitUntil: "commit" });
+          await expect(tab, href).toHaveURL(`${APP_ORIGIN}/admin`, { timeout: 20_000 });
+          await tab.close();
         }
       });
 
