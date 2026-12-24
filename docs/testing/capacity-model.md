@@ -14,21 +14,21 @@ assumptions and the speed budgets live in one file,
 
 ## Limits recorded in the repository
 
-| Limit                           | Value                    | Where it is recorded                                           |
-| ------------------------------- | ------------------------ | -------------------------------------------------------------- |
-| Emails (Resend free plan)       | 100 a day                | `docs/RUNBOOK.md` "Free-plan cost alerts"; alert at 80         |
-| Photo transformations (Images)  | 5,000 a month            | `src/lib/media/images-allowance.ts`; copies stop at 3,000      |
-| SMS codes (site-wide cap)       | 500 a day                | `private.cost_allowances` `sms_codes_day` (owner can raise it) |
-| Website requests (Workers free) | 100,000 a day            | `private.cost_allowances` `worker_requests_day`                |
-| Database size (Supabase free)   | 500 MB                   | `private.cost_allowances` `database_bytes`                     |
-| Database egress (Supabase free) | 5 GB a month             | `private.cost_allowances` `database_egress_month`              |
-| Monthly active users (Auth)     | 50,000                   | `private.cost_allowances` `monthly_active_users`               |
-| Stored files (R2 free)          | 10 GB                    | `private.cost_allowances` `object_storage_bytes`               |
-| File writes (R2 Class A)        | 1,000,000 a month        | `private.cost_allowances` `object_writes_month`                |
-| Worker CPU per request          | 30 s                     | `wrangler.toml` `[limits] cpu_ms`                              |
-| Database compute size, IO, CPU  | not recorded             | -                                                              |
-| Workers plan (free or paid)     | not recorded (see below) | `cpu_ms = 30000` is only accepted on the paid plan             |
-| Concurrent database connections | not recorded             | -                                                              |
+| Limit                           | Value                    | Where it is recorded                                                    |
+| ------------------------------- | ------------------------ | ----------------------------------------------------------------------- |
+| Emails (Resend free plan)       | 100 a day                | `docs/RUNBOOK.md` "Free-plan cost alerts"; alert at 80                  |
+| Photo transformations (Images)  | 5,000 included a month   | then US$0.50 per 1,000; copies stop at 25,000 (`IMAGES_MONTHLY_BUDGET`) |
+| SMS codes (site-wide cap)       | 500 a day                | `private.cost_allowances` `sms_codes_day` (owner can raise it)          |
+| Website requests (Workers free) | 100,000 a day            | `private.cost_allowances` `worker_requests_day`                         |
+| Database size (Supabase free)   | 500 MB                   | `private.cost_allowances` `database_bytes`                              |
+| Database egress (Supabase free) | 5 GB a month             | `private.cost_allowances` `database_egress_month`                       |
+| Monthly active users (Auth)     | 50,000                   | `private.cost_allowances` `monthly_active_users`                        |
+| Stored files (R2 free)          | 10 GB                    | `private.cost_allowances` `object_storage_bytes`                        |
+| File writes (R2 Class A)        | 1,000,000 a month        | `private.cost_allowances` `object_writes_month`                         |
+| Worker CPU per request          | 30 s                     | `wrangler.toml` `[limits] cpu_ms`                                       |
+| Database compute size, IO, CPU  | not recorded             | -                                                                       |
+| Workers plan (free or paid)     | not recorded (see below) | `cpu_ms = 30000` is only accepted on the paid plan                      |
+| Concurrent database connections | not recorded             | -                                                                       |
 
 The cost allowances are the free-plan figures written into the database at
 launch. `wrangler.toml` sets a 30 s CPU limit, which only the Workers paid plan
@@ -50,19 +50,19 @@ and its copy take 0.4 MB; a slot runs 30 days and an ended post is deleted 3
 days later (`internal.post_lifecycle_clock`), taking its photos and enquiries
 with it.
 
-| At 5x                                 | Launch     | 6 months | 12 months | Limit        |
-| ------------------------------------- | ---------- | -------- | --------- | ------------ |
-| Website requests a day                | 30,000     | 251,500  | 800,000   | 100,000/day  |
-| Requests a second, busiest moments    | 1.7        | 14       | 44        | not recorded |
-| Emails a day                          | 280        | 904      | 2,450     | 100/day      |
-| SMS codes a day                       | 225        | 225      | 225       | 500/day      |
-| Photo transformations a month         | 9,000      | 45,200   | 135,000   | 5,000/month  |
-| ... with ID photos of every sign-up   | 18,000     | 54,200   | 144,000   | 5,000/month  |
-| Photos stored (live posts)            | under 1 GB | 8.2 GB   | 24.9 GB   | 10 GB        |
-| File writes a month                   | 9,000      | 45,200   | 135,000   | 1,000,000    |
-| Members (all sign-ups so far)         | 150        | 27,450   | 54,750    | 50,000 MAU   |
-| Database size (measured, see Results) | 37 MB      | 115 MB   | 305 MB    | 500 MB       |
-| Database egress a month (no caching)  | 2.9 GB     | 24.5 GB  | 78 GB     | 5 GB/month   |
+| At 5x                                 | Launch     | 6 months | 12 months | Limit                |
+| ------------------------------------- | ---------- | -------- | --------- | -------------------- |
+| Website requests a day                | 30,000     | 251,500  | 800,000   | 100,000/day          |
+| Requests a second, busiest moments    | 1.7        | 14       | 44        | not recorded         |
+| Emails a day                          | 280        | 904      | 2,450     | 100/day              |
+| SMS codes a day                       | 225        | 225      | 225       | 500/day              |
+| Photo transformations a month         | 9,000      | 45,200   | 135,000   | 5,000/month included |
+| ... with ID photos of every sign-up   | 18,000     | 54,200   | 144,000   | 5,000/month included |
+| Photos stored (live posts)            | under 1 GB | 8.2 GB   | 24.9 GB   | 10 GB                |
+| File writes a month                   | 9,000      | 45,200   | 135,000   | 1,000,000            |
+| Members (all sign-ups so far)         | 150        | 27,450   | 54,750    | 50,000 MAU           |
+| Database size (measured, see Results) | 37 MB      | 115 MB   | 305 MB    | 500 MB               |
+| Database egress a month (no caching)  | 2.9 GB     | 24.5 GB  | 78 GB     | 5 GB/month           |
 
 Database calls per journey (from the commands each page or action calls, so
 approximate): home page 1 (`showroom_feed`); browse 1 (`search_post_cards`);
