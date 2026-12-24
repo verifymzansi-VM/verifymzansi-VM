@@ -99,7 +99,7 @@ preflight then reports the database ahead, and a forward fix is preferred.
 
 ## Figures for the admin Home, 24 December 2026
 
-`20261224050000_admin_home_growth_figures.sql` is pending (see the
+`20261224050000_admin_home_growth_figures.sql` is applied (see the
 [applied register](#applied-register)). One new command,
 `api.get_staff_growth_overview()`; two replaced bodies,
 `internal.restored_staff_queues()` and `internal.staff_dashboard_overview()`;
@@ -11170,6 +11170,12 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   UTC; owner-approved, after `20261223171000_complete_staff_audit_log.sql` and
   before PR #612 merged (21:29 UTC); whole file run in one transaction through
   the Supabase connector (execute_sql); included in the same fingerprint match
-- `20261224050000_admin_home_growth_figures.sql`: pending; apply-first
+- `20261224050000_admin_home_growth_figures.sql`: applied 2026-12-24 04:22 UTC;
+  apply-first, owner-approved, before PR #616 merged (04:30 UTC); whole file run
+  in one transaction through the Supabase connector (execute_sql), with an extra
+  md5 check of the stored bodies before commit; read-only preflight before:
+  `update not applied`; production fingerprint read at 04:31 UTC
+  (fingerprint.sql, read-only) matched the full replay (except the known schema
+  grant difference)
 
 <!-- applied-register:end -->
