@@ -15,11 +15,11 @@ Application sending and Supabase Auth SMTP continue to use Resend. DMARC remains
 in monitoring mode with reports sent to `dmarc@verifymzansi.com`. Zoho TXT
 domain verification remains published.
 
-Setup screenshots confirmed the primary named mailbox
-and aliases hello, support, billing, verification, privacy, security, legal,
-appeals, noreply, team, and dmarc. Group creation succeeded for abuse and
-postmaster. The primary mailbox was shown as an abuse-group member; postmaster membership
-still needs explicit confirmation. The optional social alias is not confirmed.
+Setup screenshots confirmed the primary named mailbox and aliases hello,
+support, billing, verification, privacy, security, legal, appeals, noreply,
+team, and dmarc. Group creation succeeded for abuse and postmaster. The primary
+mailbox was shown as an abuse-group member; postmaster membership still needs
+explicit confirmation. The optional social alias is not confirmed.
 
 Cloudflare API and authoritative DNS confirm the MX switch. Recursive resolvers
 may briefly retain the previous MX set. Zoho's Verify all records step, DKIM
@@ -70,9 +70,9 @@ needs no additional mailbox subscription to read website requests.
 
 ## Current configuration (checked 21 September 2026)
 
-Cloudflare Email Routing forwards incoming domain mail to the verified
-private Gmail inbox (kept out of this repository). The Cloudflare account name contains a
-different Gmail address; the account login is not the forwarding destination.
+Cloudflare Email Routing forwards incoming domain mail to the verified private
+Gmail inbox (kept out of this repository). The Cloudflare account name contains
+a different Gmail address; the account login is not the forwarding destination.
 Routing is enabled, synced and ready. Root MX records belong to Cloudflare.
 
 Explicit forwarding rules now exist for:
@@ -171,6 +171,22 @@ Resend transactional DKIM and return-path records intact.
 References: [Gmail aliases](https://support.google.com/mail/answer/22370?hl=en),
 [Resend SMTP](https://resend.com/docs/send-with-smtp),
 [Cloudflare routing](https://developers.cloudflare.com/email-service/get-started/route-emails/).
+
+## Account emails through Cloudflare (24 December 2026)
+
+This replaces the Resend SMTP details for Supabase Auth in this document. The
+website's other emails (receipts, notices, support) stay on Resend.
+
+- Cloudflare Email Sending is set up for `verifymzansi.com`. Its records are the
+  `cf-bounce` MX and SPF and `cf-bounce._domainkey`; the Zoho, Resend and DMARC
+  records did not change. A test message passed SPF, DKIM and DMARC at Gmail.
+- Supabase uses `smtp.mx.cloudflare.net`, port 465, user `api_token`. The
+  password is a Cloudflare API token with only "Email Sending: Edit".
+- Quota: 200 emails a day at first (Cloudflare raises it with good sending),
+  3,000 a month included, then $0.35 per 1,000.
+- To go back: enter `smtp.resend.com`, port 465, user `resend` and a Resend
+  sending key in the same Supabase form, and set emails to 30 an hour. Supabase
+  uses one provider at a time and does not switch by itself.
 
 ## Supabase authentication email
 
