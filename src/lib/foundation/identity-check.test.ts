@@ -38,12 +38,14 @@ vi.mock("../services/email", () => ({ sendStaffOperationsEmail: vi.fn() }));
 vi.mock("./service-api", () => ({ createFoundationServiceApi: () => ({ rpc: serviceRpc }) }));
 // The shared owner route (origin, CSRF, rate limit, session) is tested on its
 // own; here it runs the command for a fixed signed-in member.
+const { routeOptions } = vi.hoisted(() => ({ routeOptions: vi.fn() }));
 vi.mock("./owner-route", () => ({
   handleFoundationOwnerRoute: async (options: {
     request: NextRequest;
     command: (api: unknown, input: unknown, caller: unknown) => Promise<unknown>;
     refusal: (error: unknown) => unknown;
   }) => {
+    routeOptions(options);
     const input = await options.request.json().catch(() => null);
     try {
       return {
@@ -200,6 +202,18 @@ describe("starting a check", () => {
       expect.anything()
     );
     expect(createDiditSession).not.toHaveBeenCalled();
+  });
+
+  it("counts every request per account, under the wider ceiling per address", async () => {
+    memberRpc(started("https://verify.didit.me/session/old"));
+    await handleIdentityCheckAvailability(
+      new NextRequest("https://verifymzansi.com/api/verification/identity-check")
+    );
+    await start();
+    await handleIdentityCheckAsk(post("/api/verification/identity-check/ask"));
+    expect(routeOptions).toHaveBeenCalledTimes(3);
+    for (const [options] of routeOptions.mock.calls)
+      expect(options).toMatchObject({ action: "verification:status", accountLimit: true });
   });
 
   it("limits starts per account, not per network address", async () => {

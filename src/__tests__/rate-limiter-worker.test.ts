@@ -368,6 +368,33 @@ describe("rate-limiter worker", () => {
     expect(await send("verification:upload:address", "203.0.113.5")).toBe(429);
   });
 
+  it("lets 50 members on one address confirm their phone numbers in the same hour", async () => {
+    const { env } = createWorkerEnv();
+    const send = async (action: string, key: string) =>
+      (await rateLimiterWorker.fetch(createWorkerRequest(action, key), env as never)).status;
+    for (let member = 0; member < 50; member++) {
+      expect(await send("otp:send:ip", "203.0.113.5")).toBe(200);
+      expect(await send("otp:send:user", `member-${member}`)).toBe(200);
+      expect(await send("otp:verify", "203.0.113.5")).toBe(200);
+      expect(await send("otp:verify:user", `member-${member}`)).toBe(200);
+    }
+  });
+
+  it("still stops one member's code requests and guesses, and a flood from one address", async () => {
+    const { env } = createWorkerEnv();
+    const send = async (action: string, key: string) =>
+      (await rateLimiterWorker.fetch(createWorkerRequest(action, key), env as never)).status;
+    for (const [action, key, allowed] of [
+      ["otp:send:user", "member-1", 5],
+      ["otp:verify:user", "member-1", 10],
+      ["otp:send:ip", "203.0.113.5", 100],
+      ["otp:verify", "203.0.113.5", 60],
+    ] as const) {
+      for (let time = 0; time < allowed; time++) expect(await send(action, key), action).toBe(200);
+      expect(await send(action, key), action).toBe(429);
+    }
+  });
+
   it("counts location detection apart from manual location", async () => {
     const { env } = createWorkerEnv();
     for (let attempt = 0; attempt < 10; attempt++)

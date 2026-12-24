@@ -9919,16 +9919,16 @@
     {
       "id": "LIM-RL-otp-send-ip",
       "title": "Shared rate limit for \"otp:send:ip\"",
-      "value": "10 per hour, 30 per day",
+      "value": "100 per hour, 300 per day",
       "category": "rate",
       "action": "otp:send:ip",
       "tiers": [
         {
-          "limit": 10,
+          "limit": 100,
           "ttl": 3600
         },
         {
-          "limit": 30,
+          "limit": 300,
           "ttl": 86400
         }
       ],
@@ -9979,16 +9979,16 @@
     {
       "id": "LIM-RL-otp-verify",
       "title": "Shared rate limit for \"otp:verify\"",
-      "value": "5 per minute, 20 per hour",
+      "value": "60 per minute, 600 per hour",
       "category": "rate",
       "action": "otp:verify",
       "tiers": [
         {
-          "limit": 5,
+          "limit": 60,
           "ttl": 60
         },
         {
-          "limit": 20,
+          "limit": 600,
           "ttl": 3600
         }
       ],

@@ -361,6 +361,7 @@ export function handleIdentityCheckAvailability(request: NextRequest) {
     request,
     log,
     action: "verification:status",
+    accountLimit: true,
     mutate: false,
     unavailableMessage: "Verification is temporarily unavailable",
     signInMessage: "Sign in to manage verification",
@@ -371,8 +372,8 @@ export function handleIdentityCheckAvailability(request: NextRequest) {
 
 /**
  * The start and "ask a person" limit is kept per account (many members can
- * share one mobile network address); the shared owner route still applies its
- * general per-address limit.
+ * share one mobile network address), on top of the shared owner route's
+ * general limits per account and per address.
  */
 async function limitAccount(accountId: string) {
   const limit = await checkRateLimit({
@@ -398,6 +399,7 @@ export function handleIdentityCheckStart(request: NextRequest) {
     request,
     log,
     action: "verification:status",
+    accountLimit: true,
     mutate: true,
     requireCaller: true,
     unavailableMessage: "Verification is temporarily unavailable",
@@ -436,6 +438,7 @@ export function handleIdentityCheckAsk(request: NextRequest) {
     request,
     log,
     action: "verification:status",
+    accountLimit: true,
     mutate: true,
     requireCaller: true,
     unavailableMessage: "Verification is temporarily unavailable",
