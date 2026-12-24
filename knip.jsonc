@@ -17,6 +17,7 @@
     // Build command in wrangler.toml.
     "scripts/ensure-opennext-build.mjs",
     // Worker fixtures started by path by the check-*-runtime scripts.
+    "scripts/fixtures/abandoned-response-{app,client}.mjs",
     "scripts/fixtures/*.ts",
     // Preloaded with --import by scripts/foundation-e2e.mjs.
     "scripts/lib/foundation-e2e-outbound-preload.mjs",
@@ -57,6 +58,8 @@
   "ignoreDependencies": [
     // Copied by path into public/vendor (scripts/vendor-wasm-assets.mjs), never imported.
     "@ffmpeg/core",
+    // Installed with @opennextjs/cloudflare; the abandoned-response fixture tests its page writer.
+    "@opennextjs/aws",
     "@storybook/addon-a11y",
     "@storybook/addon-essentials",
     "@storybook/addon-interactions",
