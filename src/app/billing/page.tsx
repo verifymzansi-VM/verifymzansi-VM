@@ -61,7 +61,7 @@ export default async function BillingPage() {
       <div className="space-y-8">
         <PageHeader
           title="Plans and billing"
-          description="Individual slots, Multi-listing packages, and Business Sponsors — paid once via Ozow, never auto-renewing."
+          description="Individual slots and Multi-listing packages — paid once via Ozow, never auto-renewing."
           breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Plans and billing" }]}
         />
 
