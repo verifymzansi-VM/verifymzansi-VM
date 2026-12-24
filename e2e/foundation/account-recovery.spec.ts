@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import {
   E2E_FIXTURE,
@@ -619,6 +620,45 @@ test.describe("account recovery and self-service", () => {
     });
     expect(await canSignIn(member.email, newPassword)).toBe(true);
     expect(await canSignIn(member.email, member.password)).toBe(false);
+    expectNoProviderSince(mark);
+  });
+
+  test("a business that must still set up its authenticator app resets a forgotten password", async ({
+    context,
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const mark = readOutboundAttempts().length;
+    const member = await registerConfirmedMember("stickerreset");
+    await verifyPhone(member.id);
+    await deliverQueuedNotices([member.id]);
+    // Trusted local step: an approved, unexpired CIPC check (a sticker), as
+    // the staff decision leaves it; it makes the app compulsory.
+    queryTestCopy(
+      `set session_replication_role = replica;
+      insert into private.frontend_business_checks(id, business_id, owner_id, kind, status, decided_at, expires_at)
+        values ('${randomUUID()}', '${randomUUID()}', '${member.id}', 'cipc', 'approved', now(), now() + interval '30 days');
+      set session_replication_role = origin;`
+    );
+    const guarded = await guard(context);
+    await openResetLink(page, guarded, member);
+    const newPassword = `${member.password}-new`;
+    await page.getByLabel("New password", { exact: true }).fill(newPassword);
+    await page.getByLabel("Confirm password", { exact: true }).fill(newPassword);
+    await page.getByRole("button", { name: "Save password" }).click();
+    await page.waitForURL(`${APP_ORIGIN}/login`);
+    expect(guarded.reply(RESET_PATH).at(-1)).toMatchObject({
+      status: 200,
+      body: { success: true, signOutComplete: true },
+    });
+    expect(await canSignIn(member.email, newPassword)).toBe(true);
+    expect(await canSignIn(member.email, member.password)).toBe(false);
+    // The next sign-in still has to set the app up before anything else.
+    await signInBrowser(context, { ...member, password: newPassword });
+    await page.goto("/dashboard");
+    await page.waitForURL(
+      (url) => url.pathname === "/account/two-step" && url.searchParams.get("setup") === "1"
+    );
     expectNoProviderSince(mark);
   });
 

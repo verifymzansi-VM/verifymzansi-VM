@@ -532,6 +532,17 @@ it("opens the reset page for an account whose authenticator code is still to com
   });
 });
 
+it("opens the reset page for an account that has not set up its authenticator app yet", async () => {
+  vi.stubEnv("FOUNDATION_RECOVERY_ENABLED", "true");
+  vi.stubEnv("HMAC_SECRET", "0123456789abcdef".repeat(4));
+  profileRefusal = { ...secondStepRefusal, details: "second_step_setup_required" };
+  const jar = new Map([["vm_csrf", csrf]]);
+  const flow = await beginRecovery(jar);
+  const response = await GET(new NextRequest(link(flow, "&recovery=1"), { headers: headers(jar) }));
+  expect(new URL(response.headers.get("location")!).pathname).toBe("/reset-password");
+  expect(response.cookies.get(BINDING)).toBeDefined();
+});
+
 it.each([
   ["a closed or blocked account", true, { ...secondStepRefusal, details: null }],
   ["a code the verified session does not owe", false, secondStepRefusal],
