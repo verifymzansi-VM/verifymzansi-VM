@@ -181,10 +181,14 @@ describe("auth session request races", () => {
       expect(useAuthStore.getState().user).toBeNull();
     });
 
-    it("stays on the two-step page", async () => {
+    it.each([
+      ["the two-step page", "/account/two-step", "?next=%2F"],
+      ["the reset page, which asks for the code itself", "/reset-password", "?link=marker"],
+    ])("stays on %s", async (_label, pathname, search) => {
+      window.sessionStorage.clear();
       Object.defineProperty(window, "location", {
         configurable: true,
-        value: { pathname: "/account/two-step", search: "?next=%2F", assign },
+        value: { pathname, search, assign },
       });
       renderHook(() => useAuth());
       await waitFor(() => expect(useAuthStore.getState().isLoading).toBe(false));
