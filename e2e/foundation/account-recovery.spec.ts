@@ -25,6 +25,7 @@ import {
   sessionIsLive,
   signIn,
   totpCode,
+  type SessionOptions,
 } from "./support/test-copy";
 import { setUpAuthenticator } from "./support/sign-in-form";
 import {
@@ -293,8 +294,8 @@ async function signInBrowser(context: BrowserContext, member: VerifiedMember) {
 }
 
 /** Whether local Auth accepts this email and password (a real sign-in). */
-async function canSignIn(email: string, password: string) {
-  return signIn(readTestCopy(), { email, password }).then(
+async function canSignIn(email: string, password: string, options?: SessionOptions) {
+  return signIn(readTestCopy(), { email, password }, options).then(
     () => true,
     () => false
   );
@@ -602,7 +603,9 @@ test.describe("account recovery and self-service", () => {
     // The page asks for the code first; nothing has changed yet.
     await expect(page.getByLabel("Authenticator code")).toBeVisible({ timeout: 20_000 });
     expect(guarded.reply(RESET_PATH).map((entry) => entry.status)).toEqual([403]);
-    expect(await canSignIn(member.email, member.password)).toBe(true);
+    // Password only: entering a code elsewhere makes Auth end every session of
+    // the account that has not entered one, the reset session included.
+    expect(await canSignIn(member.email, member.password, { passwordOnly: true })).toBe(true);
     await expect(page).toHaveURL(RESET_PAGE);
     await page.getByLabel("Authenticator code").fill(totpCode(secret));
     await page.getByRole("button", { name: "Verify authenticator" }).click();
