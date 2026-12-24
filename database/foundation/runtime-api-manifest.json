@@ -5965,6 +5965,19 @@
       "authority": "Website server only, for a disclosure that is still open and was opened by that staff member: the encrypted ID number (unless erased) and the selfie stored object (unless deleted) of each named account with a kept record, so the server can decrypt the number and show the selfie. Never the selfie's object for an urgent_life_risk request (rule D9)."
     },
     {
+      "name": "get_staff_growth_overview",
+      "updates": ["updates/20261224050000_admin_home_growth_figures.sql"],
+      "arguments": [],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Current payments:view capability and the admin role, with recent authenticator proof: totals for the admin Home (open accounts and how many have not confirmed their email, how many accounts are at each ID stage, posts the public can open by area, counted views, likes in place, sales net of refunds and the number of payments); the accounts, views, likes and sales of each of the last 90 South African days with the first day a record exists; and the five most viewed and most liked public posts of the last 28 days (post id, area, public title, count). Never an owner, account id, name, email, phone or ID data. Read only."
+    },
+    {
       "name": "get_staff_sales_summary",
       "updates": ["updates/20261121090305_staff_sales_and_vat.sql"],
       "arguments": [],

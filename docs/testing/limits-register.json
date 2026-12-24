@@ -16945,6 +16945,11 @@
   ],
   "notLimits": [
     {
+      "file": "database/foundation/current/functions/internal/get_staff_growth_overview.sql",
+      "contains": "order by x.n desc,l.post_id limit 5",
+      "reason": "the five most viewed and most liked posts shown on the admin Home; a short list for display, not a limit on members"
+    },
+    {
       "file": "database/foundation/current/functions/internal/claim_video_copy_jobs.sql",
       "contains": "m.copy_attempt < 3",
       "reason": "retry cap of the video copies job (a video is claimed at most 3 times, then keeps only its original); a cost guard on a service job, not a limit on members"

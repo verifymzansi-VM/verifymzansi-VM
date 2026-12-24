@@ -11,4 +11,5 @@ create table private.post_view_days (
 );
 alter table private.post_view_days owner to postgres;
 alter table private.post_view_days enable row level security;
+CREATE INDEX post_view_days_day_idx ON private.post_view_days USING btree (day);
 revoke all on private.post_view_days from public;
