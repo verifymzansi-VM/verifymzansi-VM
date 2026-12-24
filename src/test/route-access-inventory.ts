@@ -325,6 +325,7 @@ export const STAFF_PAGES = [
   "admin/governance/escalations",
   "admin/governance/oversight",
   "admin/governance/roles",
+  "admin/growth",
   "admin/house-slots",
   "admin/member-invitations",
   "admin/moderation",

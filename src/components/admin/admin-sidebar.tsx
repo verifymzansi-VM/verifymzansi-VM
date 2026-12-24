@@ -28,16 +28,25 @@ import {
   ShoppingBag,
   ToggleLeft,
   TreePalm,
+  TrendingUp,
   UserPlus,
   Users,
+  Wrench,
 } from "lucide-react";
 import { BrandShield } from "@/components/shared/brand-shield";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useOpenUntilNavigation } from "@/hooks/use-open-until-navigation";
 import { cn } from "@/lib/utils";
-import { navItemForPath, type NavIcon, type NavSectionView } from "@/lib/admin/nav";
+import {
+  navEntryForPath,
+  navPages,
+  waitingIn,
+  type NavIcon,
+  type NavSectionView,
+} from "@/lib/admin/nav";
 import type { StaffNavCounts } from "@/lib/services/staff-dashboard";
+import { waitingLabel, WaitingMark } from "./waiting-mark";
 
 const ICONS: Record<NavIcon, React.ElementType> = {
   home: LayoutDashboard,
@@ -64,6 +73,8 @@ const ICONS: Record<NavIcon, React.ElementType> = {
   toggle: ToggleLeft,
   search: Search,
   key: KeyRound,
+  chart: TrendingUp,
+  tools: Wrench,
 };
 
 interface AdminNavProps {
@@ -78,7 +89,7 @@ function NavList({
   onNavigate,
 }: AdminNavProps & { collapsed?: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
-  const activeHref = navItemForPath(pathname)?.href;
+  const active = navEntryForPath(sections, pathname);
 
   return (
     <nav aria-label="Admin" className="flex-1 overflow-y-auto py-3">
@@ -100,27 +111,21 @@ function NavList({
           >
             {section.items.map((item) => {
               const Icon = ICONS[item.icon];
-              const isActive = item.href === activeHref;
-              const count = item.badge ? counts[item.badge] : undefined;
-              const showCount = typeof count === "number" && count > 0;
-              // Unknown is not empty: a count that could not be read says so.
-              const unknown = count === null;
-              const status = showCount
-                ? `, ${count} ${item.badge === "dsar_overdue" ? "overdue" : "waiting"}`
-                : unknown
-                  ? ", count unavailable"
-                  : "";
+              const isActive = item === active;
+              const waiting = waitingIn(item.pages, counts);
+              const status = waitingLabel(item.pages, waiting);
               return (
-                <li key={item.href}>
+                <li key={item.label}>
                   <Link
                     href={item.href}
                     onClick={onNavigate}
-                    aria-current={isActive ? "page" : undefined}
+                    // "true": another tab of this menu item, or a page under it, is open.
+                    aria-current={isActive ? (pathname === item.href ? "page" : "true") : undefined}
                     aria-label={collapsed || status ? `${item.label}${status}` : undefined}
                     title={
                       collapsed
-                        ? `${item.label}${unknown ? status : ""}`
-                        : unknown
+                        ? `${item.label}${waiting.unread ? status : ""}`
+                        : waiting.unread
                           ? "Count unavailable"
                           : undefined
                     }
@@ -134,34 +139,7 @@ function NavList({
                   >
                     <Icon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
                     {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
-                    {showCount &&
-                      (collapsed ? (
-                        <span
-                          className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-destructive"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <span
-                          className="min-w-[20px] rounded-full bg-destructive px-1.5 text-center text-[10px] font-bold leading-5 text-destructive-foreground"
-                          aria-hidden="true"
-                        >
-                          {count > 99 ? "99+" : count}
-                        </span>
-                      ))}
-                    {unknown &&
-                      (collapsed ? (
-                        <span
-                          className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full border border-muted-foreground"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <span
-                          className="min-w-[20px] text-center text-xs text-muted-foreground"
-                          aria-hidden="true"
-                        >
-                          –
-                        </span>
-                      ))}
+                    <WaitingMark {...waiting} dot={collapsed} />
                   </Link>
                 </li>
               );
@@ -204,11 +182,11 @@ export function AdminSidebar({ sections, counts }: AdminNavProps) {
 /** Menu button for the header on small screens; opens the same menu in a sheet. */
 export function AdminMobileNav({ sections, counts }: AdminNavProps) {
   const [open, setOpen] = useOpenUntilNavigation();
-  const total = Object.values(counts).reduce<number>((sum, n) => sum + (n ?? 0), 0);
+  const { count: total, unread } = waitingIn(navPages(sections), counts);
   const label = [
     "Open admin menu",
     ...(total > 0 ? [`${total} ${total === 1 ? "item" : "items"} waiting`] : []),
-    ...(Object.values(counts).includes(null) ? ["some counts unavailable"] : []),
+    ...(unread ? ["some counts unavailable"] : []),
   ].join(", ");
 
   return (

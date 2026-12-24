@@ -8,10 +8,10 @@ import {
   type PersonKey,
 } from "./support/test-copy";
 
-// The Growth part of the staff home, on the restored website in foundation mode
-// against the private test copy: admins see totals, graphs and popular posts
-// that match the records; moderators and governors get none of it, on the page
-// or from the database. The copy has no Cloudflare connection, so visits read
+// Growth, on the restored website in foundation mode against the private test
+// copy: an admin's Home shows six totals and leads to the Growth page, with
+// graphs and popular posts that match the records; moderators and governors get
+// none of it, on Home or at the page's own address. The copy has no Cloudflare connection, so visits read
 // "Not available". For the governor the moderator's role is changed for that
 // test only (a trusted local step on the copy). It only reads otherwise.
 
@@ -56,7 +56,18 @@ for (const size of [
   test(`an admin sees growth in totals at ${size.width} px`, async ({ context, page }) => {
     await page.setViewportSize(size);
     await openHome(context, page, "admin");
-    const growth = page.getByRole("region", { name: "Growth" });
+    // Home: the totals only, and the way to the rest.
+    const summary = page.getByRole("region", { name: "Growth" });
+    await expect(summary.locator("dl > div")).toHaveCount(6, { timeout: 20_000 });
+    await expect(page.getByRole("group", { name: "Period of the graphs" })).toHaveCount(0);
+    await expect(page.getByText(/^(Top pages|Most viewed posts)$/)).toHaveCount(0);
+    await expectNoSidewaysScroll(page);
+    await summary.getByRole("link", { name: "See graphs and top posts" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(`${APP_ORIGIN}/admin/growth`, { timeout: 20_000 });
+    await expect(page.getByRole("heading", { level: 1, name: "Growth" })).toBeVisible();
+
+    const growth = page.getByRole("region", { name: "Totals and graphs" });
     const total = (label: string) =>
       growth.locator("dl > div").filter({ has: page.getByText(label, { exact: true }) });
 
@@ -87,7 +98,7 @@ for (const size of [
     await expectNoSidewaysScroll(page);
 
     const { violations } = await new AxeBuilder({ page })
-      .include('section[aria-labelledby="home-growth"]')
+      .include('section[aria-labelledby="growth-figures"]')
       .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
       .analyze();
     expect(violations.map((violation) => violation.id)).toEqual([]);
@@ -108,8 +119,13 @@ for (const role of ["moderator", "governor"] as const) {
     test(`a ${role} gets none of it`, async ({ context, page }) => {
       await openHome(context, page, "moderator");
       await expect(page.getByRole("heading", { name: "Growth" })).toHaveCount(0);
-      const reply = await context.request.get(`${APP_ORIGIN}/admin`);
-      expect(await reply.text()).not.toMatch(/Visits in the last 30 minutes|Most viewed posts/);
+      for (const path of ["/admin", "/admin/growth"]) {
+        const reply = await context.request.get(`${APP_ORIGIN}${path}`);
+        expect(await reply.text()).not.toMatch(/Visits in the last 30 minutes|Most viewed posts/);
+      }
+      await page.goto("/admin/growth");
+      await expect(page).toHaveURL(`${APP_ORIGIN}/admin`, { timeout: 20_000 });
+      await expect(page.getByRole("link", { name: /Growth|graphs/ })).toHaveCount(0);
     });
   });
 }

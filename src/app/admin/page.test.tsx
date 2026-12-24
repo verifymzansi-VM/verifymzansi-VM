@@ -23,8 +23,8 @@ vi.mock("@/components/layout/page-header", () => ({
   ),
 }));
 vi.mock("@/components/admin/home/growth-section", () => ({
-  GrowthSection: () => <section>Growth figures</section>,
-  GrowthSkeleton: () => null,
+  GrowthSummary: () => <section>Growth figures</section>,
+  GrowthSummarySkeleton: () => null,
 }));
 vi.mock("@/components/admin/home/site-health", () => ({
   SiteHealth: () => <section>Website health</section>,
@@ -168,7 +168,7 @@ describe("Admin home", () => {
 
     render(await AdminHomePage());
 
-    expect(screen.getByRole("heading", { level: 1, name: "Decisions" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "My decisions" })).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Items you are holding" })).not.toBeInTheDocument();
     expect(within(card("Escalations")).getByText("3")).toBeInTheDocument();
     expect(screen.getByText("1 expires within 24 hours")).toBeInTheDocument();
