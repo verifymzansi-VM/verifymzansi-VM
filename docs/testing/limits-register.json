@@ -11801,14 +11801,14 @@
     },
     {
       "id": "LIM-SQL-enquiry-per-post-day",
-      "title": "Enquiries: at most 100 a day to one post",
-      "value": "100 per post per 24 hours",
+      "title": "Enquiries: at most 1,000 a day to one post",
+      "value": "1000 per post per 24 hours",
       "category": "rate",
       "enforcedAt": [
         {
           "file": "database/foundation/current/functions/internal/submit_enquiry.sql",
           "symbol": "internal.submit_enquiry",
-          "contains": "and x.created_at>statement_timestamp()-interval '24 hours')>=100"
+          "contains": "and x.created_at>statement_timestamp()-interval '24 hours')>=1000"
         }
       ],
       "tests": [

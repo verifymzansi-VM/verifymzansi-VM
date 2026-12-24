@@ -44,7 +44,7 @@ begin
   if (select count(*) from private.enquiries x where x.post_id=post.id and x.buyer_email=p_buyer_email
         and x.created_at>statement_timestamp()-interval '24 hours')>=3
     or (select count(*) from private.enquiries x where x.post_id=post.id
-        and x.created_at>statement_timestamp()-interval '24 hours')>=100
+        and x.created_at>statement_timestamp()-interval '24 hours')>=1000
     or (select count(*) from private.enquiries x where x.buyer_email=p_buyer_email
         and x.created_at>statement_timestamp()-interval '1 hour')>=10 then
     raise exception 'too many enquiries; try again later' using errcode='PT429',detail='enquiry_limit'; end if;

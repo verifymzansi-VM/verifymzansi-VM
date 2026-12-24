@@ -482,12 +482,12 @@ describe("enquiry flood limits", () => {
       `select api.submit_enquiry(${lit(randomUUID())},${lit(post)},${lit(email)},'Is this still available please?',null,'Fixture Buyer')`
     );
 
-  test("LIM-SQL-enquiry-per-post-day: at most 100 enquiries a day to one post", async () => {
+  test("LIM-SQL-enquiry-per-post-day: at most 1,000 enquiries a day to one post", async () => {
     const owner = await member("limits-enquiry-post");
     const post = await liveEvent(owner);
-    await earlier(post, owner, 99, (n) => `buyer${n}@example.com`);
-    await submit(post, "buyer-100@example.com");
-    await refused(submit(post, "buyer-101@example.com"), "PT429", /too many enquiries/);
+    await earlier(post, owner, 999, (n) => `buyer${n}@example.com`);
+    await submit(post, "buyer-1000@example.com");
+    await refused(submit(post, "buyer-1001@example.com"), "PT429", /too many enquiries/);
   });
 
   test("LIM-SQL-enquiry-per-sender-hour: at most 10 an hour from one address, across posts", async () => {
