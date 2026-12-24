@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
   });
   if (limit.limited)
     return NextResponse.json(
-      { error: "Too many likes; try again later" },
+      { error: "Too many likes from your network. Please try again later." },
       { status: 429, headers: { "Retry-After": String(limit.retryAfter ?? 60) } }
     );
 
@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
     if (perPost.limited)
       return caller.respond(
         NextResponse.json(
-          { error: "Too many likes on this post from your network today" },
+          { error: "This post has many likes from your network today. Please try again tomorrow." },
           { status: 429 }
         )
       );

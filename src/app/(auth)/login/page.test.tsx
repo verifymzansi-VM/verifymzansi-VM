@@ -72,7 +72,9 @@ describe("LoginPage", () => {
     render(<LoginPage />);
 
     expect(await screen.findByText("Check your email")).toBeInTheDocument();
-    expect(screen.getByText(/We've sent a confirmation link/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/If this email can be used, a confirmation link is on its way/i)
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Resend confirmation$/i })).toBeInTheDocument();
   });
 
@@ -228,9 +230,7 @@ describe("LoginPage", () => {
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "StrongPass123!" } });
     fireEvent.click(screen.getByRole("button", { name: /^Resend confirmation$/i }));
     await waitFor(() =>
-      expect(toastMock).toHaveBeenCalledWith(
-        expect.objectContaining({ title: "Confirmation email sent" })
-      )
+      expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({ title: "Request received" }))
     );
     // The resend handler's finally block resets the single-use CAPTCHA: it
     // clears the consumed token and bumps the widget retryToken, and the

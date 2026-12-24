@@ -33,7 +33,11 @@ export async function POST(request: NextRequest) {
     });
     if (limit.limited)
       return NextResponse.json(
-        { error: "Contact protection unavailable or too many requests" },
+        {
+          error: limit.degraded
+            ? "Phone numbers are not available right now. Please try again in a few minutes."
+            : "Too many phone numbers were opened from your network. Please try again later.",
+        },
         { status: limit.degraded ? 503 : 429, headers }
       );
     const { data, error } = await createFoundationServiceApi().rpc("reveal_post_phone", {

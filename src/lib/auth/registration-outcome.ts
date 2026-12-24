@@ -4,7 +4,8 @@
  * While sign-up is by invitation the server gives every address the same
  * answer (it never says who is invited). The sign-in page's "Check your
  * email" box says what happens next, so no toast repeats it there. An open
- * sign-up keeps its "Account created!" toast.
+ * sign-up says "Almost done", never that an account or email exists: the
+ * server gives the same answer when it could not create one.
  */
 export function registrationOutcome(result: unknown): {
   redirect: string;
@@ -18,8 +19,8 @@ export function registrationOutcome(result: unknown): {
   return {
     redirect: "/login?registered=true",
     toast: {
-      title: "Account created!",
-      description: "Check your email to confirm, then complete your account verification.",
+      title: "Almost done",
+      description: "Open the confirmation link in your email to finish signing up.",
     },
   };
 }
