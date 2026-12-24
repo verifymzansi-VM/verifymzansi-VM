@@ -52,7 +52,8 @@ export type NavBadge =
   | "decisions"
   | "appeals"
   | "dsar_overdue"
-  | "role_changes";
+  | "role_changes"
+  | "refunds";
 
 type NavSectionId = "overview" | "work" | "cases" | "people" | "platform";
 type NavGroupId = "live-posts" | "decisions" | "money" | "system" | "tools";
@@ -274,6 +275,7 @@ export const ADMIN_NAV: readonly NavItem[] = [
     section: "platform",
     group: "money",
     capability: "payments:view",
+    badge: "refunds",
   },
   // Multi-listing packages: owner, slots, team, purchases and problems (plan B4).
   {

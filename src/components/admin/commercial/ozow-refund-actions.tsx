@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -478,23 +478,33 @@ function OzowCloseButton({ record }: { record: OzowRefundRow }) {
 
 /** Ozow refunds that need staff: failed, came back, or stuck for a day. */
 export function OzowRefundAttention({ records }: { records: OzowRefundRow[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // Next.js gives up on a link's #refunds while the loading screen shows, so
+  // the list brings itself into view once, when it first appears.
+  useEffect(() => {
+    if (window.location.hash === "#refunds") ref.current?.scrollIntoView();
+  }, []);
   if (records.length === 0) return null;
   return (
-    <AdminCard
-      title={`Refunds that need staff (${records.length})`}
-      description="Ozow did not pay these refunds, the money came back, or Ozow has not answered for a day. Nothing was changed on the payment. Check the refund float and the payment in the Ozow dashboard, then refund again if the money is still owed."
-    >
-      <ul className="space-y-2 text-sm">
-        {records.map((record) => (
-          <li key={record.id} className="space-y-1 rounded-lg border p-3">
-            <span className="block text-xs text-muted-foreground">Payment {record.payment_id}</span>
-            <ul>
-              <RecordLine record={record} />
-            </ul>
-            {closable(record) ? <OzowCloseButton record={record} /> : null}
-          </li>
-        ))}
-      </ul>
-    </AdminCard>
+    <div ref={ref} id="refunds" className="scroll-mt-20">
+      <AdminCard
+        title={`Refunds that need staff (${records.length})`}
+        description="Ozow did not pay these refunds, the money came back, or Ozow has not answered for a day. Nothing was changed on the payment. Check the refund float and the payment in the Ozow dashboard, then refund again if the money is still owed."
+      >
+        <ul className="space-y-2 text-sm">
+          {records.map((record) => (
+            <li key={record.id} className="space-y-1 rounded-lg border p-3">
+              <span className="block text-xs text-muted-foreground">
+                Payment {record.payment_id}
+              </span>
+              <ul>
+                <RecordLine record={record} />
+              </ul>
+              {closable(record) ? <OzowCloseButton record={record} /> : null}
+            </li>
+          ))}
+        </ul>
+      </AdminCard>
+    </div>
   );
 }

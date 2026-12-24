@@ -230,6 +230,16 @@ describe("admin navigation registry", () => {
     ).toEqual({ count: 1, unread: false });
   });
 
+  it("shows the refunds that need staff on Money", () => {
+    const money = navFor("admin")
+      .flatMap((section) => section.items)
+      .find((entry) => entry.label === "Money")!.pages;
+    expect(waitingIn(money, { refunds: 3 })).toEqual({ count: 3, unread: false });
+    expect(waitingIn(money, { refunds: null })).toEqual({ count: 0, unread: true });
+    for (const role of ["moderator", "governance_controller"] as const)
+      expect(navPages(navFor(role)).some((page) => page.badge === "refunds")).toBe(false);
+  });
+
   it("gives governors Accounts but not House slots", () => {
     const hrefs = hrefsOf(navFor("governance_controller"));
     expect(hrefs).toContain("/admin/accounts");

@@ -9,6 +9,7 @@ import {
   countWaitingEscalations,
   readOpenAppeals,
   readPrivacyQueue,
+  readRefundsNeedingStaff,
   readStaffRoles,
 } from "@/lib/foundation/staff-waiting-reads";
 
@@ -162,7 +163,7 @@ export const getStaffNavCounts = cache(async (actorId: string): Promise<StaffNav
   const capabilities = session?.account.staff?.assigned_capabilities ?? [];
   const may = (capability: string) => capabilities.includes(capability);
   const reading = readFoundationStaffDashboard(actorId);
-  const [overview, decisions, appeals, overdue, roleChanges] = await Promise.all([
+  const [overview, decisions, appeals, overdue, roleChanges, refunds] = await Promise.all([
     reading.catch(() => {
       log.warn("Staff navigation counts unavailable");
       return null;
@@ -176,6 +177,7 @@ export const getStaffNavCounts = cache(async (actorId: string): Promise<StaffNav
     may("appeal:decide") ? badge(readOpenAppeals(actorId), (list) => list.total) : undefined,
     may("dsar:manage") ? badge(readPrivacyQueue(actorId), (list) => list.overdue) : undefined,
     may("role:review") ? badge(readStaffRoles(actorId), (list) => list.pending.length) : undefined,
+    may("payments:view") ? badge(readRefundsNeedingStaff(), (list) => list.length) : undefined,
   ]);
   return {
     reports: overview?.counts.reports ?? null,
@@ -187,5 +189,6 @@ export const getStaffNavCounts = cache(async (actorId: string): Promise<StaffNav
     ...(appeals === undefined ? {} : { appeals }),
     ...(overdue === undefined ? {} : { dsar_overdue: overdue }),
     ...(roleChanges === undefined ? {} : { role_changes: roleChanges }),
+    ...(refunds === undefined ? {} : { refunds }),
   };
 });
