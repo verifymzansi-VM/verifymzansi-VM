@@ -1,7 +1,16 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ADMIN_NAV, HOME_TITLES, navFor, navItemForPath } from "./nav";
+import {
+  ADMIN_NAV,
+  navEntryForPath,
+  navFor,
+  navItemForPath,
+  navPages,
+  waitingIn,
+  type NavSectionView,
+} from "./nav";
+import type { StaffRole } from "@/types/enums";
 
 const APP_DIR = path.join(process.cwd(), "src", "app");
 
@@ -49,6 +58,8 @@ const SUB_PAGES: Record<string, string> = {
   "/admin/payments/invoices/[number]": "/admin/payments",
 };
 
+const hrefsOf = (sections: NavSectionView[]) => navPages(sections).map((page) => page.href);
+
 describe("admin navigation registry", () => {
   it.each(ADMIN_NAV.map((item) => [item.href, item.capability] as const))(
     "%s asks for the same capability as the menu (%s)",
@@ -75,7 +86,7 @@ describe("admin navigation registry", () => {
   );
 
   it("gives moderators queues and areas only", () => {
-    const hrefs = navFor("moderator").flatMap((s) => s.items.map((i) => i.href));
+    const hrefs = hrefsOf(navFor("moderator"));
     expect(hrefs).toContain("/admin/reports");
     expect(hrefs).toContain("/admin/support");
     expect(hrefs).not.toContain("/admin/governance/escalations");
@@ -85,7 +96,7 @@ describe("admin navigation registry", () => {
   });
 
   it("gives governors decisions, compliance and oversight, but not payments or flags", () => {
-    const hrefs = navFor("governance_controller").flatMap((s) => s.items.map((i) => i.href));
+    const hrefs = hrefsOf(navFor("governance_controller"));
     for (const href of [
       "/admin/governance/escalations",
       "/admin/dsar",
@@ -100,66 +111,149 @@ describe("admin navigation registry", () => {
   });
 
   it("gives admins every page", () => {
-    const hrefs = navFor("admin", { kyc_evidence_desk: true }).flatMap((s) =>
-      s.items.map((i) => i.href)
-    );
+    const hrefs = hrefsOf(navFor("admin", { kyc_evidence_desk: true }));
     expect(hrefs.sort()).toEqual(ADMIN_NAV.map((i) => i.href).sort());
   });
 
-  it("groups the admin menu into the plan's sections, rare tools under Settings", () => {
-    const sections = navFor("admin", { kyc_evidence_desk: true });
-    expect(sections.map((s) => s.label)).toEqual([
-      "Home",
-      "Queues",
-      "Marketplace areas",
-      "Decisions",
-      "People",
-      "Money",
-      "Compliance",
-      "Oversight",
-      "Settings",
+  const menu = (role: StaffRole, flags = {}, capabilities?: string[]) =>
+    navFor(role, flags, capabilities).map(({ label, items }) => [label, items.map((i) => i.label)]);
+  const tabs = (role: StaffRole, label: string, capabilities?: string[]) =>
+    navFor(role, {}, capabilities)
+      .flatMap((section) => section.items)
+      .find((entry) => entry.label === label)
+      ?.pages.map((page) => page.label);
+
+  it("keeps the menu short for each role", () => {
+    const work = [
+      "Verify accounts",
+      "Verify businesses",
+      "Posts to review",
+      "Reports",
+      "Support inbox",
+      "Live posts",
+    ];
+    const cases = ["Decisions", "Data requests", "Authority requests"];
+    expect(menu("moderator")).toEqual([
+      ["Overview", ["Home"]],
+      ["Daily work", work],
     ]);
-    const hrefsOf = (label: string) =>
-      sections.find((s) => s.label === label)!.items.map((i) => i.href);
-    expect(hrefsOf("People")).toEqual(["/admin/accounts", "/admin/governance/roles"]);
-    expect(hrefsOf("Money")).toEqual(["/admin/payments", "/admin/packages", "/admin/house-slots"]);
-    expect(hrefsOf("Settings").sort()).toEqual(
-      [
-        "/admin/feature-flags",
-        "/admin/free-credits",
-        "/admin/member-invitations",
-        "/admin/organisations",
-        "/admin/partners",
-      ].sort()
+    expect(menu("governance_controller")).toEqual([
+      ["Overview", ["Home"]],
+      ["Daily work", work],
+      ["Cases", cases],
+      ["People", ["Accounts", "Staff roles"]],
+      ["Platform", ["System"]],
+    ]);
+    expect(menu("admin", { kyc_evidence_desk: true })).toEqual([
+      ["Overview", ["Home", "Growth"]],
+      ["Daily work", ["Verify accounts", "Evidence desk", ...work.slice(1)]],
+      ["Cases", cases],
+      ["People", ["Accounts", "Staff roles", "Member invitations"]],
+      ["Platform", ["Money", "System", "Tools"]],
+    ]);
+  });
+
+  it("puts the pages that belong together in tabs, in order", () => {
+    const areas = ["Mzansi Market", "Mzansi Business", "Tourism & Events"];
+    expect(tabs("moderator", "Live posts")).toEqual(areas);
+    expect(tabs("admin", "Live posts")).toEqual(areas);
+    for (const role of ["governance_controller", "admin"] as const)
+      expect(tabs(role, "Decisions")).toEqual([
+        "Escalations",
+        "Appeals",
+        "Restrictions",
+        "Oversight",
+      ]);
+    expect(tabs("admin", "Money")).toEqual(["Payments & refunds", "Packages", "House slots"]);
+    expect(tabs("admin", "System")).toEqual(["Audit log", "Operations health", "Feature flags"]);
+    expect(tabs("admin", "Tools")).toEqual([
+      "Organisations",
+      "Partners & commission",
+      "Free credits",
+      "Social sharing",
+    ]);
+  });
+
+  it("leaves out a tab the person may not open, and names a lone one after itself", () => {
+    expect(tabs("governance_controller", "System")).toEqual(["Audit log", "Operations health"]);
+    expect(menu("moderator", {}, ["appeal:decide"])).toEqual([
+      ["Overview", ["Home"]],
+      ["Cases", ["Appeals"]],
+    ]);
+  });
+
+  it("opens a menu item on its first tab this person may open", () => {
+    const money = navFor("admin", {}, ["free_credit:view", "payments:view"])
+      .flatMap((section) => section.items)
+      .find((entry) => entry.label === "Money");
+    expect(money?.href).toBe("/admin/payments");
+    for (const role of ["moderator", "governance_controller", "admin"] as const)
+      for (const entry of navFor(role).flatMap((section) => section.items))
+        expect(entry.href).toBe(entry.pages[0].href);
+  });
+
+  it("gives Growth to admins only, whatever capabilities another role is given", () => {
+    expect(hrefsOf(navFor("admin"))).toContain("/admin/growth");
+    for (const role of ["moderator", "governance_controller"] as const)
+      expect(hrefsOf(navFor(role, {}, ["payments:view"]))).not.toContain("/admin/growth");
+  });
+
+  it("hides Member invitations only while public sign-up is open", () => {
+    expect(hrefsOf(navFor("admin"))).toContain("/admin/member-invitations");
+    expect(hrefsOf(navFor("admin", { signup_open: false }))).toContain("/admin/member-invitations");
+    expect(hrefsOf(navFor("admin", { signup_open: true }))).not.toContain(
+      "/admin/member-invitations"
     );
   });
 
+  it("adds up a menu item's own tabs, and says when a figure is missing", () => {
+    const pages = (role: StaffRole, label: string, capabilities?: string[]) =>
+      navFor(role, {}, capabilities)
+        .flatMap((section) => section.items)
+        .find((entry) => entry.label === label)!.pages;
+    const decisions = pages("admin", "Decisions");
+    expect(waitingIn(decisions, { decisions: 2, appeals: 3, reports: 9 })).toEqual({
+      count: 5,
+      unread: false,
+    });
+    expect(waitingIn(decisions, { decisions: 2, appeals: null })).toEqual({
+      count: 2,
+      unread: true,
+    });
+    expect(waitingIn(decisions, { decisions: 0, appeals: 0 })).toEqual({ count: 0, unread: false });
+    // A tab this person cannot open adds nothing, whatever the counts hold.
+    expect(
+      waitingIn(pages("moderator", "Decisions", ["appeal:decide", "account:restore"]), {
+        decisions: 4,
+        appeals: 1,
+      })
+    ).toEqual({ count: 1, unread: false });
+  });
+
   it("gives governors Accounts but not House slots", () => {
-    const hrefs = navFor("governance_controller").flatMap((s) => s.items.map((i) => i.href));
+    const hrefs = hrefsOf(navFor("governance_controller"));
     expect(hrefs).toContain("/admin/accounts");
     expect(hrefs).not.toContain("/admin/house-slots");
   });
 
   it("lists Operations health", () => {
-    const hrefs = navFor("admin", { kyc_evidence_desk: true }).flatMap((s) =>
-      s.items.map((i) => i.href)
-    );
+    const hrefs = hrefsOf(navFor("admin", { kyc_evidence_desk: true }));
     expect(hrefs).toContain("/admin/operations");
   });
 
   it("uses native assignments instead of expanding the admin presentation role", () => {
-    const hrefs = navFor("admin", { kyc_evidence_desk: true }, []).flatMap((section) =>
-      section.items.map((item) => item.href)
-    );
+    const hrefs = hrefsOf(navFor("admin", { kyc_evidence_desk: true }, []));
     expect(hrefs).toEqual(["/admin"]);
   });
   it("maps native reviewer and organisation capabilities without source role aliases", () => {
-    const hrefs = navFor("moderator", { kyc_evidence_desk: true }, [
-      "audit:view",
-      "organisation:manage",
-      "partner:manage",
-      "evidence:view",
-    ]).flatMap((section) => section.items.map((item) => item.href));
+    const hrefs = hrefsOf(
+      navFor("moderator", { kyc_evidence_desk: true }, [
+        "audit:view",
+        "organisation:manage",
+        "partner:manage",
+        "evidence:view",
+      ])
+    );
     expect(hrefs).toContain("/admin/audit-log");
     expect(hrefs).toContain("/admin/organisations");
     expect(hrefs).toContain("/admin/partners");
@@ -169,20 +263,21 @@ describe("admin navigation registry", () => {
   });
 
   it("hides the evidence desk while its flag is off", () => {
-    const hrefs = navFor("admin").flatMap((s) => s.items.map((i) => i.href));
+    const hrefs = hrefsOf(navFor("admin"));
     expect(hrefs).not.toContain("/admin/verification/evidence");
   });
 
   it("shows native payment access without enabling unrelated pages", () => {
-    const hrefs = navFor("admin", {}, ["payments:view"]).flatMap((section) =>
-      section.items.map((item) => item.href)
-    );
-    expect(hrefs).toEqual(["/admin", "/admin/payments", "/admin/packages"]);
+    const hrefs = hrefsOf(navFor("admin", {}, ["payments:view"]));
+    expect(hrefs).toEqual(["/admin", "/admin/growth", "/admin/payments", "/admin/packages"]);
   });
 
-  it("names each role's home after its job", () => {
-    expect(navFor("moderator")[0].items[0].label).toBe(HOME_TITLES.moderator);
-    expect(navFor("governance_controller")[0].items[0].label).toBe("Decisions");
+  it("finds the menu item that holds a page, only when this person has it", () => {
+    const admin = navFor("admin");
+    expect(navEntryForPath(admin, "/admin/governance/appeals/abc")?.label).toBe("Decisions");
+    expect(navEntryForPath(admin, "/admin/payments/invoices/VM-1")?.label).toBe("Money");
+    expect(navEntryForPath(admin, "/admin/dsar/new")?.label).toBe("Data requests");
+    expect(navEntryForPath(navFor("moderator"), "/admin/payments")).toBeUndefined();
   });
 
   it("finds the most specific entry for a path", () => {

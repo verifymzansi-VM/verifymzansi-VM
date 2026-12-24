@@ -1,5 +1,7 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { E2E_FIXTURE } from "../../scripts/lib/foundation-e2e-target.mjs";
+import { ADMIN_NAV, navFor, navPages } from "../../src/lib/admin/nav";
 import { browserSessionCookies, queryTestCopy, readTestCopy } from "./support/test-copy";
 
 // The staff menu stays in place, on the restored website in foundation mode
@@ -16,10 +18,36 @@ const APP_ORIGIN = `http://127.0.0.1:${E2E_FIXTURE.appPort}`;
 const API_ORIGIN = `http://127.0.0.1:${E2E_FIXTURE.apiPort}`;
 
 const ROLES = [
-  { role: "moderator", person: "moderator", label: "Moderator" },
-  { role: "governor", person: "moderator", label: "Governor" },
-  { role: "admin", person: "admin", label: "Admin" },
+  { role: "moderator", staffRole: "moderator", person: "moderator", label: "Moderator" },
+  { role: "governor", staffRole: "governance_controller", person: "moderator", label: "Governor" },
+  { role: "admin", staffRole: "admin", person: "admin", label: "Admin" },
 ] as const;
+
+/** Each menu item with tabs, and the addresses of the tabs a role may open. */
+const LIVE_POSTS = ["/admin/mzansi-market", "/admin/businesses", "/admin/tourism-events"];
+const DECISIONS = ["escalations", "appeals", "enforcement", "oversight"].map(
+  (page) => `/admin/governance/${page}`
+);
+const TABS: Record<(typeof ROLES)[number]["role"], Record<string, string[]>> = {
+  moderator: { "Live posts": LIVE_POSTS },
+  governor: {
+    "Live posts": LIVE_POSTS,
+    Decisions: DECISIONS,
+    System: ["/admin/audit-log", "/admin/operations"],
+  },
+  admin: {
+    "Live posts": LIVE_POSTS,
+    Decisions: DECISIONS,
+    Money: ["/admin/payments", "/admin/packages", "/admin/house-slots"],
+    System: ["/admin/audit-log", "/admin/operations", "/admin/feature-flags"],
+    Tools: [
+      "/admin/organisations",
+      "/admin/partners",
+      "/admin/free-credits",
+      "/admin/social-sharing",
+    ],
+  },
+};
 
 test.use({ serviceWorkers: "block" });
 
@@ -97,7 +125,7 @@ for (const who of ROLES) {
 
     test.describe("computer size", () => {
       // Short enough that every role's menu is longer than the screen.
-      test.use({ viewport: { width: 1280, height: 480 } });
+      test.use({ viewport: { width: 1280, height: 420 } });
 
       test("the menu keeps its place when a section is chosen", async ({ context, page }) => {
         await openAdmin(context, page, who);
@@ -110,7 +138,7 @@ for (const who of ROLES) {
           expect(await top(header)).toBe(0);
           // The header's 1 px bottom border is not in the menu's own sizes.
           expect(Math.abs((await top(sidebar)) - (await bottom(header)))).toBeLessThanOrEqual(1);
-          expect(await bottom(sidebar)).toBeLessThanOrEqual(481);
+          expect(await bottom(sidebar)).toBeLessThanOrEqual(421);
         };
         await stuck();
 
@@ -168,6 +196,79 @@ for (const who of ROLES) {
         await expect(list).toBeHidden();
       });
     });
+
+    for (const size of [
+      { width: 1280, height: 720 },
+      { width: 375, height: 667 },
+    ])
+      test(`tabs open with the keyboard and fit at ${size.width} px`, async ({ context, page }) => {
+        test.setTimeout(120_000);
+        await page.setViewportSize(size);
+        await openAdmin(context, page, who);
+        for (const [label, addresses] of Object.entries(TABS[who.role])) {
+          if (size.width < 768)
+            await page.getByRole("button", { name: /^Open admin menu/ }).click();
+          await page
+            .getByRole("navigation", { name: "Admin", exact: true })
+            .getByRole("link", { name: new RegExp(`^${label}(,|$)`) })
+            .click();
+          const links = page.getByRole("navigation", { name: `${label} tabs` }).getByRole("link");
+          await expect(page).toHaveURL(APP_ORIGIN + addresses[0], { timeout: 20_000 });
+          await expect(links).toHaveCount(addresses.length);
+          for (const [index, address] of addresses.entries()) {
+            await links.nth(index).focus();
+            await page.keyboard.press("Enter");
+            await expect(page).toHaveURL(APP_ORIGIN + address, { timeout: 20_000 });
+            await expect(links.nth(index)).toHaveAttribute("aria-current", "page");
+            await expect(page.locator("main h1")).toBeVisible({ timeout: 20_000 });
+            expect(
+              await page.evaluate(
+                () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+              ),
+              `${address} scrolls sideways`
+            ).toBeLessThanOrEqual(0);
+          }
+          const { violations } = await new AxeBuilder({ page })
+            .include(`nav[aria-label="${label} tabs"]`)
+            .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+            .analyze();
+          expect(violations.map((violation) => violation.id)).toEqual([]);
+        }
+      });
+
+    if (who.role !== "admin")
+      test("pages outside the role's menu are refused at their own address", async ({
+        context,
+        page,
+      }) => {
+        test.setTimeout(180_000);
+        await openAdmin(context, page, who);
+        const own = new Set(navPages(navFor(who.staffRole)).map(({ href }) => href));
+        // The evidence desk is off by a switch, not by role.
+        const others = ADMIN_NAV.filter(({ href, flag }) => !flag && !own.has(href));
+        expect(others.length).toBeGreaterThan(5);
+        for (const { href } of others) {
+          // The redirect can start before the page has loaded, and WebKit reports
+          // that as a failed goto. A tab each keeps a late redirect out of the next.
+          const tab = await context.newPage();
+          await tab.goto(href, { waitUntil: "commit" });
+          await expect(tab, href).toHaveURL(`${APP_ORIGIN}/admin`, { timeout: 20_000 });
+          await tab.close();
+        }
+      });
+
+    if (who.role === "admin")
+      test("an address with filters keeps them under the tabs", async ({ context, page }) => {
+        await openAdmin(context, page, who);
+        const address = `${APP_ORIGIN}/admin/payments?status=needs_attention`;
+        await page.goto(address);
+        const tabs = page.getByRole("navigation", { name: "Money tabs" });
+        await expect(tabs.getByRole("link", { name: "Payments & refunds" })).toHaveAttribute(
+          "aria-current",
+          "page"
+        );
+        await expect(page).toHaveURL(address);
+      });
 
     test.describe("phone size", () => {
       test.use({ viewport: { width: 375, height: 667 } });

@@ -22,19 +22,19 @@
     "hook_before_user_created_enabled": true,
     "mfa_totp_enroll_enabled": true,
     "mfa_totp_verify_enabled": true,
-    "smtp_host": "smtp.resend.com",
+    "smtp_host": "smtp.mx.cloudflare.net",
     "smtp_port": 465,
-    "smtp_user": "resend",
+    "smtp_user": "api_token",
     "smtp_admin_email": "noreply@verifymzansi.com",
     "smtp_sender_name": "VerifyMzansi Accounts",
     "smtp_max_frequency": 60,
-    "rate_limit_email_sent": 30,
+    "rate_limit_email_sent": 100,
     "sessions_timebox": 2160,
     "sessions_inactivity_timeout": 720
   },
   "notes": {
     "password_hibp_enabled": "On since the project moved to Supabase Pro (December 2026). The website's own leaked-password check (src/lib/security/pwned-passwords.ts) stays as a second check on sign-ups.",
-    "rate_limit_email_sent": "30 an hour matches Resend's free plan; 100 on a paid plan.",
+    "rate_limit_email_sent": "100 an hour. Account emails go through Cloudflare Email Sending, whose daily quota is 200 at first; other site emails stay on Resend.",
     "sessions_timebox": "2160 hours (90 days), a Pro-plan setting; the website's own clean-up still runs.",
     "sessions_inactivity_timeout": "720 hours (30 days), a Pro-plan setting.",
     "disable_signup": "Not checked: it changes at launch."

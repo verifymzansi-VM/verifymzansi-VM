@@ -1201,11 +1201,13 @@ Owner steps (the agent never changes live settings):
    expected file: Authentication → Sign In / Providers: minimum password length
    12, confirm email on, secure email change on, secure password change on,
    require current password when updating on; Authentication → Emails → SMTP
-   settings: host `smtp.resend.com`, port 465, user `resend`, sender
+   settings: host `smtp.mx.cloudflare.net`, port 465, user `api_token`, password
+   a Cloudflare API token with only "Email Sending: Edit", sender
    `noreply@verifymzansi.com` / `VerifyMzansi Accounts`, minimum interval 60
-   seconds; Authentication → Rate Limits: emails sent 30 an hour (100 on a paid
-   Resend plan; tell the agent which); Authentication → URL Configuration: site
-   URL `https://verifymzansi.com`, redirect URL
+   seconds; Authentication → Rate Limits: emails sent 100 an hour, sign-ins and
+   renewals 3,000 and sign-ups, resets and resends 1,000 per 5 minutes (they
+   count all visitors together); Authentication → URL Configuration: site URL
+   `https://verifymzansi.com`, redirect URL
    `https://verifymzansi.com/auth/callback` (exact path). Under Authentication →
    Attack Protection: CAPTCHA on with Turnstile. Also switch on the Auth audit
    log copy in the database.

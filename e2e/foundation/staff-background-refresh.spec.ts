@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { E2E_FIXTURE } from "../../scripts/lib/foundation-e2e-target.mjs";
-import { navFor } from "../../src/lib/admin/nav";
+import { navFor, navPages } from "../../src/lib/admin/nav";
 import { needsRecentCode, REFRESH_CHECK_PATH } from "../../src/lib/admin/refresh-check";
 import {
   browserSessionCookies,
@@ -338,15 +338,16 @@ for (const who of ROLES) {
             expect(await twoMinutesPass(page)).toBe(200);
 
             // Something new on the screen shows that the update arrived: a
-            // moderator sees the new request; for the others the menu's appeals
-            // count, which needs a newer code, now says it could not be read.
+            // moderator sees the new request; for the others the appeals count,
+            // which needs a newer code and is part of the menu's Decisions, now
+            // says it could not be read.
             if (moderator) await expect(arrived).toBeVisible();
             await openMenu();
             if (moderator) await expect(menu.getByText("–", { exact: true })).toHaveCount(0);
             else {
-              const appeals = menu.getByRole("link", { name: "Appeals, count unavailable" });
-              await expect(appeals).toBeVisible();
-              await expect(appeals).toContainText("–");
+              const decisions = menu.getByRole("link", { name: /^Decisions, .*unavailable$/ });
+              await expect(decisions).toBeVisible();
+              await expect(decisions).toContainText("–");
             }
             await closeMenu();
             await expect(page).toHaveURL(APP_ORIGIN + path);
@@ -404,7 +405,7 @@ for (const who of ROLES) {
       await useSession(context, who, TWENTY_MINUTES);
       const wrong: string[] = [];
       let sent = 0;
-      for (const { href } of navFor(who.staffRole).flatMap(({ items }) => items)) {
+      for (const { href } of navPages(navFor(who.staffRole))) {
         const page = await context.newPage();
         // A page that streams moves on by itself after it has started.
         await page.goto(href, { waitUntil: "commit" });
