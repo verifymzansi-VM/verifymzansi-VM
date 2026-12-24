@@ -11177,5 +11177,6 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   `update not applied`; production fingerprint read at 04:31 UTC
   (fingerprint.sql, read-only) matched the full replay (except the known schema
   grant difference)
+- `20261224061318_more_messages_per_post.sql`: pending; apply-first
 
 <!-- applied-register:end -->
