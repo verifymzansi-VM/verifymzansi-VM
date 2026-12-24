@@ -58,6 +58,8 @@
   "ignoreDependencies": [
     // Copied by path into public/vendor (scripts/vendor-wasm-assets.mjs), never imported.
     "@ffmpeg/core",
+    // Installed with @opennextjs/cloudflare; the abandoned-response fixture tests its page writer.
+    "@opennextjs/aws",
     "@storybook/addon-a11y",
     "@storybook/addon-essentials",
     "@storybook/addon-interactions",
