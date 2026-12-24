@@ -19,7 +19,7 @@ import {
   PlatformPanel,
   TeamPanel,
 } from "@/components/admin/home/decision-panels";
-import { GrowthSection, GrowthSkeleton } from "@/components/admin/home/growth-section";
+import { GrowthSummary, GrowthSummarySkeleton } from "@/components/admin/home/growth-section";
 import { SiteHealth, SiteHealthSkeleton } from "@/components/admin/home/site-health";
 import {
   attentionItems,
@@ -63,8 +63,8 @@ export default async function AdminHomePage() {
 
       {/* Read on its own: the work above never waits for it, and it stands when the queues fail. */}
       {role === "admin" && (
-        <Suspense fallback={<GrowthSkeleton />}>
-          <GrowthSection />
+        <Suspense fallback={<GrowthSummarySkeleton />}>
+          <GrowthSummary />
         </Suspense>
       )}
 

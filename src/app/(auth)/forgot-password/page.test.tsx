@@ -102,7 +102,7 @@ describe("ForgotPasswordPage", () => {
 
     expect(await screen.findByRole("heading", { name: /check your email/i })).toBeInTheDocument();
     expect(screen.getByText(/has an account/i)).toHaveTextContent(
-      "If nomsa@example.com has an account, a reset link is on its way. Open it in this same browser, on this device."
+      "If nomsa@example.com has an account, a reset link is on its way. Open it in this same browser, on this device. Nothing there after a few minutes? Check your spam folder, then ask again."
     );
     expect(callOrder.at(-1)).toBe("fetch");
     expect(callOrder).toContain("csrf");
@@ -181,6 +181,12 @@ describe("ForgotPasswordPage", () => {
     window.history.replaceState(null, "", "/forgot-password?error=recovery_failed");
     render(<ForgotPasswordPage />);
     expect(await screen.findByRole("alert")).toHaveTextContent(/different browser.*same browser/i);
+  });
+
+  it("says the site was busy when the reset link could not be opened", async () => {
+    window.history.replaceState(null, "", "/forgot-password?error=busy");
+    render(<ForgotPasswordPage />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/busy right now.*wait a minute/i);
   });
 
   it("disables submit and never sends turnstile-unavailable when Turnstile errors", async () => {

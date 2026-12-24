@@ -166,7 +166,7 @@ export async function POST(request: NextRequest) {
     // Limit acknowledgements per address as well as per IP, without storing the address in rate-limit keys.
     const emailLimit = await checkRateLimit({
       key: `contact-email:${createHash("sha256").update(email.toLowerCase()).digest("hex")}`,
-      action: "contact:general",
+      action: "contact:general:email",
       degradedMode: "block",
     });
     if (emailLimit.degraded)

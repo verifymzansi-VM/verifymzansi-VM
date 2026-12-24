@@ -654,3 +654,47 @@ it("a successful change answered through the route context sends queued emails; 
   await quiet.respond(new NextResponse(null, { status: 204 }));
   expect(kick).toHaveBeenCalledOnce();
 });
+
+/** Auth answers the renewal with each status in turn (the last one repeats). */
+function renewalAuth(statuses: number[]) {
+  let call = 0;
+  return vi.fn<typeof fetch>(async (url) => {
+    const { pathname } = new URL(String(url));
+    if (pathname === "/auth/v1/user") return Response.json(user(1));
+    expect(pathname).toBe("/auth/v1/token");
+    const status = statuses[Math.min(call++, statuses.length - 1)];
+    return status === 200
+      ? Response.json(session(token(1)))
+      : Response.json({ code: "refused", message: "refused" }, { status });
+  });
+}
+const expired = () => session(token(1), 1, Math.floor(Date.now() / 1000) - 60);
+
+it("keeps the session cookies when Auth is too busy to renew them", async () => {
+  const jar = cookieAdapter(expired());
+  const before = jar.getAll();
+  const fetcher = renewalAuth([429]);
+  await expect(createFoundationRequestCaller(config, jar, fetcher)).rejects.toMatchObject({
+    status: 503,
+  });
+  expect(fetcher).toHaveBeenCalledTimes(3);
+  expect(jar.setAll).not.toHaveBeenCalled();
+  expect(jar.getAll()).toEqual(before);
+});
+
+it("renews the session when a busy Auth answers the next try", async () => {
+  const jar = cookieAdapter(expired());
+  const caller = await createFoundationRequestCaller(config, jar, renewalAuth([429, 200]));
+  expect(caller.accountId).toBe(id(1));
+  expect(jar.setAll).toHaveBeenCalled();
+});
+
+it("still ends a session Auth says is over", async () => {
+  const jar = cookieAdapter(expired());
+  const fetcher = renewalAuth([429, 400]);
+  await expect(createFoundationRequestCaller(config, jar, fetcher)).rejects.toMatchObject({
+    status: 401,
+  });
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(jar.setAll).toHaveBeenCalled();
+});

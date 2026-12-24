@@ -11,7 +11,7 @@ vi.mock("@/lib/monitoring/web-analytics", () => ({ readWebVisits }));
 import type { WebVisits } from "@/lib/monitoring/web-analytics";
 import { growthFixture } from "@/test/staff-growth";
 import { axisTop, pointsOf } from "./growth-chart-data";
-import { GrowthPanel, GrowthSection } from "./growth-section";
+import { GrowthPanel, GrowthSection, GrowthSummary } from "./growth-section";
 
 const visits: WebVisits = {
   status: "ok",
@@ -27,7 +27,7 @@ const chart = (title: string) => screen.getByRole("region", { name: title });
 
 beforeEach(() => vi.clearAllMocks());
 
-describe("Growth on the admin Home", () => {
+describe("the Growth page's figures", () => {
   it("shows the totals and what they mean", () => {
     render(<GrowthPanel growth={growthFixture()} visits={visits} />);
     expect(total("Visits in the last 30 minutes")).toHaveTextContent(/6Not live: .* 10 minutes/);
@@ -103,6 +103,29 @@ describe("Growth on the admin Home", () => {
       screen.getByText("Not available: New accounts, post views, likes and sales.")
     ).toBeInTheDocument();
     expect(chart("Visits")).toBeInTheDocument();
+  });
+});
+
+describe("Growth on Home", () => {
+  it("shows the six totals and a link to the rest, without graphs or lists", async () => {
+    rpc.mockResolvedValue({ data: growthFixture(), error: null });
+    readWebVisits.mockResolvedValue(visits);
+    render(await GrowthSummary());
+    const summary = screen.getByRole("region", { name: "Growth" });
+    expect(within(summary).getAllByRole("term")).toHaveLength(6);
+    expect(total("Accounts")).toHaveTextContent(/1.240/);
+    expect(within(summary).getByRole("link")).toHaveAttribute("href", "/admin/growth");
+    expect(screen.queryByRole("region", { name: "New accounts" })).not.toBeInTheDocument();
+    for (const gone of ["Day by day", "ID checks", "Top pages", "Most viewed posts"])
+      expect(screen.queryByText(gone)).not.toBeInTheDocument();
+  });
+
+  it("says Not available for a source that cannot be read, never 0", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "PGRST202" } });
+    readWebVisits.mockResolvedValue({ status: "error" });
+    render(await GrowthSummary());
+    expect(screen.getAllByText("Not available")).toHaveLength(6);
+    expect(screen.queryByText("0")).not.toBeInTheDocument();
   });
 });
 

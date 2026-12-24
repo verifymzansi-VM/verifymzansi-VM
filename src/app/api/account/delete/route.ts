@@ -39,7 +39,8 @@ export async function POST(request: NextRequest) {
   const response = await handleFoundationOwnerRoute({
     request,
     log,
-    action: "account:delete",
+    // closeMyAccount counts the member (account:delete) once the word is typed.
+    action: "account:delete:address",
     mutate: true,
     requireCaller: true,
     maxBytes: 1024,

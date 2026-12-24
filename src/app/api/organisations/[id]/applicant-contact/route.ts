@@ -18,10 +18,10 @@ const body = z.strictObject({ applicationId: uuid });
  * own data carries no applicant contacts; the database answers only an
  * administrator of the application's organisation (or staff with
  * organisation:manage), only while the application is pending, and the reveal
- * is rate limited like a post's "Show number".
+ * is rate limited per administrator.
  */
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  return handleOrganisationRoute(request, "contact:reveal", true, async (api, payload) => {
+  return handleOrganisationRoute(request, "organisation:contact", true, async (api, payload) => {
     const organisationId = input(uuid, (await context.params).id).toLowerCase();
     const { applicationId } = input(body, payload);
     const applications = await readFoundationOrganisationApplications(api, {

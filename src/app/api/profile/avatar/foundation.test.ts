@@ -79,7 +79,7 @@ it("uploads through the native media journal and links only the owned object at 
   expect(await response.json()).toMatchObject({ success: true, revision: 4 });
   expect(response.headers.get("cache-control")).toContain("no-store");
   expect(vi.mocked(checkRateLimit).mock.calls.map(([options]) => options)).toEqual([
-    { key: "fixture-ip", action: "profile:avatar", degradedMode: "block" },
+    { key: "fixture-ip", action: "profile:avatar:address", degradedMode: "block" },
     { key: object, action: "profile:avatar", degradedMode: "block" },
   ]);
 });

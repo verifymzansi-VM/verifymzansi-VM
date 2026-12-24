@@ -5,6 +5,7 @@ import { createFoundationAuthAttempt, type FoundationAuthCookies } from "./auth-
 import { parseFoundationConnection } from "./connection";
 import { createFoundationRequestCaller, FoundationSessionError } from "./request-api";
 import { createTimeoutFetch } from "../supabase/fetch-with-timeout";
+import { createBusyRetryFetch } from "./busy-retry";
 import { readFoundationAccountProfile } from "./account-profile";
 import type { FoundationAuthenticatedApi } from "./authenticated-api";
 
@@ -17,7 +18,7 @@ const exchange = z.strictObject({
   flowId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
 });
 
-class FoundationConfirmationError extends Error {
+export class FoundationConfirmationError extends Error {
   override name = "FoundationConfirmationError";
   constructor(readonly status: 401 | 503) {
     super("The confirmation could not be completed");
@@ -50,7 +51,11 @@ export async function confirmFoundationAccount(
   if (!parsed.success) throw new FoundationConfirmationError(401);
   try {
     const config = parseFoundationConnection(connection);
-    const attempt = createFoundationAuthAttempt(config, cookies, fetcher);
+    const attempt = createFoundationAuthAttempt(
+      config,
+      cookies,
+      createBusyRetryFetch(fetcher).fetch
+    );
     const { data, error } = await attempt.auth.exchangeCodeForSession(parsed.data.code, {
       flowId: parsed.data.flowId,
     });

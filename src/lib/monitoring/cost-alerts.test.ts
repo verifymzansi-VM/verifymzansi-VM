@@ -33,6 +33,7 @@ import { SUPPORT_CONTACT_EMAIL } from "@/lib/contact-email";
 import {
   noteEmailsSentToday,
   notePhotoTransformations,
+  noteSignInEmailLimit,
   resetCostAlertsForTests,
 } from "./cost-alerts";
 
@@ -52,6 +53,19 @@ describe("Free-plan cost alerts", () => {
     expect(await noteEmailsSentToday(Number.NaN, day, mocks.send)).toBe(false);
     expect(mocks.store!.get).not.toHaveBeenCalled();
     expect(mocks.send).not.toHaveBeenCalled();
+  });
+
+  it("emails the support address once a day when Auth's hourly email limit is reached", async () => {
+    expect(await noteSignInEmailLimit(day, mocks.send)).toBe(true);
+    expect(await noteSignInEmailLimit(day, mocks.send)).toBe(false);
+    expect(mocks.send).toHaveBeenCalledTimes(1);
+    expect(mocks.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: [SUPPORT_CONTACT_EMAIL],
+        idempotencyKey: "cost-alert/sign-in-emails/2026-12-05",
+      })
+    );
+    expect(await noteSignInEmailLimit(new Date("2026-12-06T10:00:00Z"), mocks.send)).toBe(true);
   });
 
   it("emails the support address once at 80 emails, and not again that day", async () => {
