@@ -22,7 +22,9 @@ import type { AuthChangeEvent, Session, SupabaseClient } from "@supabase/supabas
 
 const log = createLogger("useAuth");
 
-const TWO_STEP_PATHS = [MEMBER_TWO_STEP_PATH, "/staff/two-step"];
+/** Pages that ask for the code themselves: the two-step pages, and the reset
+ * page a member opened from their email (it asks when they save). */
+const OWN_CODE_PATHS = [MEMBER_TWO_STEP_PATH, "/staff/two-step", "/reset-password"];
 
 function secondStepOf(error: unknown): MemberSecondStep | null {
   if (!error || typeof error !== "object" || !("secondStep" in error)) return null;
@@ -45,7 +47,7 @@ function openSecondStepOnce(step: MemberSecondStep, signIn: string): boolean {
   // to the two-step page and back there. Sending them now would come back to
   // the page being left instead.
   if (isLeavingPage()) return true;
-  if (TWO_STEP_PATHS.some((path) => window.location.pathname.startsWith(path))) return false;
+  if (OWN_CODE_PATHS.some((path) => window.location.pathname.startsWith(path))) return false;
   try {
     if (window.sessionStorage.getItem(SECOND_STEP_PROMPT_KEY) === signIn) return false;
     window.sessionStorage.setItem(SECOND_STEP_PROMPT_KEY, signIn);

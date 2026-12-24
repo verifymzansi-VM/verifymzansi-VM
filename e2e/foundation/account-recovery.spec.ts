@@ -24,7 +24,9 @@ import {
   sessionCookies,
   sessionIsLive,
   signIn,
+  totpCode,
 } from "./support/test-copy";
+import { setUpAuthenticator } from "./support/sign-in-form";
 import {
   registerConfirmedMember,
   verifyPhone,
@@ -564,6 +566,55 @@ test.describe("account recovery and self-service", () => {
       (await context.cookies(APP_ORIGIN)).filter((cookie) => cookie.name === BINDING_COOKIE)
     ).toEqual([]);
     expectContained(guarded);
+    expectNoProviderSince(mark);
+  });
+
+  test("a member with two-step sign-in resets a forgotten password with their code", async ({
+    browser,
+    context,
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const mark = readOutboundAttempts().length;
+    const member = await registerConfirmedMember("twostepreset");
+    await verifyPhone(member.id);
+    await deliverQueuedNotices([member.id]);
+    // The member turns on two-step sign-in in another browser.
+    const other = await browser.newContext({ serviceWorkers: "block" });
+    let secret: string;
+    try {
+      await guard(other);
+      await signInBrowser(other, member);
+      const setup = await other.newPage();
+      await setup.goto("/account/two-step");
+      secret = await setUpAuthenticator(setup, totpCode);
+      await setup.waitForURL((url) => url.pathname !== "/account/two-step");
+    } finally {
+      await other.close();
+    }
+    const guarded = await guard(context);
+    await openResetLink(page, guarded, member);
+    const newPassword = `${member.password}-new`;
+    await page.getByLabel("New password", { exact: true }).fill(newPassword);
+    await page.getByLabel("Confirm password", { exact: true }).fill(newPassword);
+    await page.getByRole("button", { name: "Save password" }).click();
+    // The page asks for the code first; nothing has changed yet.
+    await expect(page.getByLabel("Authenticator code")).toBeVisible({ timeout: 20_000 });
+    expect(guarded.reply(RESET_PATH).map((entry) => entry.status)).toEqual([403]);
+    expect(await canSignIn(member.email, member.password)).toBe(true);
+    await expect(page).toHaveURL(RESET_PAGE);
+    await page.getByLabel("Authenticator code").fill(totpCode(secret));
+    await page.getByRole("button", { name: "Verify authenticator" }).click();
+    await expect(page.getByLabel("Authenticator code")).toHaveCount(0);
+    // The typed passwords are still there: saving again completes the reset.
+    await page.getByRole("button", { name: "Save password" }).click();
+    await page.waitForURL(`${APP_ORIGIN}/login`);
+    expect(guarded.reply(RESET_PATH).at(-1)).toMatchObject({
+      status: 200,
+      body: { success: true, signOutComplete: true },
+    });
+    expect(await canSignIn(member.email, newPassword)).toBe(true);
+    expect(await canSignIn(member.email, member.password)).toBe(false);
     expectNoProviderSince(mark);
   });
 

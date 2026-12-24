@@ -41,6 +41,8 @@ const flows: Array<{
 const issued = new Map<string, number>();
 const googleUsers = new Set<number>();
 const newUsers = new Set<number>();
+const twoStepUsers = new Set<number>();
+let profileRefusal: Record<string, unknown> | null = null;
 const fetcher = vi.fn<typeof fetch>();
 const user = (n: number) => ({
   id: uuid(n),
@@ -49,6 +51,19 @@ const user = (n: number) => ({
   email_confirmed_at: "2026-10-24T00:00:00Z",
   ...(newUsers.has(n) ? { created_at: new Date().toISOString() } : {}),
   is_anonymous: false,
+  ...(twoStepUsers.has(n)
+    ? {
+        factors: [
+          {
+            id: uuid(200 + n),
+            factor_type: "totp",
+            status: "verified",
+            created_at: "2026-10-24T00:00:00Z",
+            updated_at: "2026-10-24T00:00:00Z",
+          },
+        ],
+      }
+    : {}),
   identities: googleUsers.has(n)
     ? [
         {
@@ -133,6 +148,8 @@ beforeEach(() => {
   issued.clear();
   googleUsers.clear();
   newUsers.clear();
+  twoStepUsers.clear();
+  profileRefusal = null;
   for (const [key, value] of Object.entries({
     FOUNDATION_PASSWORD_AUTH_MODE: "native-captcha",
     FOUNDATION_AUTH_CALLBACK_ENABLED: "true",
@@ -185,6 +202,8 @@ beforeEach(() => {
       });
       return Response.json({});
     }
+    if (request.pathname === "/rest/v1/rpc/get_my_profile" && profileRefusal)
+      return Response.json(profileRefusal, { status: 403 });
     if (request.pathname === "/rest/v1/rpc/get_my_profile")
       return Response.json({
         display_name: "Thando M.",
@@ -486,6 +505,42 @@ it("remembers which verified recovery session a reset link opened, in this brows
     marker,
   });
   expect(response.cookies.get("vm_password_recovery")).toBeUndefined();
+});
+
+const secondStepRefusal = {
+  code: "42501",
+  message: "second sign-in step required",
+  details: "second_step_required",
+  hint: null,
+};
+it("opens the reset page for an account whose authenticator code is still to come", async () => {
+  vi.stubEnv("FOUNDATION_RECOVERY_ENABLED", "true");
+  vi.stubEnv("HMAC_SECRET", "0123456789abcdef".repeat(4));
+  twoStepUsers.add(1);
+  profileRefusal = secondStepRefusal;
+  const jar = new Map([["vm_csrf", csrf]]);
+  const flow = await beginRecovery(jar);
+  const response = await GET(new NextRequest(link(flow, "&recovery=1"), { headers: headers(jar) }));
+  expect(new URL(response.headers.get("location")!).pathname).toBe("/reset-password");
+  expect(readRecoveryBinding(response.cookies.get(BINDING)!.value)).toMatchObject({
+    account: uuid(1),
+    session: uuid(101),
+  });
+});
+
+it.each([
+  ["a closed or blocked account", true, { ...secondStepRefusal, details: null }],
+  ["a code the verified session does not owe", false, secondStepRefusal],
+])("opens no reset page for %s", async (_label, twoStep, refusal) => {
+  vi.stubEnv("FOUNDATION_RECOVERY_ENABLED", "true");
+  vi.stubEnv("HMAC_SECRET", "0123456789abcdef".repeat(4));
+  if (twoStep) twoStepUsers.add(1);
+  profileRefusal = refusal;
+  const jar = new Map([["vm_csrf", csrf]]);
+  const flow = await beginRecovery(jar);
+  const response = await GET(new NextRequest(link(flow, "&recovery=1"), { headers: headers(jar) }));
+  expect(response.headers.get("location")).toContain("/forgot-password?error=recovery_failed");
+  expect(response.cookies.get(BINDING)).toBeUndefined();
 });
 
 it("gives every opened link its own page address and binding", async () => {

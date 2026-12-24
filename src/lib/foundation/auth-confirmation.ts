@@ -5,7 +5,7 @@ import { createFoundationAuthAttempt, type FoundationAuthCookies } from "./auth-
 import { parseFoundationConnection } from "./connection";
 import { createFoundationRequestCaller, FoundationSessionError } from "./request-api";
 import { createTimeoutFetch } from "../supabase/fetch-with-timeout";
-import { readFoundationAccountProfile } from "./account-profile";
+import { readRecoveryMember } from "./recovery-member";
 import type { FoundationAuthenticatedApi } from "./authenticated-api";
 
 const exchange = z.strictObject({
@@ -28,7 +28,7 @@ class FoundationConfirmationError extends Error {
  * through GoTrue. No legacy profile creation or cookie-metadata authority.
  * The caller updates its cookie jar on every staged write so the verified
  * session bridge sees the newly exchanged session, never the incoming one.
- * Recovery requires a signed provider AMR and a live owner profile; a mutable
+ * Recovery requires a signed provider AMR and a live member account; a mutable
  * redirect type, query marker or cookie user object cannot authorize it.
  * Returns the verified caller's API, account id, when Auth created the account
  * (so a first Google sign-in can be told apart) and (recovery only) the
@@ -76,7 +76,11 @@ export async function confirmFoundationAccount(
       throw new FoundationConfirmationError(401);
     if (purpose === "recovery") {
       if (!caller.recovery) throw new FoundationConfirmationError(401);
-      await readFoundationAccountProfile(caller.api);
+      // An account that still owes its authenticator code goes on to the reset
+      // page, which asks for the code before the password can change.
+      const member = await readRecoveryMember(caller);
+      if (member !== "live" && member !== "code")
+        throw new FoundationConfirmationError(member === "refused" ? 401 : 503);
     }
     return {
       api: caller.api,
