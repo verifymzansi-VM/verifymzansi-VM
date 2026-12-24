@@ -60,6 +60,10 @@ beforeEach(() => {
   authenticate.mockResolvedValue({ rpc });
   vi.mocked(createFoundationRouteContext).mockReturnValue({
     authenticate,
+    authenticateCaller: async () => ({
+      api: await authenticate(),
+      accountId: "00000000-0000-4000-8000-0000000000aa",
+    }),
     respond: async (response: NextResponse) => {
       response.headers.set("Cache-Control", "private, no-store");
       return response;
@@ -145,7 +149,9 @@ it("routes legal-name claims and avatar links to their own commands", async () =
   await POST_AVATAR(request({ expected_revision: 3, object_id: null }));
   expect(rpc).toHaveBeenLastCalledWith("set_my_avatar", { p_expected_revision: 3 });
   expect(vi.mocked(checkRateLimit).mock.calls.map(([options]) => options.action)).toEqual([
+    "profile:update:address",
     "profile:update",
+    "profile:avatar:address",
     "profile:avatar",
   ]);
 });

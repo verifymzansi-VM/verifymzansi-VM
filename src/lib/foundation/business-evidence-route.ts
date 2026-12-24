@@ -2,6 +2,7 @@ import "server-only";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { addressLimitAction, isMemberAction } from "./member-limits";
 import { createFoundationRouteContext } from "./request-route";
 import { readFoundationRuntimeConnection } from "./runtime-connection";
 import { createFoundationServiceApi } from "./service-api";
@@ -126,22 +127,26 @@ export async function protectBusinessEvidenceRoute(
   let caller: Caller | undefined;
   try {
     context = createFoundationRouteContext(readFoundationRuntimeConnection(), request);
-    const limit = await checkRateLimit({
-      key: getClientRateLimitIdentity(request).key,
-      action,
-      degradedMode: "block",
-    });
-    if (limit.limited || limit.degraded)
-      return context.respond(
-        NextResponse.json(
-          { error: "Evidence access is temporarily limited" },
-          {
-            status: limit.degraded ? 503 : 429,
-            headers: { "Retry-After": String(limit.retryAfter ?? 60) },
-          }
-        )
-      );
+    const refused = async (key: string, limitAction: string) => {
+      const limit = await checkRateLimit({ key, action: limitAction, degradedMode: "block" });
+      return limit.limited || limit.degraded
+        ? NextResponse.json(
+            { error: "Evidence access is temporarily limited" },
+            {
+              status: limit.degraded ? 503 : 429,
+              headers: { "Retry-After": String(limit.retryAfter ?? 60) },
+            }
+          )
+        : null;
+    };
+    const address = await refused(
+      getClientRateLimitIdentity(request).key,
+      addressLimitAction(action)
+    );
+    if (address) return context.respond(address);
     caller = await context.authenticateCaller();
+    const own = isMemberAction(action) ? await refused(caller.accountId, action) : null;
+    if (own) return context.respond(own);
     return context.respond(await command(caller, request));
   } catch (error) {
     let status = 503;
