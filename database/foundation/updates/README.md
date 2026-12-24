@@ -11177,6 +11177,12 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   `update not applied`; production fingerprint read at 04:31 UTC
   (fingerprint.sql, read-only) matched the full replay (except the known schema
   grant difference)
-- `20261224061318_more_messages_per_post.sql`: pending; apply-first
+- `20261224061318_more_messages_per_post.sql`: applied 2026-12-24 14:58 UTC;
+  apply-first, owner-approved, before PR #625 merged (18:26 UTC); whole file run
+  in one transaction through the Supabase connector (execute_sql), with an extra
+  md5 check of the stored body before commit; read-only preflight before:
+  `update not applied`; production fingerprint read at 14:58 UTC
+  (fingerprint.sql, read-only) matched the full replay (except the known schema
+  grant difference)
 
 <!-- applied-register:end -->
