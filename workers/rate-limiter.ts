@@ -184,13 +184,16 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
     { limit: 5, ttl: 3600 }, // 5 per hour
     { limit: 10, ttl: 86400 }, // 10 per day
   ],
+  // Per address. Many members can share one mobile network address, so these
+  // sit well above the account and phone limits and only stop floods; the
+  // database's site-wide daily limit on codes caps the SMS cost.
   "otp:send:ip": [
-    { limit: 10, ttl: 3600 }, // 10 per hour per network
-    { limit: 30, ttl: 86400 }, // 30 per day per network
+    { limit: 100, ttl: 3600 }, // 100 per hour per address
+    { limit: 300, ttl: 86400 }, // 300 per day per address
   ],
   "otp:verify": [
-    { limit: 5, ttl: 60 }, // 5 per minute
-    { limit: 20, ttl: 3600 }, // 20 per hour
+    { limit: 60, ttl: 60 }, // 60 per minute per address
+    { limit: 600, ttl: 3600 }, // 600 per hour per address
   ],
   "otp:verify:user": [
     { limit: 10, ttl: 600 }, // 10 per 10 minutes per account
