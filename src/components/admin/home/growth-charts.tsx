@@ -177,12 +177,12 @@ function GrowthChart({ series, range }: { series: GrowthSeries; range: GrowthRan
                       : { right: `calc(${100 - x(active)}% + 8px)` }
                   }
                 >
+                  {shortDay(picked.day)}:{" "}
                   <span className="font-semibold">
                     {picked.value === null
-                      ? "No record"
+                      ? "no record"
                       : `${picked.estimated ? "about " : ""}${show(picked.value)}`}
-                  </span>{" "}
-                  {shortDay(picked.day)}
+                  </span>
                 </p>
               )}
             </div>

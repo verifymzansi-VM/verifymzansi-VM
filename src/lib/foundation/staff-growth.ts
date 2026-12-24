@@ -11,7 +11,7 @@ import { settleStaffCommand } from "./staff-command";
  * only, and names no person. `since` is the first day a record exists: a day
  * before it has no history, which is not the same as zero.
  */
-export const GROWTH_DAYS = 90;
+const GROWTH_DAYS = 90;
 
 const count = z.number().int().nonnegative();
 const daily = z.array(count).length(GROWTH_DAYS);

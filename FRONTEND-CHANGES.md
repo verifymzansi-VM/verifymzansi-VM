@@ -7156,7 +7156,7 @@ The group 1060 changes to existing files are recorded in their rows.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `src/components/admin/home/growth-section.tsx` | visual | Group 1061: new: reads and shows the totals, ID check stages, top pages and popular posts; a source that cannot be read says so. | Admin home (admins): the Growth part. | keep | awaiting owner | 2026-12-24 | 84b4ae86e346 |
 | `src/components/admin/home/growth-section.test.tsx` | test | Group 1061: new: tests for the above. | Nothing (test). | keep | awaiting owner | 2026-12-24 | 241eea25fea7 |
-| `src/components/admin/home/growth-charts.tsx` | visual | Group 1061: new: line graphs for 7, 28 and 90 days, each with a table. | Admin home (admins): the graphs in the Growth part. | keep | awaiting owner | 2026-12-24 | c10e1dd2a242 |
+| `src/components/admin/home/growth-charts.tsx` | visual | Group 1061: new: line graphs for 7, 28 and 90 days, each with a table. | Admin home (admins): the graphs in the Growth part. | keep | awaiting owner | 2026-12-24 | f23bd19d22d6 |
 | `src/components/admin/home/growth-chart-data.ts` | helper | Group 1061: new: days, axis and number formats of the graphs. | Nothing by itself. | keep | awaiting owner | 2026-12-24 | 9789e0150caa |
 
 The group 1061 changes to existing files are recorded in their rows.

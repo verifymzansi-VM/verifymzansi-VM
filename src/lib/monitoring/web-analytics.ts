@@ -24,7 +24,7 @@ const DAY_MS = 24 * HOUR_MS;
 const SAST_OFFSET_MS = 2 * HOUR_MS;
 const DAYS = 90;
 const POPULAR_DAYS = 28;
-export const RECENT_MINUTES = 30;
+const RECENT_MINUTES = 30;
 const log = createLogger("WebAnalytics");
 
 export type WebVisits =
