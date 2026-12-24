@@ -8829,6 +8829,36 @@
       ]
     },
     {
+      "id": "LIM-RL-auth-callback",
+      "title": "Shared rate limit for \"auth:callback\"",
+      "value": "60 per minute, 600 per hour",
+      "category": "rate",
+      "action": "auth:callback",
+      "tiers": [
+        {
+          "limit": 60,
+          "ttl": 60
+        },
+        {
+          "limit": 600,
+          "ttl": 3600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"auth:callback\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-auth-login",
       "title": "Shared rate limit for \"auth:login\"",
       "value": "60 per minute, 300 per hour",

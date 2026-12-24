@@ -25,6 +25,7 @@ export interface RefreshCheck {
  * menu with an older code and fails when this list is wrong.
  */
 const OPENS_WITH_OLDER_CODE = new Set<string>([
+  "/admin/growth",
   "/admin/verification",
   "/admin/business-verification",
   "/admin/moderation",

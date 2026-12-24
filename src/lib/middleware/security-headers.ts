@@ -1,3 +1,4 @@
+import { BUSY_PAGE_POLICY } from "@/lib/busy-page";
 import { NextResponse, type NextRequest } from "next/server";
 import { ensureCsrfCookie, CSRF_HEADER_NAME } from "@/lib/utils/csrf";
 import { hasAuthSessionCookie } from "@/lib/supabase/auth-session-cookie";
@@ -388,7 +389,10 @@ export function withSecurityHeaders(
     // cookies and Location, while enforcing policy on first contact too.
     applySecurityHeaders(
       proxyResponse,
-      "default-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+      proxyResponse.status === 429 &&
+        proxyResponse.headers.get("content-type")?.startsWith("text/html")
+        ? BUSY_PAGE_POLICY
+        : "default-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
     );
     // An error (a throttled page, a refused address) is never kept by a
     // browser or shared cache: it must not outlive the problem.

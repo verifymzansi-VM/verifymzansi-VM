@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { formatPlanPrice, RETAIL_OFFERS, SPONSOR_PROGRAMME_PRICES } from "@/lib/constants/pricing";
+import { formatPlanPrice, RETAIL_OFFERS } from "@/lib/constants/pricing";
 import type { MarketplaceArea } from "@/types/enums";
 import { PricingOffers, type RetailPricingOffer } from "./pricing-offers";
 
@@ -117,11 +117,7 @@ describe("PricingOffers", () => {
     render(<PricingOffers offers={offers} onSale />);
 
     const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((tab) => tab.textContent)).toEqual([
-      "Individual",
-      "Multi-listing",
-      "Business Sponsors",
-    ]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Individual", "Multi-listing"]);
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", tabs[0]!.id);
 
@@ -172,42 +168,15 @@ describe("PricingOffers", () => {
     expect(screen.getByTestId("retail-offer-month")).toBeInTheDocument();
   });
 
-  it("shows a Business Sponsors tab with the published programme fees", () => {
-    render(<PricingOffers offers={offers} onSale />);
+  it("leaves Business Sponsors to the Advertise page", () => {
+    const { container } = render(<PricingOffers offers={offers} onSale />);
 
     const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((tab) => tab.textContent)).toEqual([
-      "Individual",
-      "Multi-listing",
-      "Business Sponsors",
-    ]);
     fireEvent.keyDown(tabs[0]!, { key: "End" });
-    expect(screen.getByRole("tab", { name: "Business Sponsors" })).toHaveAttribute(
+    expect(screen.getByRole("tab", { name: "Multi-listing" })).toHaveAttribute(
       "aria-selected",
       "true"
     );
-    const panel = screen.getByRole("tabpanel");
-    for (const row of SPONSOR_PROGRAMME_PRICES) {
-      const card = within(panel).getByTestId(`sponsor-offer-${row.capacity}`);
-      expect(within(card).getByTestId("retail-offer-price").textContent).toBe(
-        formatPlanPrice(row.price90Cents)
-      );
-      expect(card).toHaveTextContent("for 90 days");
-      expect(card.textContent).toContain(`${formatPlanPrice(row.price180Cents)} for 180 days`);
-      expect(card).toHaveTextContent(`Sponsored places for up to ${row.capacity} businesses`);
-      expect(within(card).getByRole("link", { name: "Request a proposal" })).toHaveAttribute(
-        "href",
-        "/contact?topic=organisation_proposal"
-      );
-    }
-    const custom = within(panel).getByTestId("sponsor-offer-custom");
-    expect(custom).toHaveTextContent("More than 250 businesses");
-    expect(within(custom).getByTestId("retail-offer-price")).toHaveTextContent("Price on request");
-    expect(within(panel).getByRole("link", { name: "What a programme includes" })).toHaveAttribute(
-      "href",
-      "/advertise#programmes"
-    );
-    // Nothing the sponsor offer does not include.
-    expect(panel.textContent).not.toMatch(/site visit|guarantee|B-BBEE/i);
+    expect(container.textContent).not.toMatch(/sponsor/i);
   });
 });

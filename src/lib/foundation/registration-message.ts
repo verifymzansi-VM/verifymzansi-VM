@@ -6,6 +6,13 @@ import type { FoundationSignupMode } from "./signup-mode";
 export const INVITE_ONLY_REGISTRATION_MESSAGE =
   "VerifyMzansi is open by invitation for now. If this email was invited, we've sent it a confirmation link. Nothing there after a few minutes? Resend it, or sign up with the email address your invitation was sent to.";
 
+/** The one reply while sign-up is open, also shown in the sign-in page's
+ * "Check your email" box. It promises no email: Auth may have sent none (an
+ * existing account, or its hourly email limit), and signing up again is the
+ * step that works in every case. */
+export const REGISTRATION_MESSAGE =
+  "If this email can be used, a confirmation link is on its way. Nothing there after a few minutes? Check your spam folder, then sign up again.";
+
 /** The one answer every registration request gets, whether or not an account
  * can be created for that address, so the reply never reveals who is invited
  * or already registered. While sign-up is by invitation only it says so
@@ -18,8 +25,6 @@ export function foundationRegistrationReply(mode: FoundationSignupMode | null = 
   return {
     ok: true as const,
     inviteOnly,
-    message: inviteOnly
-      ? INVITE_ONLY_REGISTRATION_MESSAGE
-      : "If registration is available for this email, check your inbox to continue.",
+    message: inviteOnly ? INVITE_ONLY_REGISTRATION_MESSAGE : REGISTRATION_MESSAGE,
   };
 }

@@ -8,9 +8,10 @@ import { GrowthCharts } from "./growth-charts";
 import { formatCount, SectionHeading } from "./home-cards";
 
 /**
- * Growth on the admin Home (admins only; the database refuses everyone else):
- * totals, graphs where a day-by-day record exists, the most popular pages and
- * posts, and visits from Cloudflare Web Analytics. Totals only, never people.
+ * Growth (admins only; the database refuses everyone else). Home shows the six
+ * totals; the Growth page adds graphs where a day-by-day record exists, the ID
+ * check stages and the most popular pages and posts. Visits come from
+ * Cloudflare Web Analytics. Totals only, never people.
  * The two sources are read on their own: one that cannot be read says "Not
  * available", never 0.
  */
@@ -184,9 +185,48 @@ function seriesOf(growth: StaffGrowth | null, visits: WebVisits): GrowthSeries[]
   return series;
 }
 
-/** What an admin sees when the figures were read, or not. */
-export function GrowthPanel({ growth, visits }: { growth: StaffGrowth | null; visits: WebVisits }) {
+interface Figures {
+  growth: StaffGrowth | null;
+  visits: WebVisits;
+}
+
+function Totals({ growth, visits }: Figures) {
   const live = growth && growth.posts.market + growth.posts.business + growth.posts.tourism_events;
+  return (
+    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <Total
+        label="Visits in the last 30 minutes"
+        value={visits.status === "ok" ? formatCount(visits.recent) : null}
+      >
+        {visits.status === "ok"
+          ? "Not live: a visit takes up to about 10 minutes to show here."
+          : visits.status === "not_connected"
+            ? "Cloudflare is not connected."
+            : "Cloudflare did not answer."}
+      </Total>
+      <Total label="Accounts" value={growth && formatCount(growth.accounts.total)}>
+        {growth && `${formatCount(growth.accounts.unconfirmed)} have not confirmed their email`}
+      </Total>
+      <Total label="Live posts" value={live === null ? null : formatCount(live)}>
+        {growth &&
+          `Market ${formatCount(growth.posts.market)} · Business ${formatCount(growth.posts.business)} · Tourism & Events ${formatCount(growth.posts.tourism_events)}`}
+      </Total>
+      <Total label="Post views" value={growth && formatCount(growth.views.total)}>
+        {growth && "Since counting began"}
+      </Total>
+      <Total label="Likes" value={growth && formatCount(growth.likes.total)}>
+        {growth && "In place now"}
+      </Total>
+      <Total label="Sales" value={growth && formatFigure(growth.sales.total_cents, "cents")}>
+        {growth &&
+          `${formatCount(growth.sales.payments)} ${growth.sales.payments === 1 ? "payment" : "payments"}, less refunds`}
+      </Total>
+    </dl>
+  );
+}
+
+/** The Growth page's figures, read or not. */
+export function GrowthPanel({ growth, visits }: Figures) {
   const missing = [
     ...(growth ? [] : ["New accounts, post views, likes and sales"]),
     ...(visits.status === "ok" ? [] : ["Visits"]),
@@ -194,39 +234,11 @@ export function GrowthPanel({ growth, visits }: { growth: StaffGrowth | null; vi
   const posts = (list: StaffGrowth["posts"]["most_viewed"]) =>
     list.map((p) => ({ key: p.id, label: p.title, href: growthPostHref(p), count: p.count }));
   return (
-    <section className="space-y-4" aria-labelledby="home-growth">
-      <div id="home-growth" className="scroll-mt-20">
-        <SectionHeading title="Growth" description="Totals only. Only admins see this part." />
+    <section className="space-y-4" aria-labelledby="growth-figures">
+      <div id="growth-figures">
+        <SectionHeading title="Totals and graphs" description="Totals only, never people." />
       </div>
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <Total
-          label="Visits in the last 30 minutes"
-          value={visits.status === "ok" ? formatCount(visits.recent) : null}
-        >
-          {visits.status === "ok"
-            ? "Not live: a visit takes up to about 10 minutes to show here."
-            : visits.status === "not_connected"
-              ? "Cloudflare is not connected."
-              : "Cloudflare did not answer."}
-        </Total>
-        <Total label="Accounts" value={growth && formatCount(growth.accounts.total)}>
-          {growth && `${formatCount(growth.accounts.unconfirmed)} have not confirmed their email`}
-        </Total>
-        <Total label="Live posts" value={live === null ? null : formatCount(live)}>
-          {growth &&
-            `Market ${formatCount(growth.posts.market)} · Business ${formatCount(growth.posts.business)} · Tourism & Events ${formatCount(growth.posts.tourism_events)}`}
-        </Total>
-        <Total label="Post views" value={growth && formatCount(growth.views.total)}>
-          {growth && "Since counting began"}
-        </Total>
-        <Total label="Likes" value={growth && formatCount(growth.likes.total)}>
-          {growth && "In place now"}
-        </Total>
-        <Total label="Sales" value={growth && formatFigure(growth.sales.total_cents, "cents")}>
-          {growth &&
-            `${formatCount(growth.sales.payments)} ${growth.sales.payments === 1 ? "payment" : "payments"}, less refunds`}
-        </Total>
-      </dl>
+      <Totals growth={growth} visits={visits} />
 
       <div className="space-y-3">
         <h3 className="font-semibold">Day by day</h3>
@@ -280,7 +292,7 @@ export function GrowthPanel({ growth, visits }: { growth: StaffGrowth | null; vi
 }
 
 /** Reads both sources, each on its own (admins only; the page decides). */
-export async function GrowthSection() {
+async function readFigures(): Promise<Figures> {
   const [growth, visits] = await Promise.all([
     readFoundationServerSession()
       .then(({ api }) => readStaffGrowth(api))
@@ -290,18 +302,58 @@ export async function GrowthSection() {
       }),
     readWebVisits(),
   ]);
-  return <GrowthPanel growth={growth} visits={visits} />;
+  return { growth, visits };
+}
+
+export async function GrowthSection() {
+  return <GrowthPanel {...await readFigures()} />;
+}
+
+/** Home's part: the six totals and the way to the rest. */
+export async function GrowthSummary() {
+  const figures = await readFigures();
+  return (
+    <section className="space-y-4" aria-labelledby="home-growth">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+        <div id="home-growth">
+          <SectionHeading title="Growth" />
+        </div>
+        <Link
+          href="/admin/growth"
+          className="inline-flex min-h-11 items-center text-sm font-medium text-link underline-offset-4 hover:underline"
+        >
+          See graphs and top posts
+        </Link>
+      </div>
+      <Totals {...figures} />
+    </section>
+  );
+}
+
+function TotalsSkeleton() {
+  return (
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <div key={i} className="h-24 animate-pulse rounded-xl border bg-muted/40" />
+      ))}
+    </div>
+  );
 }
 
 export function GrowthSkeleton() {
   return (
+    <section className="space-y-4" aria-label="Totals and graphs" aria-busy="true">
+      <SectionHeading title="Totals and graphs" description="Totals only, never people." />
+      <TotalsSkeleton />
+    </section>
+  );
+}
+
+export function GrowthSummarySkeleton() {
+  return (
     <section className="space-y-4" aria-label="Growth" aria-busy="true">
-      <SectionHeading title="Growth" description="Totals only. Only admins see this part." />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="h-24 animate-pulse rounded-xl border bg-muted/40" />
-        ))}
-      </div>
+      <SectionHeading title="Growth" />
+      <TotalsSkeleton />
     </section>
   );
 }

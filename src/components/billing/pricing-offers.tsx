@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   Building2,
   Check,
-  Landmark,
   Layers,
   ShoppingBag,
   TreePalm,
@@ -17,8 +16,6 @@ import {
   formatPlanPrice,
   formatThirtyDayEquivalent,
   getRetailSavingsCents,
-  SPONSOR_PROGRAMME_ADMINS,
-  SPONSOR_PROGRAMME_PRICES,
 } from "@/lib/constants/pricing";
 import { INDIVIDUAL_SLOT_LIMIT, POSTS_PER_SLOT_PER_30_DAYS } from "@/lib/billing/slot-checkout";
 import {
@@ -44,17 +41,12 @@ export interface RetailPricingOffer {
   planIds: Record<MarketplaceArea, string>;
 }
 
-type OfferTab = "individual" | "multi-listing" | "sponsors";
+type OfferTab = "individual" | "multi-listing";
 
-const TAB_DETAILS: Record<OfferTab, { label: string; prefix?: string; icon: LucideIcon }> = {
+const TAB_DETAILS: Record<OfferTab, { label: string; icon: LucideIcon }> = {
   individual: { label: "Individual", icon: User },
   "multi-listing": { label: "Multi-listing", icon: Layers },
-  // "Business Sponsors", as the Business Sponsors page names them; "Sponsors" on phones.
-  sponsors: { label: "Sponsors", prefix: "Business", icon: Landmark },
 };
-
-/** The sponsor proposal form (Advertise's "Request a sponsor proposal" link). */
-const SPONSOR_PROPOSAL_HREF = "/contact?topic=organisation_proposal";
 
 const MULTI_LISTING_EXAMPLE_SLOTS = 10;
 
@@ -106,7 +98,6 @@ function OfferCard({
   title,
   price,
   pricePrefix,
-  priceSuffix,
   subline,
   bullets,
   action,
@@ -117,7 +108,6 @@ function OfferCard({
   title: string;
   price: string;
   pricePrefix?: string;
-  priceSuffix?: string;
   subline: ReactNode;
   bullets: ReactNode;
   action: ReactNode;
@@ -125,8 +115,6 @@ function OfferCard({
   tone?: "default" | "events";
 }) {
   const events = tone === "events";
-  // Words ("Price on request") take a smaller size than a rand amount.
-  const wordy = /[a-z]{4}/i.test(price) && price.length > 6;
   return (
     <article
       data-testid={testId}
@@ -155,16 +143,10 @@ function OfferCard({
         ) : null}
         <span
           data-testid="retail-offer-price"
-          className={cn(
-            "font-display font-extrabold leading-none tracking-tight text-foreground",
-            wordy ? "text-[1.9rem]" : "text-[2.6rem]"
-          )}
+          className="font-display text-[2.6rem] font-extrabold tracking-tight text-foreground"
         >
           {price}
         </span>
-        {priceSuffix ? (
-          <span className="text-sm font-semibold text-muted-foreground">{priceSuffix}</span>
-        ) : null}
       </p>
       <p className="mt-1.5 min-h-5 text-xs font-medium text-muted-foreground">{subline}</p>
       <ul
@@ -328,77 +310,12 @@ function MultiListingPanel() {
   );
 }
 
-/** What every sponsor programme includes (Advertise's sponsor package). */
-function SponsorIncludes() {
-  return (
-    <>
-      <Bullet>A &ldquo;Supported by&rdquo; label, with your written permission</Bullet>
-      <Bullet>
-        A report of totals in your console: live posts, places used, views and enquiries
-      </Bullet>
-      <Bullet>{`Up to ${SPONSOR_PROGRAMME_ADMINS} administrators decide who joins`}</Bullet>
-    </>
-  );
-}
-
-const sponsorAction = (
-  <Button asChild variant="outline" className={cardButtonClass}>
-    <Link href={SPONSOR_PROPOSAL_HREF}>Request a proposal</Link>
-  </Button>
-);
-
-function SponsorsPanel() {
-  const largest = SPONSOR_PROGRAMME_PRICES[SPONSOR_PROGRAMME_PRICES.length - 1]!;
-  return (
-    <div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
-        {SPONSOR_PROGRAMME_PRICES.map((row) => (
-          <OfferCard
-            key={row.capacity}
-            testId={`sponsor-offer-${row.capacity}`}
-            title={`Up to ${row.capacity} businesses`}
-            price={formatPlanPrice(row.price90Cents)}
-            priceSuffix="for 90 days"
-            subline={`${formatPlanPrice(row.price180Cents)} for 180 days`}
-            bullets={
-              <>
-                <Bullet>{`Sponsored places for up to ${row.capacity} businesses`}</Bullet>
-                <SponsorIncludes />
-              </>
-            }
-            action={sponsorAction}
-          />
-        ))}
-        <OfferCard
-          testId="sponsor-offer-custom"
-          title={`More than ${largest.capacity} businesses`}
-          price="Price on request"
-          subline="Custom proposal"
-          bullets={
-            <>
-              <Bullet>Everything the other programmes include</Bullet>
-              <Bullet>The fee is set in a written proposal</Bullet>
-            </>
-          }
-          action={sponsorAction}
-        />
-      </div>
-      <FootNote>
-        For organisations supporting local businesses. Each business owner still passes our ID
-        review.{" "}
-        <Link href="/advertise#programmes" className={linkClass}>
-          What a programme includes
-        </Link>
-      </FootNote>
-    </div>
-  );
-}
-
 /**
  * The offers on the pricing and billing pages (owner's redesign of 28 November
- * 2026): one tab per offer on sale (Individual, Multi-listing, Business
- * sponsors), each shown as cards in the billing card look. Billing rules
- * (renewal, expiry, refunds) live once in `BillingFaq`.
+ * 2026): one tab per offer bought online (Individual, Multi-listing), each shown
+ * as cards in the billing card look. Business Sponsors are explained and priced
+ * on /advertise only. Billing rules (renewal, expiry, refunds) live once in
+ * `BillingFaq`.
  */
 export function PricingOffers({
   offers,
@@ -410,7 +327,7 @@ export function PricingOffers({
   /** Add "Nothing renews automatically" (for pages whose hero does not say it). */
   renewalNote?: boolean;
 }) {
-  const tabs: OfferTab[] = ["individual", "multi-listing", "sponsors"];
+  const tabs: OfferTab[] = ["individual", "multi-listing"];
   const [active, setActive] = useState<OfferTab>("individual");
   const tabRefs = useRef<Partial<Record<OfferTab, HTMLButtonElement | null>>>({});
 
@@ -439,8 +356,6 @@ export function PricingOffers({
   const panel =
     active === "multi-listing" ? (
       <MultiListingPanel />
-    ) : active === "sponsors" ? (
-      <SponsorsPanel />
     ) : (
       <IndividualPanel
         offers={offers}
@@ -455,11 +370,11 @@ export function PricingOffers({
         role="tablist"
         aria-label="Offers"
         className={cn(
-          "mx-auto grid w-full max-w-lg grid-cols-3 gap-1 rounded-full border border-border/70 bg-card p-1 elev-xs"
+          "mx-auto grid w-full max-w-sm grid-cols-2 gap-1 rounded-full border border-border/70 bg-card p-1 elev-xs"
         )}
       >
         {tabs.map((tab) => {
-          const { label, prefix, icon: Icon } = TAB_DETAILS[tab];
+          const { label, icon: Icon } = TAB_DETAILS[tab];
           const selected = tab === active;
           return (
             <button
@@ -484,10 +399,7 @@ export function PricingOffers({
               )}
             >
               <Icon className="hidden h-4 w-4 shrink-0 sm:block" aria-hidden="true" />
-              <span>
-                {prefix ? <span className="hidden sm:inline">{prefix}</span> : null}
-                {prefix ? ` ${label}` : label}
-              </span>
+              <span>{label}</span>
             </button>
           );
         })}
