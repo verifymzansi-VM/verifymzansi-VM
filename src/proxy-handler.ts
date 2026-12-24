@@ -224,12 +224,12 @@ export async function routeRequest(request: NextRequest): Promise<NextResponse> 
     AUTH_ROUTES.some((r) => matchesPrefix(pathname, r));
 
   // Rate-limit public marketplace pages to deter scraping. Page loads count
-  // 60 a minute per browser (600 per shared mobile-network address). The
+  // 120 a minute per browser (1,200 per shared mobile-network address). The
   // app's own prefetches and in-page navigations count in a larger bucket of
   // their own, so fetch-metadata headers raise the cap but never remove it.
   if (!needsAuth && BROWSE_PREFIXES.some((p) => pathname.startsWith(p))) {
     const { limited, retryAfter } = isDocumentRequest(request)
-      ? checkPublicReadLimit(request, "marketplace:browse", 60)
+      ? checkPublicReadLimit(request, "marketplace:browse", 120)
       : checkPublicReadLimit(request, "marketplace:prefetch", PREFETCH_LIMIT_PER_MINUTE);
     if (limited) {
       return new NextResponse("Too Many Requests", {

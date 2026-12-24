@@ -180,10 +180,10 @@ describe("proxy — real 404 for missing detail pages", () => {
   it("throttles organisation pages like the other browse pages, before any read", async () => {
     const headers = { "x-forwarded-for": "203.0.113.77" };
     let last = 0;
-    for (let i = 0; i < 61; i++)
+    for (let i = 0; i < 121; i++)
       last = (await routeRequest(request("/organisation/some-org", { headers }))).status;
     expect(last).toBe(429);
-    expect(isMissingDetailPage).toHaveBeenCalledTimes(60);
+    expect(isMissingDetailPage).toHaveBeenCalledTimes(120);
   });
 
   it("counts prefetches of the market pages in their own larger allowance", async () => {
@@ -222,7 +222,7 @@ describe("proxy — real 404 for missing detail pages", () => {
       "sec-fetch-mode": "navigate",
     };
     let last = 0;
-    for (let i = 0; i < 61; i++)
+    for (let i = 0; i < 121; i++)
       last = (await routeRequest(request("/mzansi-market", { headers: page }))).status;
     expect(last).toBe(429);
   });

@@ -124,7 +124,7 @@ describe("POST /api/contact on the foundation backend", () => {
     expect(args).not.toHaveProperty("p_sender");
     expect(checkRateLimit).toHaveBeenCalledWith({
       key: "ip:synthetic",
-      action: "contact:send",
+      action: "contact:send:address",
       degradedMode: "block",
     });
   });

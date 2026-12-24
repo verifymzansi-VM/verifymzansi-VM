@@ -27,9 +27,9 @@ async function command() {
   );
   expect(await POST(request, { params: Promise.resolve({ id: org }) })).toBe(answer);
   const [handed, action, mutate, run] = vi.mocked(handleOrganisationRoute).mock.calls.at(-1)!;
-  // Rate limited like a post's "Show number"; a mutation, so origin and CSRF
+  // Rate limited per administrator; a mutation, so origin and CSRF
   // are checked.
-  expect([handed, action, mutate]).toEqual([request, "contact:reveal", true]);
+  expect([handed, action, mutate]).toEqual([request, "organisation:contact", true]);
   return run;
 }
 
