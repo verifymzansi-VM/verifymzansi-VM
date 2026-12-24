@@ -58,6 +58,10 @@ beforeEach(() => {
   authenticate.mockResolvedValue({ rpc });
   vi.mocked(createFoundationRouteContext).mockReturnValue({
     authenticate,
+    authenticateCaller: async () => ({
+      api: await authenticate(),
+      accountId: "00000000-0000-4000-8000-0000000000aa",
+    }),
     respond: async (response: NextResponse) => {
       response.headers.set("Cache-Control", "private, no-store");
       return response;

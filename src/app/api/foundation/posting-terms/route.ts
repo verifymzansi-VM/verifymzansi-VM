@@ -35,28 +35,34 @@ async function handle(request: NextRequest, mutate: boolean) {
     return unavailable();
   }
   try {
-    const limit = await checkRateLimit({
-      key: getClientRateLimitIdentity(request).key,
-      action: "account:posting-terms",
-      degradedMode: mutate ? "block" : "open",
-    });
-    if (limit.limited)
-      return context.respond(
-        NextResponse.json(
-          {
-            error: limit.degraded
-              ? "Posting terms protection is temporarily unavailable"
-              : "Too many requests; try again shortly",
-          },
-          {
-            status: limit.degraded ? 503 : 429,
-            headers: { "Retry-After": String(limit.retryAfter ?? 60) },
-          }
-        )
+    const refused = async (key: string, action: string) => {
+      const limit = await checkRateLimit({
+        key,
+        action,
+        degradedMode: mutate ? "block" : "open",
+      });
+      if (!limit.limited) return null;
+      return NextResponse.json(
+        {
+          error: limit.degraded
+            ? "Posting terms protection is temporarily unavailable"
+            : "Too many requests; try again shortly",
+        },
+        {
+          status: limit.degraded ? 503 : 429,
+          headers: { "Retry-After": String(limit.retryAfter ?? 60) },
+        }
       );
+    };
+    const address = await refused(
+      getClientRateLimitIdentity(request).key,
+      "account:posting-terms:address"
+    );
+    if (address) return context.respond(address);
     let api: Awaited<ReturnType<typeof context.authenticate>>;
+    let accountId: string;
     try {
-      api = await context.authenticate();
+      ({ api, accountId } = await context.authenticateCaller());
     } catch (error) {
       if (!(error instanceof FoundationSessionError) || error.status === 503)
         return context.respond(unavailable());
@@ -64,6 +70,8 @@ async function handle(request: NextRequest, mutate: boolean) {
         NextResponse.json({ error: "Sign in to review posting terms" }, { status: 401 })
       );
     }
+    const own = await refused(accountId, "account:posting-terms");
+    if (own) return context.respond(own);
     const document = await readFoundationOwnerPostingTerms(api);
     if (!document) return context.respond(unavailable());
     assertPublishedPostingTerms(document);

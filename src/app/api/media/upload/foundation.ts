@@ -48,23 +48,24 @@ export async function uploadFoundationMediaRequest(request: NextRequest) {
     );
   }
   try {
-    const limit = await checkRateLimit({
-      key: getClientRateLimitIdentity(request).key,
-      action: "media:upload",
-      degradedMode: "block",
-    });
-    if (limit.limited)
-      return context.respond(
-        NextResponse.json(
-          {
-            error: limit.degraded
-              ? "Uploads are not available right now. Please try again in a few minutes."
-              : "Too many uploads in a short time. Please wait a minute, then try again.",
-          },
-          { status: limit.degraded ? 503 : 429 }
-        )
-      );
+    const refused = async (key: string, action: string) => {
+      const limit = await checkRateLimit({ key, action, degradedMode: "block" });
+      return limit.limited
+        ? NextResponse.json(
+            {
+              error: limit.degraded
+                ? "Uploads are not available right now. Please try again in a few minutes."
+                : "Too many uploads in a short time. Please wait a minute, then try again.",
+            },
+            { status: limit.degraded ? 503 : 429 }
+          )
+        : null;
+    };
+    const address = await refused(getClientRateLimitIdentity(request).key, "media:upload:address");
+    if (address) return context.respond(address);
     const caller = await context.authenticateCaller();
+    const own = await refused(caller.accountId, "media:upload");
+    if (own) return context.respond(own);
     let files: UploadFile[];
     let videoReport: VideoReport | undefined;
     let releaseUploadBudget: (() => void) | undefined;

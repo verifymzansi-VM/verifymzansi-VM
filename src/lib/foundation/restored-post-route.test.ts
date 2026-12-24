@@ -72,6 +72,10 @@ beforeEach(() => {
   >);
   vi.mocked(createFoundationRouteContext).mockReturnValue({
     authenticate: async () => ({ rpc }),
+    authenticateCaller: async () => ({
+      api: { rpc },
+      accountId: "00000000-0000-4000-8000-0000000000aa",
+    }),
     respond: async (res: NextResponse) => res,
   } as unknown as ReturnType<typeof createFoundationRouteContext>);
   vi.mocked(createFoundationServiceApi).mockReturnValue({

@@ -145,7 +145,7 @@ it("fails closed when the service binding or Auth is unavailable", async () => {
 });
 
 it("lists and updates only through the owner commands", async () => {
-  authenticateCaller.mockResolvedValueOnce({ api: { rpc }, accountId: account });
+  authenticateCaller.mockResolvedValue({ api: { rpc }, accountId: account });
   const listed = await GET(request("GET", undefined, { query: "?limit=10&status=new" }));
   expect(listed.status).toBe(200);
   expect(await listed.json()).toEqual({

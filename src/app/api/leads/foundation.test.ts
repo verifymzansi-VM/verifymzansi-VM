@@ -46,7 +46,11 @@ beforeEach(() => {
   vi.mocked(checkRateLimit).mockResolvedValue({ limited: false });
   vi.mocked(createFoundationRouteContext).mockReturnValue({
     authenticate: async () => ({ rpc }),
-    authenticateCaller: async () => ({ api: { rpc }, account: null }),
+    authenticateCaller: async () => ({
+      api: { rpc },
+      account: null,
+      accountId: "00000000-0000-4000-8000-0000000000aa",
+    }),
     respond: async (r: NextResponse) => r,
   } as unknown as ReturnType<typeof createFoundationRouteContext>);
   vi.mocked(readFoundationAccountContext).mockResolvedValue({ account_id: owner } as Awaited<
@@ -103,7 +107,7 @@ it("returns owned native enquiries in the existing card contract", async () => {
   expect(rpc).toHaveBeenCalledWith("list_my_frontend_enquiries", { p_limit: 50, p_status: "new" });
   expect(checkRateLimit).toHaveBeenCalledWith({
     key: "fixture",
-    action: "inbox:read",
+    action: "inbox:read:address",
     degradedMode: "open",
   });
 });

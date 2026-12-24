@@ -21,13 +21,19 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     context = createFoundationRouteContext(readFoundationRuntimeConnection(), request);
     const limit = await checkRateLimit({
       key: getClientRateLimitIdentity(request).key,
-      action: "profile:avatar:read",
+      action: "profile:avatar:read:address",
       degradedMode: "open",
     });
     if (limit.limited) return context.respond(unavailable());
     const caller = await context.authenticateCaller(),
       api = caller.api,
-      account = caller.account ?? (await readFoundationAccountContext(api));
+      own = await checkRateLimit({
+        key: caller.accountId,
+        action: "profile:avatar:read",
+        degradedMode: "open",
+      });
+    if (own.limited) return context.respond(unavailable());
+    const account = caller.account ?? (await readFoundationAccountContext(api));
     if (account.profile.avatar_object_id !== id) return context.respond(unavailable());
     const resolved = await resolveOwnedMedia(api, { ids: [id] });
     const avatar = resolved.find((m) => m.object_id === id && m.kind === "image");

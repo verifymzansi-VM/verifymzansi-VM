@@ -34,7 +34,7 @@ export async function handleRestoredAvatarUpload(request: NextRequest) {
   try {
     const ipLimit = await checkRateLimit({
       key: getClientRateLimitIdentity(request).key,
-      action: "profile:avatar",
+      action: "profile:avatar:address",
       degradedMode: "block",
     });
     if (ipLimit.degraded || ipLimit.limited)
