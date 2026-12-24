@@ -2,7 +2,6 @@ import "server-only";
 import { PARTNER_MIN_PAYOUT_CENTS } from "../partners/partner-agreement";
 import type { StaffTask } from "../services/staff-dashboard";
 import type { FoundationAuthenticatedApi } from "./authenticated-api";
-import { readStaffOzowRefunds } from "./ozow-refunds";
 import { readStaffPackageInvoiceRequests } from "./package-invoices";
 import { readRestoredPartnerAdmin } from "./partners";
 import { readSocialSharePostings } from "./social-share-postings";
@@ -13,7 +12,7 @@ import {
   readStaffBankTransfersWaiting,
   readStaffPaymentList,
 } from "./staff-payments";
-import { readOperationsHealth } from "./staff-waiting-reads";
+import { readOperationsHealth, readRefundsNeedingStaff } from "./staff-waiting-reads";
 
 type Counts = Partial<Record<StaffTask, number | null>>;
 
@@ -40,9 +39,7 @@ const TASK_READS: readonly TaskRead[] = [
   {
     needs: ["payments:view"],
     tasks: ["refunds_failed"],
-    read: async (api) => ({
-      refunds_failed: (await readStaffOzowRefunds(api, [])).attention.length,
-    }),
+    read: async () => ({ refunds_failed: (await readRefundsNeedingStaff()).length }),
   },
   {
     // The figure comes from Operations health, but it is a payment figure too.

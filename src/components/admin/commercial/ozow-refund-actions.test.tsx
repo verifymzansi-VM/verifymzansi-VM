@@ -253,4 +253,28 @@ describe("refunds through Ozow", () => {
       reason: "Ozow has no such refund",
     });
   });
+
+  it("comes into view when the page was opened for the refunds, and only then", () => {
+    const scroll = vi.fn();
+    const before = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      const { container, unmount } = render(<OzowRefundAttention records={[record()]} />);
+      expect(container.querySelector("#refunds")).toContainElement(
+        screen.getByText("Refunds that need staff (1)")
+      );
+      expect(scroll).not.toHaveBeenCalled();
+      unmount();
+
+      window.location.hash = "#refunds";
+      const { rerender } = render(<OzowRefundAttention records={[record()]} />);
+      expect(scroll).toHaveBeenCalledOnce();
+      // The page's own refresh never moves someone who has scrolled on.
+      rerender(<OzowRefundAttention records={[record(), record({ id: "other" })]} />);
+      expect(scroll).toHaveBeenCalledOnce();
+    } finally {
+      window.location.hash = "";
+      Element.prototype.scrollIntoView = before;
+    }
+  });
 });

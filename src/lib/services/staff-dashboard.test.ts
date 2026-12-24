@@ -11,8 +11,10 @@ const reads = vi.hoisted(() => ({
   privacy: vi.fn(),
   roles: vi.fn(),
   governance: vi.fn(),
+  refunds: vi.fn(),
 }));
 vi.mock("@/lib/foundation/governance", () => ({ readRestoredGovernance: reads.governance }));
+vi.mock("@/lib/foundation/ozow-refunds", () => ({ readStaffOzowRefunds: reads.refunds }));
 vi.mock("@/lib/foundation/member-appeals", () => ({ readFrontendAppeals: reads.appeals }));
 vi.mock("@/lib/foundation/privacy-requests", () => ({ readFrontendPrivacyQueue: reads.privacy }));
 vi.mock("@/lib/foundation/staff-role-review", () => ({ readRestoredStaffRoles: reads.roles }));
@@ -132,6 +134,15 @@ it("gives a moderator no decision badges and never asks for them", async () => {
   expect(reads.appeals).not.toHaveBeenCalled();
   expect(reads.privacy).not.toHaveBeenCalled();
   expect(reads.roles).not.toHaveBeenCalled();
+});
+it("counts the refunds that need staff for someone who may see payments, and for nobody else", async () => {
+  expect(await getStaffNavCounts(id)).not.toHaveProperty("refunds");
+  expect(reads.refunds).not.toHaveBeenCalled();
+  signedInAs("admin", [...DECIDER, "payments:view"]);
+  reads.refunds.mockResolvedValue({ attention: [{}, {}, {}] });
+  expect(await getStaffNavCounts(id)).toMatchObject({ refunds: 3 });
+  reads.refunds.mockRejectedValue(new Error("down"));
+  expect(await getStaffNavCounts(id)).toMatchObject({ refunds: null, reports: 3 });
 });
 it("shows a badge as unknown, without throwing, when its read needs a newer code or fails", async () => {
   signedInAs("governor", DECIDER);

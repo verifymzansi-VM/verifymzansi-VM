@@ -162,7 +162,7 @@ export const ATTENTION_RULES: readonly AttentionRule[] = [
     count: taskCount("refunds_failed"),
     one: "refund that did not go through",
     many: "refunds that did not go through",
-    href: "/admin/payments",
+    href: "/admin/payments#refunds",
     severity: "urgent",
     section: "Payments and refunds",
   },

@@ -3,6 +3,7 @@ import { cache } from "react";
 import { readRestoredGovernance } from "./governance";
 import { readFrontendAppeals } from "./member-appeals";
 import { readStaffOperationsHealth } from "./operations-health";
+import { readStaffOzowRefunds } from "./ozow-refunds";
 import { readFrontendPrivacyQueue } from "./privacy-requests";
 import { readFoundationServerSession } from "./server-session";
 import { readRestoredStaffRoles } from "./staff-role-review";
@@ -40,6 +41,11 @@ export function readStaffRoles(actorId: string, page = 1, filter?: string) {
 
 export const readOperationsHealth = cache(async () =>
   readStaffOperationsHealth((await readFoundationServerSession()).api)
+);
+
+/** Ozow refunds that failed, came back or are stuck, as the payments page lists them. */
+export const readRefundsNeedingStaff = cache(
+  async () => (await readStaffOzowRefunds((await readFoundationServerSession()).api, [])).attention
 );
 
 /** The escalations waiting for a decision, newest first; lapsed proposals are left out. */

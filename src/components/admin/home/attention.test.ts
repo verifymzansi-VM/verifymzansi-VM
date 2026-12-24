@@ -418,6 +418,15 @@ describe("access", () => {
     }
   );
 
+  it("opens the failed refunds at their own list", () => {
+    const dashboard = withChange("admin", (d) => {
+      d.tasks = { ...QUIET_TASKS, refunds_failed: 3 };
+    });
+    expect(attentionItems(dashboard, as("admin")).map((i) => i.href)).toEqual([
+      "/admin/payments#refunds",
+    ]);
+  });
+
   it("keeps an item whose page is not in the menu", () => {
     const dashboard = withChange("admin", (d) => {
       d.decisions!.appeals_open = 1;
