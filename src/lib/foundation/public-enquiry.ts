@@ -153,7 +153,7 @@ export async function submitPublicEnquiry({
     }
     const limit = await checkRateLimit({
       key: sender ?? getClientRateLimitIdentity(request).key,
-      action: "contact:send",
+      action: sender ? "contact:send" : "contact:send:address",
       degradedMode: "block",
     });
     if (limit.limited)

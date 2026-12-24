@@ -153,9 +153,11 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
     { limit: 5, ttl: 60 }, // 5 per minute
     { limit: 10, ttl: 3600 }, // 10 per hour
   ],
+  // Per address, with room for a busy mobile network. The guards for one
+  // person are the CAPTCHA and the per-email limits below.
   "auth:forgot-password": [
-    { limit: 5, ttl: 60 }, // 5 per minute per IP
-    { limit: 15, ttl: 3600 }, // 15 per hour per IP
+    { limit: 50, ttl: 600 }, // 50 per 10 minutes
+    { limit: 150, ttl: 3600 }, // 150 per hour
   ],
   "auth:forgot-password-email": [
     { limit: 3, ttl: 600 }, // 3 per 10 minutes per email
@@ -172,8 +174,8 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
     { limit: 300, ttl: 3600 },
   ],
   "auth:resend-confirmation": [
-    { limit: 5, ttl: 60 }, // 5 per minute per IP
-    { limit: 15, ttl: 3600 }, // 15 per hour per IP
+    { limit: 50, ttl: 600 }, // 50 per 10 minutes
+    { limit: 150, ttl: 3600 }, // 150 per hour
   ],
   "auth:resend-confirmation-email": [
     { limit: 3, ttl: 600 }, // 3 per 10 minutes per email
@@ -397,16 +399,41 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
 
   // ── Contact ──────────────────────────────────────────
   // Tap-to-reveal of a poster's number: enough for real buyers, too slow to harvest.
+  // Per address, which many buyers on one mobile network share; every tap also
+  // needs a solved CAPTCHA.
   "contact:reveal": [
+    { limit: 30, ttl: 60 },
+    { limit: 200, ttl: 3600 },
+    { limit: 1000, ttl: 86400 },
+  ],
+  // An organisation's administrator opening an applicant's number: no CAPTCHA,
+  // so per account, with a wider ceiling for the shared address.
+  "organisation:contact": [
     { limit: 10, ttl: 60 },
     { limit: 40, ttl: 3600 },
     { limit: 120, ttl: 86400 },
   ],
+  "organisation:contact:address": [
+    { limit: 30, ttl: 60 },
+    { limit: 200, ttl: 3600 },
+    { limit: 1000, ttl: 86400 },
+  ],
+  // Per signed-in sender. Signed-out senders share their address's ceiling; the
+  // database also allows 10 an hour per buyer email.
   "contact:send": [
     { limit: 5, ttl: 60 },
     { limit: 15, ttl: 3600 },
   ],
+  "contact:send:address": [
+    { limit: 20, ttl: 60 },
+    { limit: 100, ttl: 3600 },
+  ],
+  // The support form: per address, and per sender's email.
   "contact:general": [
+    { limit: 10, ttl: 60 },
+    { limit: 60, ttl: 3600 },
+  ],
+  "contact:general:email": [
     { limit: 5, ttl: 60 },
     { limit: 15, ttl: 3600 },
   ],
@@ -420,7 +447,7 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
     { limit: 3000, ttl: 86400 },
   ],
   // Per address and post: counted views of one post from one address a day.
-  "engagement:view:post": [{ limit: 50, ttl: 86400 }],
+  "engagement:view:post": [{ limit: 500, ttl: 86400 }],
   // New signed browser identifiers (a new visitor, a cleared cookie), each
   // only after a Turnstile check (src/app/api/engagement/viewer/route.ts),
   // which is the main gate; spent only by a successful issue. Generous, for
@@ -452,7 +479,7 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
     { limit: 300, ttl: 3600 },
   ],
   // Per address and post: new likes of one post from one address a day.
-  "engagement:like:post": [{ limit: 10, ttl: 86400 }],
+  "engagement:like:post": [{ limit: 100, ttl: 86400 }],
   // Owner enquiry inbox and notifications. Realtime signals replace polling,
   // so reads stay modest per client.
   "inbox:read": [{ limit: 60, ttl: 60 }],
