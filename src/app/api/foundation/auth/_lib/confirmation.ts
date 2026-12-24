@@ -2,7 +2,10 @@ import "server-only";
 
 import { NextRequest, NextResponse } from "next/server";
 import type { FoundationAuthCookies } from "@/lib/foundation/auth-attempt";
-import { confirmFoundationAccount } from "@/lib/foundation/auth-confirmation";
+import {
+  confirmFoundationAccount,
+  FoundationConfirmationError,
+} from "@/lib/foundation/auth-confirmation";
 import { readFoundationRuntimeConnection } from "@/lib/foundation/runtime-connection";
 import { resolveAppOrigin } from "@/lib/utils/auth-redirect";
 import { FOUNDATION_POST_SIGNUP_PATH } from "@/lib/foundation/auth-navigation";
@@ -86,6 +89,8 @@ export async function handleFoundationConfirmation(
   let binding: ReturnType<typeof sealRecoveryBinding> | undefined;
   let createdAt: string | null = null;
   let exchanging = false;
+  // The site or Auth could not take the request now; the link itself may be fine.
+  let busy = false;
   let signedIn: string | undefined;
   const googleRefusal =
     purpose === "google" ? googleRefusalPath(request.nextUrl.searchParams) : null;
@@ -124,10 +129,11 @@ export async function handleFoundationConfirmation(
       throw new Error();
     const limit = await checkRateLimit({
       key: getClientRateLimitIdentity(request).key,
-      action: "auth:login",
+      action: "auth:callback",
       degradedMode: "block",
     });
     if (limit.degraded || limit.limited) {
+      busy = true;
       retryAfter = limit.retryAfter ?? 60;
       throw new Error();
     }
@@ -168,7 +174,8 @@ export async function handleFoundationConfirmation(
           "partner attribution"
         );
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof FoundationConfirmationError && error.status === 503) busy = true;
     // Never expose codes, verifier values, provider responses or account ids.
   }
   if (exchanging)
@@ -193,8 +200,11 @@ export async function handleFoundationConfirmation(
           : // The empty fragment replaces the one Auth put on a refused link
             // (its error details), which browsers otherwise carry along.
             purpose === "recovery"
-            ? "/forgot-password?error=recovery_failed#"
-            : (googleRefusal ?? "/login?error=auth_callback_failed#"),
+            ? busy
+              ? "/forgot-password?error=busy#"
+              : "/forgot-password?error=recovery_failed#"
+            : (googleRefusal ??
+              (busy ? "/login?error=busy#" : "/login?error=auth_callback_failed#")),
         origin
       ),
       303

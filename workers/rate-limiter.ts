@@ -79,6 +79,11 @@ function buildTieredCounterKey(baseKey: string, ttl: number): string {
  * of { limit: 30, ttl: 60 } (30 per minute), which is wrong for both strict
  * auth/payment flows and lenient read endpoints. Keep this list in sync with
  * the `checkRateLimit({ action: ... })` call sites under `src/`.
+ *
+ * Things only a signed-in member can do are counted per account, because many
+ * members share one mobile network address. Their `<action>:address` ceiling is
+ * ten times wider (reports five times) and only stops floods
+ * (src/lib/foundation/member-limits.ts lists them).
  */
 const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
   "admin:evidence:view": [
@@ -96,6 +101,13 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
     { limit: 60, ttl: 60 }, // 60 per minute
     { limit: 300, ttl: 3600 }, // 300 per hour
   ],
+  // Returns from Google and from emailed links, per address. Each carries a
+  // one-time code only Auth can accept. Counted apart from "auth:login", so a
+  // Google sign-in does not use up two of the network's sign-ins.
+  "auth:callback": [
+    { limit: 60, ttl: 60 }, // 60 per minute
+    { limit: 600, ttl: 3600 }, // 600 per hour
+  ],
   // Refused passwords for one email address from one network. Other networks
   // are counted apart, so nobody elsewhere can lock a member out.
   "auth:login:email": [
@@ -106,6 +118,10 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
   "appeals:submit": [
     { limit: 3, ttl: 3600 }, // 3 per hour
     { limit: 10, ttl: 86400 }, // 10 per day
+  ],
+  "appeals:submit:address": [
+    { limit: 30, ttl: 3600 },
+    { limit: 100, ttl: 86400 },
   ],
   // Sign-up attempts that carry a CAPTCHA token, keyed by IPv4 address or
   // IPv6 /64 (clientSignupKeys); this limits how many accounts one address
@@ -217,9 +233,12 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
 
   // ── Profile ──────────────────────────────────────────
   "profile:update": [{ limit: 10, ttl: 60 }],
+  "profile:update:address": [{ limit: 100, ttl: 60 }],
   "profile:avatar": [{ limit: 5, ttl: 60 }],
+  "profile:avatar:address": [{ limit: 50, ttl: 60 }],
   // The signed-in owner's own photo, shown in the top bar on every page.
   "profile:avatar:read": [{ limit: 120, ttl: 60 }],
+  "profile:avatar:read:address": [{ limit: 1200, ttl: 60 }],
 
   // ── Verification ─────────────────────────────────────
   // Many members can share one mobile network address, so each action below is
@@ -273,14 +292,27 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
     { limit: 40, ttl: 3600 },
     { limit: 60, ttl: 86400 },
   ],
+  "business-verification:preview:address": [
+    { limit: 100, ttl: 60 },
+    { limit: 400, ttl: 3600 },
+    { limit: 600, ttl: 86400 },
+  ],
   // One budget per sticker, so failed CIPC attempts never block booking a check.
   "business-verification:cipc": [{ limit: 5, ttl: 86400 }],
+  "business-verification:cipc:address": [{ limit: 50, ttl: 86400 }],
   "business-verification:renew": [{ limit: 5, ttl: 86400 }],
+  "business-verification:renew:address": [{ limit: 50, ttl: 86400 }],
   "business-verification:seen": [{ limit: 3, ttl: 86400 }],
+  "business-verification:seen:address": [{ limit: 30, ttl: 86400 }],
   "business-verification:settings": [{ limit: 20, ttl: 3600 }],
+  "business-verification:settings:address": [{ limit: 200, ttl: 3600 }],
   "business-verification:message": [
     { limit: 10, ttl: 600 },
     { limit: 40, ttl: 86400 },
+  ],
+  "business-verification:message:address": [
+    { limit: 100, ttl: 600 },
+    { limit: 400, ttl: 86400 },
   ],
 
   // ── Account ──────────────────────────────────────────
@@ -288,15 +320,27 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
     { limit: 30, ttl: 60 },
     { limit: 1000, ttl: 86400 },
   ],
+  "account:posting-terms:address": [
+    { limit: 300, ttl: 60 },
+    { limit: 10000, ttl: 86400 },
+  ],
   // The dashboard's and copy form's social media sharing answer (the
   // database also caps dashboard yeses at 200 a day).
   "account:social-share": [
     { limit: 30, ttl: 60 },
     { limit: 500, ttl: 86400 },
   ],
+  "account:social-share:address": [
+    { limit: 300, ttl: 60 },
+    { limit: 5000, ttl: 86400 },
+  ],
   "account:delete": [
     { limit: 3, ttl: 60 }, // 3 per minute
     { limit: 5, ttl: 3600 }, // 5 per hour
+  ],
+  "account:delete:address": [
+    { limit: 30, ttl: 60 },
+    { limit: 50, ttl: 3600 },
   ],
   "account:email-change": [
     { limit: 3, ttl: 60 }, // 3 per minute
@@ -327,10 +371,15 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
 
   // ── Billing / webhooks ───────────────────────────────
   "billing:checkout": [{ limit: 10, ttl: 60 }],
+  "billing:checkout:address": [{ limit: 100, ttl: 60 }],
   "billing:read": [{ limit: 60, ttl: 60 }],
   "reports:create": [
     { limit: 5, ttl: 60 },
     { limit: 20, ttl: 3600 },
+  ],
+  "reports:create:address": [
+    { limit: 25, ttl: 60 },
+    { limit: 100, ttl: 3600 },
   ],
   "webhook:ozow": [{ limit: 100, ttl: 60 }], // webhooks can be bursty
   "webhook:ozow-refunds": [{ limit: 100, ttl: 60 }],
@@ -342,6 +391,10 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
   "media:upload": [
     { limit: 120, ttl: 60 },
     { limit: 600, ttl: 3600 },
+  ],
+  "media:upload:address": [
+    { limit: 1200, ttl: 60 },
+    { limit: 6000, ttl: 3600 },
   ],
 
   // ── Contact ──────────────────────────────────────────
@@ -430,27 +483,44 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
   // Owner enquiry inbox and notifications. Realtime signals replace polling,
   // so reads stay modest per client.
   "inbox:read": [{ limit: 60, ttl: 60 }],
+  "inbox:read:address": [{ limit: 600, ttl: 60 }],
   "inbox:update": [{ limit: 30, ttl: 60 }],
+  "inbox:update:address": [{ limit: 300, ttl: 60 }],
   // Owner post actions (delete, resubmit, deactivate, mark sold, bulk): their
   // own bucket, so reading leads and notifications never blocks them.
   "posts:action": [{ limit: 30, ttl: 60 }],
+  "posts:action:address": [{ limit: 300, ttl: 60 }],
 
   // ── Organisations ────────────────────────────────────
   "organisation:public": [{ limit: 120, ttl: 60 }],
   "organisation:read": [{ limit: 60, ttl: 60 }],
+  "organisation:read:address": [{ limit: 600, ttl: 60 }],
   "organisation:apply": [
     { limit: 5, ttl: 60 },
     { limit: 20, ttl: 86400 },
   ],
+  "organisation:apply:address": [
+    { limit: 50, ttl: 60 },
+    { limit: 200, ttl: 86400 },
+  ],
   "organisation:manage": [{ limit: 30, ttl: 60 }],
+  "organisation:manage:address": [{ limit: 300, ttl: 60 }],
   "organisation:invite": [
     { limit: 5, ttl: 60 },
     { limit: 20, ttl: 3600 },
+  ],
+  "organisation:invite:address": [
+    { limit: 50, ttl: 60 },
+    { limit: 200, ttl: 3600 },
   ],
   "partner:attribution": [{ limit: 10, ttl: 3600 }],
   "partner:code": [
     { limit: 5, ttl: 60 },
     { limit: 20, ttl: 86400 },
+  ],
+  "partner:code:address": [
+    { limit: 50, ttl: 60 },
+    { limit: 200, ttl: 86400 },
   ],
   "partner:agreement": [{ limit: 10, ttl: 3600 }],
 
@@ -462,38 +532,67 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
     { limit: 10, ttl: 60 },
     { limit: 30, ttl: 3600 },
   ],
+  "listing_create:address": [
+    { limit: 100, ttl: 60 },
+    { limit: 300, ttl: 3600 },
+  ],
   listing_update: [
     { limit: 120, ttl: 60 },
     { limit: 300, ttl: 3600 },
+  ],
+  "listing_update:address": [
+    { limit: 1200, ttl: 60 },
+    { limit: 3000, ttl: 3600 },
   ],
   business_create: [
     { limit: 10, ttl: 60 },
     { limit: 30, ttl: 3600 },
   ],
+  "business_create:address": [
+    { limit: 100, ttl: 60 },
+    { limit: 300, ttl: 3600 },
+  ],
   post_templates: [{ limit: 60, ttl: 60 }],
+  "post_templates:address": [{ limit: 600, ttl: 60 }],
 
   // ── Promotions creation ──────────────────────────────
   "promotion:create": [
     { limit: 10, ttl: 60 },
     { limit: 30, ttl: 3600 },
   ],
+  "promotion:create:address": [
+    { limit: 100, ttl: 60 },
+    { limit: 300, ttl: 3600 },
+  ],
 
   // ── Profile, drafts, DSAR & share previews ───────────
   "profile:read": [{ limit: 120, ttl: 60 }],
+  "profile:read:address": [{ limit: 1200, ttl: 60 }],
   "drafts:sync": [{ limit: 60, ttl: 60 }],
+  "drafts:sync:address": [{ limit: 600, ttl: 60 }],
   "dsar:submit": [
     { limit: 3, ttl: 3600 },
     { limit: 10, ttl: 86400 },
+  ],
+  "dsar:submit:address": [
+    { limit: 30, ttl: 3600 },
+    { limit: 100, ttl: 86400 },
   ],
   "share-preview:render": [{ limit: 120, ttl: 60 }],
 
   // ── Business verification ────────────────────────────
   "business-verification:read": [{ limit: 60, ttl: 60 }],
+  "business-verification:read:address": [{ limit: 600, ttl: 60 }],
   // The verification hub: every business check of the owner in one read.
   "verification-summary:read": [{ limit: 30, ttl: 60 }],
+  "verification-summary:read:address": [{ limit: 300, ttl: 60 }],
   "business-verification:withdraw": [
     { limit: 10, ttl: 60 },
     { limit: 30, ttl: 3600 },
+  ],
+  "business-verification:withdraw:address": [
+    { limit: 100, ttl: 60 },
+    { limit: 300, ttl: 3600 },
   ],
   "business-verification:decide": [{ limit: 30, ttl: 60 }],
   "business-verification:visit": [{ limit: 30, ttl: 60 }],

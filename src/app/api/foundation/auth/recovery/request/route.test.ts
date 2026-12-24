@@ -166,7 +166,8 @@ it("uses a generic success for a recipient limit without sending another message
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({
     ok: true,
-    message: "If this address has an account, check your inbox for the next step.",
+    message:
+      "If this address has an account, a reset link is on its way. Nothing there after a few minutes? Check your spam folder, then ask again.",
   });
   expect(fetcher).not.toHaveBeenCalled();
   expect(vi.mocked(checkRateLimit).mock.calls[1][0]).toMatchObject({ readOnly: true });

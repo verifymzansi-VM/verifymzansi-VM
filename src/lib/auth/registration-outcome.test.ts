@@ -12,12 +12,12 @@ describe("registrationOutcome", () => {
     ).toEqual({ redirect: "/login?registered=invite", toast: null });
   });
 
-  it("keeps the 'Account created!' toast for an open sign-up", () => {
+  it("never says an account exists after an open sign-up", () => {
     expect(registrationOutcome({ ok: true, inviteOnly: false })).toEqual({
       redirect: "/login?registered=true",
       toast: {
-        title: "Account created!",
-        description: "Check your email to confirm, then complete your account verification.",
+        title: "Almost done",
+        description: "Open the confirmation link in your email to finish signing up.",
       },
     });
   });

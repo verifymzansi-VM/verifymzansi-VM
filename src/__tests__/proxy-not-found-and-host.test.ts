@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { NextRequest, type NextResponse } from "next/server";
 
 const { checkFoundationPageAccess, isMissingDetailPage } = vi.hoisted(() => ({
   checkFoundationPageAccess: vi.fn(),
@@ -9,6 +9,8 @@ vi.mock("@/lib/foundation/page-access", () => ({ checkFoundationPageAccess }));
 vi.mock("@/lib/foundation/missing-detail-page", () => ({ isMissingDetailPage }));
 
 import { middleware } from "@/middleware";
+import { BUSY_PAGE_POLICY } from "@/lib/busy-page";
+import { withSecurityHeaders } from "@/lib/middleware/security-headers";
 import { routeRequest } from "@/proxy-handler";
 
 const POST = "3f2b8c1e-5d4a-4e6b-9c7d-1a2b3c4d5e6f";
@@ -221,10 +223,17 @@ describe("proxy — real 404 for missing detail pages", () => {
       "sec-fetch-dest": "document",
       "sec-fetch-mode": "navigate",
     };
-    let last = 0;
+    let last: NextResponse | undefined;
     for (let i = 0; i < 121; i++)
-      last = (await routeRequest(request("/mzansi-market", { headers: page }))).status;
-    expect(last).toBe(429);
+      last = await routeRequest(request("/mzansi-market", { headers: page }));
+    expect(last?.status).toBe(429);
+    // A person sees a readable page, under a policy that allows only its styles.
+    const shown = withSecurityHeaders(request("/mzansi-market", { headers: page }), last!);
+    expect(shown.headers.get("Content-Type")).toContain("text/html");
+    expect(shown.headers.get("Retry-After")).toBeTruthy();
+    expect(shown.headers.get("Cache-Control")).toContain("no-store");
+    expect(shown.headers.get("Content-Security-Policy")).toBe(BUSY_PAGE_POLICY);
+    expect(await shown.text()).toContain("One moment, please");
   });
 
   it("renders the 404 page with the normal page policy, nonce and CSRF token", async () => {

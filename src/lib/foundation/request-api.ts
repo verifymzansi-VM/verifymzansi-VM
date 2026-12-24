@@ -13,6 +13,7 @@ import { createFoundationAuthenticatedApi } from "./authenticated-api";
 import type { FoundationAccountContext } from "./account-context";
 import { parseFoundationConnection } from "./connection";
 import { createTimeoutFetch } from "../supabase/fetch-with-timeout";
+import { createBusyRetryFetch } from "./busy-retry";
 import { foundationRpcClientOptions } from "./public-api";
 import {
   createFoundationPasswordUpdater,
@@ -84,6 +85,7 @@ export async function createFoundationRequestCaller(
   if (typeof cookies?.getAll !== "function" || typeof cookies?.setAll !== "function")
     throw new Error("A complete request cookie adapter is required");
   let cookieAccessFailed = false;
+  const renewal = createBusyRetryFetch(fetcher);
   const auth = createServerClient<FoundationAuthenticatedDatabase, "api">(
     config.url,
     config.publishableKey,
@@ -100,6 +102,9 @@ export async function createFoundationRequestCaller(
           }
         },
         async setAll(items, headers) {
+          // Auth was too busy to renew the session. The SDK then clears the
+          // session cookies as if it had ended; keep them for the next request.
+          if (renewal.busy()) return;
           try {
             await cookies.setAll(items, headers);
           } catch {
@@ -112,7 +117,12 @@ export async function createFoundationRequestCaller(
       },
       global: {
         fetch: (request, init) =>
-          fetcher(request, { ...init, credentials: "omit", cache: "no-store", redirect: "error" }),
+          renewal.fetch(request, {
+            ...init,
+            credentials: "omit",
+            cache: "no-store",
+            redirect: "error",
+          }),
       },
     }
   ).auth;

@@ -131,6 +131,11 @@ describe("uploadFoundationMediaRequest", () => {
     ).toEqual(["a.png", "b.png"]);
     expect(checkRateLimit).toHaveBeenCalledWith({
       key: "fixture-ip",
+      action: "media:upload:address",
+      degradedMode: "block",
+    });
+    expect(checkRateLimit).toHaveBeenLastCalledWith({
+      key: object(0).object_id,
       action: "media:upload",
       degradedMode: "block",
     });

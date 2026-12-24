@@ -1201,11 +1201,13 @@ Owner steps (the agent never changes live settings):
    expected file: Authentication → Sign In / Providers: minimum password length
    12, confirm email on, secure email change on, secure password change on,
    require current password when updating on; Authentication → Emails → SMTP
-   settings: host `smtp.resend.com`, port 465, user `resend`, sender
+   settings: host `smtp.mx.cloudflare.net`, port 465, user `api_token`, password
+   a Cloudflare API token with only "Email Sending: Edit", sender
    `noreply@verifymzansi.com` / `VerifyMzansi Accounts`, minimum interval 60
-   seconds; Authentication → Rate Limits: emails sent 30 an hour (100 on a paid
-   Resend plan; tell the agent which); Authentication → URL Configuration: site
-   URL `https://verifymzansi.com`, redirect URL
+   seconds; Authentication → Rate Limits: emails sent 100 an hour, sign-ins and
+   renewals 3,000 and sign-ups, resets and resends 1,000 per 5 minutes (they
+   count all visitors together); Authentication → URL Configuration: site URL
+   `https://verifymzansi.com`, redirect URL
    `https://verifymzansi.com/auth/callback` (exact path). Under Authentication →
    Attack Protection: CAPTCHA on with Turnstile. Also switch on the Auth audit
    log copy in the database.
@@ -1687,6 +1689,11 @@ support address, one `ALERT` log line and one Sentry warning:
 - **4,000 photo transformations this month** (Cloudflare Images free plan:
   5,000). The count is the approximate monthly counter in KV
   (`images-transformations:YYYY-MM`, `src/lib/media/images-allowance.ts`).
+- **The hourly limit of sign-in emails was reached** (Supabase, Authentication,
+  Rate limits). Somebody who signed up, asked for a new link or asked to reset a
+  password got no email. The page tells everybody to try again after a few
+  minutes. One alert a day (`cost-alert/sign-in-emails/YYYY-MM-DD`). Raise the
+  number only within what the email provider allows in a day.
 
 Each alert fires once per day or month: remembered per server copy, in KV
 (`cost-alert/emails/YYYY-MM-DD`, `cost-alert/photos/YYYY-MM`, 40 days) and as

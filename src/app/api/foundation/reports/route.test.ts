@@ -102,6 +102,15 @@ it("keeps CAPTCHA and degraded protection failures from reaching SQL", async () 
   expect((await POST(request())).status).toBe(503);
   expect(rpc).not.toHaveBeenCalled();
 });
+it("counts a signed-in reporter, and a signed-out one by the wider address ceiling only", async () => {
+  const actions = () => vi.mocked(checkRateLimit).mock.calls.map(([options]) => options.action);
+  await POST(request());
+  expect(actions()).toEqual(["reports:create:address", "reports:create"]);
+  vi.mocked(checkRateLimit).mockClear();
+  authenticateCaller.mockRejectedValueOnce(new FoundationSessionError(401));
+  await POST(request());
+  expect(actions()).toEqual(["reports:create:address"]);
+});
 it("reports a duplicate clearly and treats malformed acknowledgements as unconfirmed without replay", async () => {
   rpc.mockResolvedValueOnce({ data: null, error: { code: "PT409" } });
   const duplicate = await POST(request());

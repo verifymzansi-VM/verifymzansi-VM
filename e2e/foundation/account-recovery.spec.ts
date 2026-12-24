@@ -136,7 +136,8 @@ const DELETE_PATH = "/api/account/delete";
 /** The recovery request's answer, the same for every address. */
 const RECOVERY_ANSWER = {
   ok: true,
-  message: "If this address has an account, check your inbox for the next step.",
+  message:
+    "If this address has an account, a reset link is on its way. Nothing there after a few minutes? Check your spam folder, then ask again.",
 };
 /** A link to local Auth, as it appears in a caught email. */
 const AUTH_LINK = /http:\/\/127\.0\.0\.1:\d+\/auth\/v1\/verify\?[^\s)\]>"]+/;

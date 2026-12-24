@@ -219,9 +219,9 @@ export default function PrivacyPolicyPage() {
       content: [
         "These providers work for us under written agreements and receive only what they need:",
         "• Supabase: our database and sign-in (London, United Kingdom)",
-        "• Cloudflare: hosting, security and bot checks, and storage for photos, videos and ID files (ID files are kept private and stored in Western Europe). Cloudflare is a United States company, and its network may handle a visit at a data centre near you",
+        "• Cloudflare: hosting, security and bot checks, our account emails to you (such as confirming your email address or resetting your password), and storage for photos, videos and ID files (ID files are kept private and stored in Western Europe). Cloudflare is a United States company, and its network may handle a visit at a data centre near you",
         "• Didit: ID and face checks, when we use it (stored in Ireland, European Union; some of its own providers are in the United States)",
-        "• Resend: our emails to you (sent from Ireland, European Union; records stored in the United States)",
+        "• Resend: our other emails to you, such as receipts and notices, and account emails when needed (sent from Ireland, European Union; records stored in the United States)",
         "• Zoho: the inbox for emails you send us (United States)",
         "• Africa's Talking: SMS codes (Kenya)",
         "• Sentry: error reports (United States)",

@@ -434,6 +434,10 @@ it("stays closed without the callback flag and blocks degraded shared protection
   vi.mocked(checkRateLimit).mockResolvedValue({ limited: true, degraded: true, retryAfter: 90 });
   const response = await GET(new NextRequest(link(flow), { headers: headers(jar) }));
   expect(response.headers.get("Retry-After")).toBe("90");
+  expect(response.headers.get("location")).toBe("https://verifymzansi.com/login?error=busy#");
+  expect(vi.mocked(checkRateLimit)).toHaveBeenLastCalledWith(
+    expect.objectContaining({ action: "auth:callback" })
+  );
   expect(fetcher).not.toHaveBeenCalled();
 });
 

@@ -1,13 +1,17 @@
 import Link from "next/link";
 import { AdminMobileNav, AdminSidebar } from "@/components/admin/admin-sidebar";
+import { AdminGroupTabs } from "@/components/admin/admin-group-tabs";
 import { AdminLiveNotifier } from "@/components/admin/admin-live-notifier";
 import { AdminRealtimeRefresh } from "@/components/admin/admin-realtime-refresh";
 import { StaffTwoStepReturn } from "@/components/admin/staff-two-step-return";
 import { NotificationBell } from "@/components/notification-bell";
 import { BrandLogo } from "@/components/shared/brand-logo";
 import { requireStaff } from "@/lib/auth/require-staff";
+import { staffHoldsCapability } from "@/lib/auth/staff-capability";
 import { STAFF_MFA_PATH } from "@/lib/auth/staff-mfa";
 import { navFor } from "@/lib/admin/nav";
+import { readFoundationRuntimeConnection } from "@/lib/foundation/runtime-connection";
+import { readFoundationSignupMode } from "@/lib/foundation/signup-mode";
 import { getStaffNavCounts } from "@/lib/services/staff-dashboard";
 import { isFeatureEnabled } from "@/lib/services/feature-flags";
 import { formatSaLongDate } from "@/lib/utils/format";
@@ -27,13 +31,17 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // Staff role, account status and two-step verification come from the
   // database on every request; the JWT role is never trusted.
   const staff = await requireStaff();
-  const [counts, evidenceDeskEnabled] = await Promise.all([
+  const [counts, evidenceDeskEnabled, signupMode] = await Promise.all([
     getStaffNavCounts(staff.user.id),
     isFeatureEnabled("kyc_evidence_desk", { userId: staff.user.id, role: staff.role }),
+    // Only the people who can invite members have the page it hides.
+    staffHoldsCapability(staff, "member:invite")
+      ? readFoundationSignupMode(readFoundationRuntimeConnection())
+      : null,
   ]);
   const sections = navFor(
     staff.role,
-    { kyc_evidence_desk: evidenceDeskEnabled },
+    { kyc_evidence_desk: evidenceDeskEnabled, signup_open: signupMode === "open" },
     staff.assignedCapabilities
   );
 
@@ -85,7 +93,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             tabIndex={-1}
             className="min-w-0 flex-auto outline-none overflow-x-hidden overflow-y-auto"
           >
-            <div className="w-full min-w-0 max-w-full px-4 py-4 sm:py-6 lg:px-6">{children}</div>
+            <div className="w-full min-w-0 max-w-full px-4 py-4 sm:py-6 lg:px-6">
+              <AdminGroupTabs sections={sections} counts={counts} />
+              {children}
+            </div>
           </main>
           <AdminRealtimeRefresh userId={staff.user.id} staffRole={staff.role} />
         </div>

@@ -440,16 +440,12 @@ test.describe("pricing and organisations", () => {
     await expect(main.getByRole("radio")).toHaveCount(0);
     await expect(main).toContainText("Market, Business or Tourism");
     await expect(main).toContainText("Up to 4 posts per 30 days");
-    // Individual, Multi-listing
-    // and Business Sponsors tabs; the Multi-listing tab shows one card per term
+    // Individual and Multi-listing tabs (Business Sponsors are on Advertise
+    // only); the Multi-listing tab shows one card per term
     // with the package price, each leading to the package page.
     const tabs = main.getByRole("tablist", { name: "Offers" });
     await expect(tabs).toBeVisible();
-    await expect(tabs.getByRole("tab")).toHaveText([
-      "Individual",
-      "Multi-listing",
-      "Business Sponsors",
-    ]);
+    await expect(tabs.getByRole("tab")).toHaveText(["Individual", "Multi-listing"]);
     await expect(tabs.getByRole("tab", { name: "Individual" })).toHaveAttribute(
       "aria-selected",
       "true"

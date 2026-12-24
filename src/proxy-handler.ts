@@ -8,6 +8,7 @@ import { isPlaywrightTestMode } from "@/lib/supabase/playwright-mode";
 import { createLogger } from "@/lib/utils/logger";
 import { addReferenceTiming } from "@/lib/utils/request-reference";
 import { logRequestFailure } from "@/lib/utils/request-failure";
+import { BUSY_PAGE_HTML } from "@/lib/busy-page";
 import { checkPublicReadLimit } from "@/lib/utils/rate-limit";
 import { detailPageKeyIsMalformed, matchDetailPage } from "@/lib/routing/detail-pages";
 import {
@@ -228,13 +229,17 @@ export async function routeRequest(request: NextRequest): Promise<NextResponse> 
   // app's own prefetches and in-page navigations count in a larger bucket of
   // their own, so fetch-metadata headers raise the cap but never remove it.
   if (!needsAuth && BROWSE_PREFIXES.some((p) => pathname.startsWith(p))) {
-    const { limited, retryAfter } = isDocumentRequest(request)
+    const documentRequest = isDocumentRequest(request);
+    const { limited, retryAfter } = documentRequest
       ? checkPublicReadLimit(request, "marketplace:browse", 120)
       : checkPublicReadLimit(request, "marketplace:prefetch", PREFETCH_LIMIT_PER_MINUTE);
     if (limited) {
-      return new NextResponse("Too Many Requests", {
+      return new NextResponse(documentRequest ? BUSY_PAGE_HTML : "Too Many Requests", {
         status: 429,
-        headers: { "Retry-After": String(retryAfter ?? 60) },
+        headers: {
+          "Retry-After": String(retryAfter ?? 60),
+          ...(documentRequest ? { "Content-Type": "text/html; charset=utf-8" } : {}),
+        },
       });
     }
   }
