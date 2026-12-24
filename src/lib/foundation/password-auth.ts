@@ -18,7 +18,9 @@ export class FoundationPasswordAuthError extends Error {
   override name = "FoundationPasswordAuthError";
   constructor(
     readonly status: 400 | 401 | 429 | 503,
-    readonly code?: "email_not_confirmed"
+    readonly code?: "email_not_confirmed",
+    /** Auth refused the email and password themselves, not the CAPTCHA. */
+    readonly wrongDetails = false
   ) {
     super(
       code === "email_not_confirmed"
@@ -64,10 +66,14 @@ export async function signInFoundationPassword(
     if (attempt.cookieAccessFailed()) throw new FoundationPasswordAuthError(503);
     if (error?.code === "email_not_confirmed")
       throw new FoundationPasswordAuthError(401, "email_not_confirmed");
-    if (error)
+    if (error) {
+      const refused = [400, 401, 403, 422].includes(error.status ?? 0);
       throw new FoundationPasswordAuthError(
-        error.status === 429 ? 429 : [400, 401, 403, 422].includes(error.status ?? 0) ? 401 : 503
+        error.status === 429 ? 429 : refused ? 401 : 503,
+        undefined,
+        refused && error.code !== "captcha_failed"
       );
+    }
     const user = data.user;
     if (
       !data.session ||

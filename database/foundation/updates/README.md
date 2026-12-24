@@ -97,6 +97,31 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Figures for the admin Home, 24 December 2026
+
+`20261224050000_admin_home_growth_figures.sql` is pending (see the
+[applied register](#applied-register)). One new command,
+`api.get_staff_growth_overview()`; two replaced bodies,
+`internal.restored_staff_queues()` and `internal.staff_dashboard_overview()`;
+one index, `private.post_view_days_day_idx`. No table, argument, existing result
+field or existing grant changes.
+
+The new command gives admins the totals on their Home: open accounts and the ID
+stage of each, posts the public can open, views, likes and sales, each South
+African day of the last 90, the first day a record exists, and the five most
+viewed and most liked public posts of the last 28 days. It asks for
+`payments:view` and the admin role, and returns no name, email, phone number,
+account id or ID data. The two replaced bodies count posts to review, business
+checks and escalations as their own pages list them.
+
+**Order:** apply first, then merge: the website in use works with it unchanged.
+Until it is applied, the new Home would say "Not available" for these figures.
+Read-only preflight:
+`../preflight/20261224050000_admin_home_growth_figures.check.sql` ("update not
+applied" before, "already applied" after). Rollback:
+`../rollback/20261224050000_admin_home_growth_figures.down.sql`. Behaviour test:
+`scripts/test-foundation-admin-home-growth-figures.mjs`.
+
 ## Audit log entries from admin pages, 23 December 2026
 
 `20261223192600_audit_log_admin_page_entries.sql` is pending (see the
@@ -11145,5 +11170,6 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   UTC; owner-approved, after `20261223171000_complete_staff_audit_log.sql` and
   before PR #612 merged (21:29 UTC); whole file run in one transaction through
   the Supabase connector (execute_sql); included in the same fingerprint match
+- `20261224050000_admin_home_growth_figures.sql`: pending; apply-first
 
 <!-- applied-register:end -->

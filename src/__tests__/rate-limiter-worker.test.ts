@@ -194,10 +194,10 @@ describe("rate-limiter worker", () => {
     });
   });
 
-  it("allows exactly 10 auth:register requests before blocking the 11th", async () => {
+  it("allows exactly 50 auth:register requests before blocking the 51st", async () => {
     const { env } = createWorkerEnv();
 
-    for (let attempt = 1; attempt <= 10; attempt += 1) {
+    for (let attempt = 1; attempt <= 50; attempt += 1) {
       const res = await rateLimiterWorker.fetch(
         createWorkerRequest("auth:register", "198.51.100.10"),
         env as never
@@ -368,6 +368,33 @@ describe("rate-limiter worker", () => {
     expect(await send("verification:upload:address", "203.0.113.5")).toBe(429);
   });
 
+  it("lets 50 members on one address confirm their phone numbers in the same hour", async () => {
+    const { env } = createWorkerEnv();
+    const send = async (action: string, key: string) =>
+      (await rateLimiterWorker.fetch(createWorkerRequest(action, key), env as never)).status;
+    for (let member = 0; member < 50; member++) {
+      expect(await send("otp:send:ip", "203.0.113.5")).toBe(200);
+      expect(await send("otp:send:user", `member-${member}`)).toBe(200);
+      expect(await send("otp:verify", "203.0.113.5")).toBe(200);
+      expect(await send("otp:verify:user", `member-${member}`)).toBe(200);
+    }
+  });
+
+  it("still stops one member's code requests and guesses, and a flood from one address", async () => {
+    const { env } = createWorkerEnv();
+    const send = async (action: string, key: string) =>
+      (await rateLimiterWorker.fetch(createWorkerRequest(action, key), env as never)).status;
+    for (const [action, key, allowed] of [
+      ["otp:send:user", "member-1", 5],
+      ["otp:verify:user", "member-1", 10],
+      ["otp:send:ip", "203.0.113.5", 100],
+      ["otp:verify", "203.0.113.5", 60],
+    ] as const) {
+      for (let time = 0; time < allowed; time++) expect(await send(action, key), action).toBe(200);
+      expect(await send(action, key), action).toBe(429);
+    }
+  });
+
   it("counts location detection apart from manual location", async () => {
     const { env } = createWorkerEnv();
     for (let attempt = 0; attempt < 10; attempt++)
@@ -385,6 +412,20 @@ describe("rate-limiter worker", () => {
     ).toBe(200);
   });
 
+  it("lets 50 people on one address sign up and sign in, but stops wrong passwords", async () => {
+    const { env } = createWorkerEnv();
+    const send = async (action: string, key: string) =>
+      (await rateLimiterWorker.fetch(createWorkerRequest(action, key), env as never)).status;
+    for (let member = 0; member < 50; member++) {
+      expect(await send("auth:register", "v4:203.0.113.5")).toBe(200);
+      expect(await send("auth:login", "203.0.113.5")).toBe(200);
+      expect(await send("auth:login:email", `network-email:${member}`)).toBe(200);
+    }
+    for (let attempt = 0; attempt < 10; attempt++)
+      expect(await send("auth:login:email", "network-email:guessed")).toBe(200);
+    expect(await send("auth:login:email", "network-email:guessed")).toBe(429);
+  });
+
   it("stores generic fallback counters per tier instead of reusing one key", async () => {
     const { env, kvStore } = createWorkerEnv({ useDurableObject: false });
 
@@ -399,7 +440,7 @@ describe("rate-limiter worker", () => {
     expect(kvStore.get("auth:register:203.0.113.5:86400")).toBe("1");
   });
 
-  it("gives the IPv6 /48 sign-up bucket ten times the per-address limits", async () => {
+  it("gives the IPv6 /48 sign-up bucket wider limits than one address", async () => {
     const { env, kvStore } = createWorkerEnv({ useDurableObject: false });
 
     const res = await rateLimiterWorker.fetch(
@@ -471,7 +512,7 @@ describe("rate-limiter worker", () => {
   it("does not consume earlier-tier quota when a later KV tier blocks", async () => {
     const { env, kvStore } = createWorkerEnv({ useDurableObject: false });
     kvStore.set("auth:register:203.0.113.9:600", "9");
-    kvStore.set("auth:register:203.0.113.9:3600", "30");
+    kvStore.set("auth:register:203.0.113.9:3600", "150");
 
     const limited = await rateLimiterWorker.fetch(
       createWorkerRequest("auth:register", "203.0.113.9"),
@@ -481,7 +522,7 @@ describe("rate-limiter worker", () => {
     expect(limited.status).toBe(429);
     // The 600s tier passed its check but must NOT have been incremented.
     expect(kvStore.get("auth:register:203.0.113.9:600")).toBe("9");
-    expect(kvStore.get("auth:register:203.0.113.9:3600")).toBe("30");
+    expect(kvStore.get("auth:register:203.0.113.9:3600")).toBe("150");
   });
 
   it("treats corrupted KV counters as zero for generic actions", async () => {

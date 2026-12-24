@@ -22,6 +22,10 @@ vi.mock("@/components/layout/page-header", () => ({
     </header>
   ),
 }));
+vi.mock("@/components/admin/home/growth-section", () => ({
+  GrowthSection: () => <section>Growth figures</section>,
+  GrowthSkeleton: () => null,
+}));
 vi.mock("@/components/admin/home/site-health", () => ({
   SiteHealth: () => <section>Website health</section>,
   SiteHealthSkeleton: () => null,
@@ -115,6 +119,30 @@ describe("Admin home", () => {
     expect(screen.queryByText("Waiting for a decision")).not.toBeInTheDocument();
     expect(screen.queryByText("Platform health")).not.toBeInTheDocument();
     expect(screen.queryByText("Website health")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["moderator", { role: "moderator", generated_at: "", queues, shift }],
+    [
+      "governance_controller",
+      { role: "governance_controller", generated_at: "", queues, ...decisionSections },
+    ],
+  ] as const)("gives a %s no growth figures", async (role, dashboard) => {
+    staffGuard.as(role, "staff-1");
+    getStaffDashboard.mockResolvedValue(dashboard);
+    render(await AdminHomePage());
+    expect(screen.queryByText("Growth figures")).not.toBeInTheDocument();
+  });
+
+  it("gives admins the growth figures below what needs them, even when the queues fail", async () => {
+    staffGuard.as("admin", "admin-1");
+    getStaffDashboard.mockResolvedValue(null);
+    render(await AdminHomePage());
+    const title = screen.getByRole("heading", { level: 1 });
+    expect(
+      title.compareDocumentPosition(screen.getByText("Growth figures")) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 
   it("says 1 action today, not 1 actions", async () => {

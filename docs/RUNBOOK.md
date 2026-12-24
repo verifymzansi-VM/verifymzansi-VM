@@ -1761,7 +1761,9 @@ $0.50 per 1,000; https://developers.cloudflare.com/images/pricing/).
    `pnpm exec wrangler secret put CF_ANALYTICS_API_TOKEN --env production`. The
    staff home's site health panel also needs the plain variable `CF_ACCOUNT_ID`
    in `wrangler.toml` (`[env.production.vars]`); without both it says traffic is
-   not connected.
+   not connected. The Growth part of the admin home reads visits from Cloudflare
+   Web Analytics with the same token and account (Account Analytics Read);
+   without them it says visits are not available.
 
 ### When an alert arrives
 

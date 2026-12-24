@@ -17,6 +17,11 @@ export async function limiterAddressKey(email: string) {
   return "email:" + (await digest("email\n" + email));
 }
 
+/** The key for one email address used from one network (clientNetworkKey). */
+export async function limiterNetworkAddressKey(network: string, email: string) {
+  return "network-email:" + (await digest("network-email\n" + network + "\n" + email));
+}
+
 /** The key for one account and one email address together. */
 export async function limiterAccountAddressKey(accountId: string, email: string) {
   return "account-email:" + (await digest("account-email\n" + accountId + "\n" + email));

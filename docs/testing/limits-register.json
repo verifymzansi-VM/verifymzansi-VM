@@ -8711,16 +8711,16 @@
     {
       "id": "LIM-RL-auth-login",
       "title": "Shared rate limit for \"auth:login\"",
-      "value": "10 per minute, 30 per hour",
+      "value": "60 per minute, 300 per hour",
       "category": "rate",
       "action": "auth:login",
       "tiers": [
         {
-          "limit": 10,
+          "limit": 60,
           "ttl": 60
         },
         {
-          "limit": 30,
+          "limit": 300,
           "ttl": 3600
         }
       ],
@@ -8729,6 +8729,40 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"auth:login\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-auth-login-email",
+      "title": "Shared rate limit for \"auth:login:email\"",
+      "value": "10 per 600 s, 20 per hour, 50 per day",
+      "category": "rate",
+      "action": "auth:login:email",
+      "tiers": [
+        {
+          "limit": 10,
+          "ttl": 600
+        },
+        {
+          "limit": 20,
+          "ttl": 3600
+        },
+        {
+          "limit": 50,
+          "ttl": 86400
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"auth:login:email\": ["
         }
       ],
       "tests": [
@@ -8801,20 +8835,20 @@
     {
       "id": "LIM-RL-auth-register",
       "title": "Shared rate limit for \"auth:register\"",
-      "value": "10 per 600 s, 30 per hour, 100 per day",
+      "value": "50 per 600 s, 150 per hour, 500 per day",
       "category": "rate",
       "action": "auth:register",
       "tiers": [
         {
-          "limit": 10,
+          "limit": 50,
           "ttl": 600
         },
         {
-          "limit": 30,
+          "limit": 150,
           "ttl": 3600
         },
         {
-          "limit": 100,
+          "limit": 500,
           "ttl": 86400
         }
       ],
@@ -9919,16 +9953,16 @@
     {
       "id": "LIM-RL-otp-send-ip",
       "title": "Shared rate limit for \"otp:send:ip\"",
-      "value": "10 per hour, 30 per day",
+      "value": "100 per hour, 300 per day",
       "category": "rate",
       "action": "otp:send:ip",
       "tiers": [
         {
-          "limit": 10,
+          "limit": 100,
           "ttl": 3600
         },
         {
-          "limit": 30,
+          "limit": 300,
           "ttl": 86400
         }
       ],
@@ -9979,16 +10013,16 @@
     {
       "id": "LIM-RL-otp-verify",
       "title": "Shared rate limit for \"otp:verify\"",
-      "value": "5 per minute, 20 per hour",
+      "value": "60 per minute, 600 per hour",
       "category": "rate",
       "action": "otp:verify",
       "tiers": [
         {
-          "limit": 5,
+          "limit": 60,
           "ttl": 60
         },
         {
-          "limit": 20,
+          "limit": 600,
           "ttl": 3600
         }
       ],
@@ -16944,6 +16978,11 @@
     }
   ],
   "notLimits": [
+    {
+      "file": "database/foundation/current/functions/internal/get_staff_growth_overview.sql",
+      "contains": "order by x.n desc,l.post_id limit 5",
+      "reason": "the five most viewed and most liked posts shown on the admin Home; a short list for display, not a limit on members"
+    },
     {
       "file": "database/foundation/current/functions/internal/claim_video_copy_jobs.sql",
       "contains": "m.copy_attempt < 3",

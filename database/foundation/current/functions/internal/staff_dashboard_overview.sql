@@ -4,10 +4,10 @@
 CREATE OR REPLACE FUNCTION internal.staff_dashboard_overview()
  RETURNS jsonb
  LANGUAGE plpgsql
- STABLE SECURITY DEFINER
+ SECURITY DEFINER
  SET search_path TO 'pg_catalog'
 AS $function$
-declare actor uuid:=internal.staff_actor('queue:view'); staff_role text; claims jsonb;
+declare actor uuid:=internal.staff_actor('queue:view'); staff_role text; claims jsonb; queues jsonb;
 begin
   select r.role into strict staff_role from private.staff_roles r
     where r.user_id=actor and r.revoked_at is null;
@@ -24,24 +24,22 @@ begin
       where e.claimed_by=actor and e.claim_expires_at>statement_timestamp()
     order by expires_at,subject_id limit 40
   ) c;
-  -- Selected frontend queue presentation, from canonical private records.
-  return internal.restored_staff_queues() || jsonb_build_object(
+  -- The queues' own figures; the counts below are the same ones, read once.
+  queues:=internal.restored_staff_queues();
+  return queues || jsonb_build_object(
     'version',1,'role',staff_role,'generated_at',statement_timestamp(),
     'counts',jsonb_build_object(
-      'reports',(select count(*) from private.reports r where r.status='open'),
-      'content',(select count(*) from private.posts p where p.status='pending_moderation'),
-      -- The ID check queue's own rule (internal.get_frontend_staff_verification_queue):
-      -- open, a current submission at the case's version, an active account.
-      'kyc',(select count(*) from private.evidence_cases e
-      join private.verification_current_submissions v on v.case_id=e.id
-      join private.verification_identity_submissions s on s.id=v.submission_id and s.case_version=e.version
-      where e.kind='kyc' and e.status='open' and e.subject_id<>actor
-        and exists(select 1 from private.profiles p where p.account_id=e.subject_id)
-        and exists(select 1 from private.current_account_access u where u.id=e.subject_id)),
-      'business_kyc',(select count(*) from private.evidence_cases e where e.status='open' and e.kind='business'),
-      'decisions',(select count(*) from private.decisions d where d.status='proposed'),
+      'reports',queues#>'{restored_queues,reports,open}',
+      'content',queues#>'{restored_queues,content,pending}',
+      'kyc',queues#>'{restored_queues,kyc,pending}',
+      'business_kyc',queues#>'{restored_queues,business_kyc,pending}',
+      -- The escalations page's own rule (internal.staff_decision_page): a
+      -- report proposal that lapsed is not waiting any more.
+      'decisions',(select count(*) from private.decisions d where d.status='proposed'
+        and (d.scope_kind='native' or internal.current_report_proposal(d.id))),
       -- The caller's own proposals still waiting for a second staff member.
-      'escalations_open',(select count(*) from private.decisions d where d.status='proposed' and d.proposed_by=actor),
+      'escalations_open',(select count(*) from private.decisions d where d.status='proposed' and d.proposed_by=actor
+        and (d.scope_kind='native' or internal.current_report_proposal(d.id))),
       -- Report proposals that lapse within 24 hours.
       'decisions_expiring_24h',(select count(*) from private.decisions d
         join private.frontend_report_proposals rp on rp.decision_id=d.id

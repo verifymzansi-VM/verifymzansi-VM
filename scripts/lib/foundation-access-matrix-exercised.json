@@ -92,6 +92,7 @@
     "get_staff_expired_invoice_transfers",
     "get_staff_invoice",
     "get_staff_invoice_customer",
+    "get_staff_growth_overview",
     "get_staff_invoice_payments",
     "get_staff_invoice_transfers",
     "get_staff_invoices",

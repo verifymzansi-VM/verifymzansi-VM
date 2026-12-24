@@ -256,13 +256,6 @@
       "count": 4
     },
     {
-      "function": "internal.restored_staff_queues()",
-      "level": "warning",
-      "sqlstate": "00000",
-      "message": "routine is marked as STABLE, but expression is VOLATILE",
-      "count": 1
-    },
-    {
       "function": "internal.search_posts(jsonb)",
       "level": "warning",
       "sqlstate": "42804",
@@ -285,13 +278,6 @@
     },
     {
       "function": "internal.staff_cost_overview()",
-      "level": "warning",
-      "sqlstate": "00000",
-      "message": "routine is marked as STABLE, but expression is VOLATILE",
-      "count": 1
-    },
-    {
-      "function": "internal.staff_dashboard_overview()",
       "level": "warning",
       "sqlstate": "00000",
       "message": "routine is marked as STABLE, but expression is VOLATILE",
