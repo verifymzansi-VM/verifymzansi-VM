@@ -139,7 +139,9 @@ await runTwoAdminUpdateCheck(
       );
     });
 
-    const hoursAgo = (hours) => new Date(Date.now() - hours * 3600e3).toISOString();
+    // One clock reading: an ID check must expire exactly 24 hours after it began.
+    const clock = Date.now();
+    const hoursAgo = (hours) => new Date(clock - hours * 3600e3).toISOString();
     const person = (label) => world.user(`growth-${label}`);
     const kycCase = (owner, { hours = 1, status = "open", version = 1 } = {}) =>
       add("private.evidence_cases", {
