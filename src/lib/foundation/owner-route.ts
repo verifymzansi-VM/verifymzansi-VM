@@ -2,6 +2,7 @@ import "server-only";
 
 import { NextResponse, type NextRequest } from "next/server";
 import { createFoundationRouteContext } from "@/lib/foundation/request-route";
+import { isMemberAction } from "./member-limits";
 import { FoundationSessionError } from "@/lib/foundation/request-api";
 import { readFoundationRuntimeConnection } from "@/lib/foundation/runtime-connection";
 import type { FoundationAuthenticatedApi } from "@/lib/foundation/authenticated-api";
@@ -110,7 +111,7 @@ export async function handleFoundationOwnerRoute<T>({
   successStatus = 200,
   responseHeaders,
   localReadLimit,
-  accountLimit = false,
+  accountLimit = isMemberAction(action),
 }: {
   request: NextRequest;
   log: Logger;
@@ -132,9 +133,9 @@ export async function handleFoundationOwnerRoute<T>({
   /** Opt-in per-minute local rate limit for high-frequency GET read polls,
    * avoiding cross-continental Durable Object calls on read-only polls. */
   localReadLimit?: number;
-  /** Keeps `action`'s limit per account (needs requireCaller) and checks the
-   * address against the wider `<action>:address` ceiling, for pages that many
-   * members open from one shared mobile network address. */
+  /** Keeps `action`'s limit per account and checks the address against the
+   * wider `<action>:address` ceiling, for what many members do from one shared
+   * mobile network address. On for every member action (member-limits.ts). */
   accountLimit?: boolean;
 }) {
   const unavailable = (reference: string) =>
@@ -182,8 +183,9 @@ export async function handleFoundationOwnerRoute<T>({
   let caller: FoundationOwnerCaller | undefined;
   try {
     const clientKey = getClientRateLimitIdentity(request).key;
+    const localRead = localReadLimit !== undefined && !mutate && request.method === "GET";
     const refused = limitRefusal(
-      localReadLimit !== undefined && !mutate && request.method === "GET"
+      localRead
         ? checkLocalRateLimit(clientKey, action, localReadLimit)
         : await sharedLimit(clientKey, accountLimit ? `${action}:address` : action)
     );
@@ -214,7 +216,7 @@ export async function handleFoundationOwnerRoute<T>({
         );
       return context.respond(NextResponse.json({ error: signInMessage }, { status: 401 }));
     }
-    if (accountLimit && caller) {
+    if (accountLimit && caller && !localRead) {
       const own = limitRefusal(await sharedLimit(caller.accountId, action));
       if (own) return context.respond(own);
     }

@@ -1201,11 +1201,13 @@ Owner steps (the agent never changes live settings):
    expected file: Authentication → Sign In / Providers: minimum password length
    12, confirm email on, secure email change on, secure password change on,
    require current password when updating on; Authentication → Emails → SMTP
-   settings: host `smtp.resend.com`, port 465, user `resend`, sender
+   settings: host `smtp.mx.cloudflare.net`, port 465, user `api_token`, password
+   a Cloudflare API token with only "Email Sending: Edit", sender
    `noreply@verifymzansi.com` / `VerifyMzansi Accounts`, minimum interval 60
-   seconds; Authentication → Rate Limits: emails sent 30 an hour (100 on a paid
-   Resend plan; tell the agent which); Authentication → URL Configuration: site
-   URL `https://verifymzansi.com`, redirect URL
+   seconds; Authentication → Rate Limits: emails sent 100 an hour, sign-ins and
+   renewals 3,000 and sign-ups, resets and resends 1,000 per 5 minutes (they
+   count all visitors together); Authentication → URL Configuration: site URL
+   `https://verifymzansi.com`, redirect URL
    `https://verifymzansi.com/auth/callback` (exact path). Under Authentication →
    Attack Protection: CAPTCHA on with Turnstile. Also switch on the Auth audit
    log copy in the database.
@@ -1684,20 +1686,32 @@ support address, one `ALERT` log line and one Sentry warning:
   `x-resend-daily-quota` header Resend returns with every send on the free plan,
   so it is seen on the site's next send. No token is needed. On a paid Resend
   plan the header is not sent and this alert stays silent.
-- **4,000 photo transformations this month** (Cloudflare Images free plan:
-  5,000). The count is the approximate monthly counter in KV
+- **4,000 photo transformations this month** (5,000 are included, then US$0.50
+  per 1,000), and once more at **20,000** (80% of the site's own monthly number,
+  25,000: `IMAGES_MONTHLY_BUDGET` in `src/lib/monitoring/free-plan-limits.ts`).
+  The count is the approximate monthly counter in KV
   (`images-transformations:YYYY-MM`, `src/lib/media/images-allowance.ts`).
+- **The hourly limit of sign-in emails was reached** (Supabase, Authentication,
+  Rate limits). Somebody who signed up, asked for a new link or asked to reset a
+  password got no email. The page tells everybody to try again after a few
+  minutes. One alert a day (`cost-alert/sign-in-emails/YYYY-MM-DD`). Raise the
+  number only within what the email provider allows in a day.
 
 Each alert fires once per day or month: remembered per server copy, in KV
-(`cost-alert/emails/YYYY-MM-DD`, `cost-alert/photos/YYYY-MM`, 40 days) and as
-the email's idempotency key. When one arrives: emails past 100 fail until the
-allowance resets (sign-in links and receipts included), so hold any bulk sending
-and consider the Resend Pro plan; past 5,000 photo transformations new photo
-uploads fail with `images_allowance_exhausted` until the 1st (UTC). ID photos
-and selfies of the site's own identity check use one transformation each and
-stop too: members are told that photos are paused (429, never sent again by the
-page). To lift the limit, switch on Cloudflare Images Paid (5,000 included, then
-$0.50 per 1,000; https://developers.cloudflare.com/images/pricing/).
+(`cost-alert/emails/YYYY-MM-DD`, `cost-alert/photos/YYYY-MM`,
+`cost-alert/photos-budget/YYYY-MM`, 40 days) and as the email's idempotency key.
+When one arrives: emails past 100 fail until the allowance resets (sign-in links
+and receipts included), so hold any bulk sending and consider the Resend Pro
+plan. At 25,000 photo transformations the small phone copies stop until the 1st
+(UTC): new photos still upload, load slower on phones, and each is still billed.
+Raise `IMAGES_MONTHLY_BUDGET` to go further.
+
+Photo uploads fail with `images_allowance_exhausted` only if Cloudflare refuses
+more transformations (error 9422), which happens past 5,000 when the Images plan
+is not a paid one. ID photos and selfies of the site's own identity check use
+one transformation each and stop too: members are told that photos are paused
+(429, never sent again by the page). Then switch on Cloudflare Images Paid
+(https://developers.cloudflare.com/images/pricing/).
 
 ### Owner steps (not done in code)
 

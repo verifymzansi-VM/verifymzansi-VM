@@ -51,6 +51,10 @@ beforeEach(() => {
   const api = createFoundationAuthenticatedApi(connection, accessToken, database);
   vi.mocked(createFoundationRouteContext).mockReturnValue({
     authenticate: async () => api,
+    authenticateCaller: async () => ({
+      api: api,
+      accountId: "00000000-0000-4000-8000-0000000000aa",
+    }),
     respond: async (response: NextResponse) => response,
   } as unknown as ReturnType<typeof createFoundationRouteContext>);
 });

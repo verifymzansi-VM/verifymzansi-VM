@@ -84,7 +84,7 @@ it("limits each client and then each account, before any database call", async (
   vi.mocked(checkRateLimit).mockResolvedValueOnce({ limited: true, retryAfter: 60 });
   expect((await POST(request(confirm))).status).toBe(429);
   expect(checkRateLimit).toHaveBeenLastCalledWith(
-    expect.objectContaining({ key: "client", action: "account:delete" })
+    expect.objectContaining({ key: "client", action: "account:delete:address" })
   );
   vi.mocked(checkRateLimit)
     .mockResolvedValueOnce({ limited: false })

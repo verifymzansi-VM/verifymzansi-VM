@@ -22,7 +22,9 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/monitoring/free-plan-limits", () => ({
   counterStore: async () => mocks.store,
   EMAILS_DAILY_ALERT_AT: 80,
-  IMAGES_FREE_MONTHLY_TRANSFORMATIONS: 5000,
+  IMAGES_INCLUDED_MONTHLY_TRANSFORMATIONS: 5000,
+  IMAGES_MONTHLY_BUDGET: 25_000,
+  PHOTOS_BUDGET_ALERT_AT: 20_000,
   PHOTOS_MONTHLY_ALERT_AT: 4000,
 }));
 vi.mock("@sentry/nextjs", () => ({ captureMessage: mocks.captureMessage }));
@@ -31,6 +33,7 @@ import { SUPPORT_CONTACT_EMAIL } from "@/lib/contact-email";
 import {
   noteEmailsSentToday,
   notePhotoTransformations,
+  noteSignInEmailLimit,
   resetCostAlertsForTests,
 } from "./cost-alerts";
 
@@ -50,6 +53,19 @@ describe("Free-plan cost alerts", () => {
     expect(await noteEmailsSentToday(Number.NaN, day, mocks.send)).toBe(false);
     expect(mocks.store!.get).not.toHaveBeenCalled();
     expect(mocks.send).not.toHaveBeenCalled();
+  });
+
+  it("emails the support address once a day when Auth's hourly email limit is reached", async () => {
+    expect(await noteSignInEmailLimit(day, mocks.send)).toBe(true);
+    expect(await noteSignInEmailLimit(day, mocks.send)).toBe(false);
+    expect(mocks.send).toHaveBeenCalledTimes(1);
+    expect(mocks.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: [SUPPORT_CONTACT_EMAIL],
+        idempotencyKey: "cost-alert/sign-in-emails/2026-12-05",
+      })
+    );
+    expect(await noteSignInEmailLimit(new Date("2026-12-06T10:00:00Z"), mocks.send)).toBe(true);
   });
 
   it("emails the support address once at 80 emails, and not again that day", async () => {
@@ -91,6 +107,16 @@ describe("Free-plan cost alerts", () => {
     );
     expect(await notePhotoTransformations(4000, new Date("2027-01-02T00:00:00Z"), mocks.send)).toBe(
       true
+    );
+  });
+
+  it("emails once more at 80% of the monthly photo budget", async () => {
+    expect(await notePhotoTransformations(4000, day, mocks.send)).toBe(true);
+    expect(await notePhotoTransformations(19_999, day, mocks.send)).toBe(false);
+    expect(await notePhotoTransformations(20_000, day, mocks.send)).toBe(true);
+    expect(await notePhotoTransformations(30_000, day, mocks.send)).toBe(false);
+    expect(mocks.send).toHaveBeenLastCalledWith(
+      expect.objectContaining({ idempotencyKey: "cost-alert/photos-budget/2026-12" })
     );
   });
 

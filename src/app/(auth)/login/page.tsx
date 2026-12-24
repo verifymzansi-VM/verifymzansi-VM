@@ -28,7 +28,10 @@ import {
 } from "@/lib/turnstile-client";
 import { TURNSTILE_AUTH_PAGE_LOAD_TIMEOUT_MS } from "@/lib/turnstile-constants";
 import { sanitizeReturnUrl } from "@/lib/utils/navigation";
-import { INVITE_ONLY_REGISTRATION_MESSAGE } from "@/lib/foundation/registration-message";
+import {
+  INVITE_ONLY_REGISTRATION_MESSAGE,
+  REGISTRATION_MESSAGE,
+} from "@/lib/foundation/registration-message";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { ensureCsrfTokenReady, withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { createLogger } from "@/lib/utils/logger";
@@ -148,6 +151,13 @@ export default function LoginPage() {
           loginPageFlags.reason === "missing_code"
             ? "Your verification link appears incomplete. Please request a new email and try again."
             : "The link may have expired, or it opened in a different browser. If you were confirming your email, try signing in: it may already be confirmed.",
+        variant: "destructive",
+      });
+    } else if (loginPageFlags.error === "busy") {
+      toast({
+        title: "We are busy right now",
+        description:
+          "Wait a minute, then sign in again. If you were confirming your email, it may already be confirmed.",
         variant: "destructive",
       });
     } else if (loginPageFlags.error === "registration_closed") {
@@ -358,8 +368,8 @@ export default function LoginPage() {
       }
 
       toast({
-        title: "Confirmation email sent",
-        description: data.message || "Check your inbox for the new confirmation link.",
+        title: "Request received",
+        description: data.message || "Check your inbox for a new confirmation link.",
         variant: "success",
       });
       startCooldown();
@@ -445,9 +455,7 @@ export default function LoginPage() {
       {justRegistered && !emailConfirmed && (
         <AuthNotice tone="info" icon={<Mail />} title="Check your email" role="status">
           <p>
-            {loginPageFlags.invitedOnly
-              ? INVITE_ONLY_REGISTRATION_MESSAGE
-              : "We've sent a confirmation link to your email address."}
+            {loginPageFlags.invitedOnly ? INVITE_ONLY_REGISTRATION_MESSAGE : REGISTRATION_MESSAGE}
           </p>
           <Button
             type="button"

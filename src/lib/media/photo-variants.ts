@@ -18,9 +18,9 @@ import { variantKeyFor } from "./variant-keys";
  *
  * Copies are made with the same free tools as the re-encode: the Cloudflare
  * Images binding on Workers, sharp in Node. Each copy is one Images
- * transformation (Images Free allows 5,000 a month, shared with the re-encode
- * every photo needs), so only the 800 px copy is made, only when the original
- * is wider, only while the monthly count is under the copy budget
+ * transformation (5,000 a month are included, shared with the re-encode every
+ * photo needs, and the rest are billed), so only the 800 px copy is made, only when the original
+ * is wider, only while the monthly count is under the site's budget
  * (./images-allowance.ts), and `MEDIA_PHOTO_VARIANTS=off` stops making it
  * without a code change.
  */

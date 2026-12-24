@@ -60,7 +60,11 @@ beforeEach(() => {
   vi.mocked(createFoundationServiceApi).mockReturnValue(service as never);
   vi.mocked(createFoundationRouteContext).mockReturnValue({
     authenticate,
-    authenticateCaller: vi.fn(async () => ({ api, accountId: account, sessionId: session })),
+    authenticateCaller: vi.fn(async () => ({
+      api: await authenticate(),
+      accountId: account,
+      sessionId: session,
+    })),
     respond: vi.fn(async (r: NextResponse) => r),
   } as never);
   vi.mocked(readMyBusinessChecks).mockResolvedValue({

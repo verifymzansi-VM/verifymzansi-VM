@@ -17,11 +17,10 @@ vi.mock("@opennextjs/cloudflare", () => ({
   },
 }));
 
-import { IMAGES_FREE_MONTHLY_TRANSFORMATIONS } from "../monitoring/free-plan-limits";
+import { IMAGES_MONTHLY_BUDGET } from "../monitoring/free-plan-limits";
 import {
   imagesUsageKey,
   openImagesAllowance,
-  PHOTO_COPY_BUDGET,
   recordImagesTransformations,
 } from "./images-allowance";
 
@@ -47,37 +46,36 @@ beforeEach(() => {
 });
 
 describe("Images allowance count", () => {
-  it("keeps 40% of the free monthly allowance for re-encodes", () => {
-    expect(IMAGES_FREE_MONTHLY_TRANSFORMATIONS).toBe(5000);
-    expect(PHOTO_COPY_BUDGET).toBe(3000);
+  it("allows copies up to the site's own monthly number, past the included 5,000", () => {
+    expect(IMAGES_MONTHLY_BUDGET).toBe(25_000);
     expect(imagesUsageKey(now)).toBe(key);
     expect(imagesUsageKey(new Date("2026-12-01T00:00:00Z"))).toBe("images-transformations:2026-12");
   });
 
   it("allows copies under the budget and saves the upload's count with one write", async () => {
-    const store = kv({ [key]: "2997" });
+    const store = kv({ [key]: "24997" });
     cloudflare.env.OTP_RATE_LIMITS = store;
     const allowance = await openImagesAllowance(now);
     allowance.add(1);
     expect(await allowance.allowsCopies(1)).toBe(true);
     allowance.add(1);
     expect(await allowance.allowsCopies(2)).toBe(false);
-    store.values.set(key, "2998"); // another upload saved meanwhile
+    store.values.set(key, "24998"); // another upload saved meanwhile
     await allowance.save();
     expect(store.put).toHaveBeenCalledTimes(1);
-    expect(store.put).toHaveBeenCalledWith(key, "3000", { expirationTtl: 40 * 24 * 60 * 60 });
+    expect(store.put).toHaveBeenCalledWith(key, "25000", { expirationTtl: 40 * 24 * 60 * 60 });
     await allowance.save();
     expect(store.put).toHaveBeenCalledTimes(1);
   });
 
   it("stops copies at the budget while re-encodes are still counted", async () => {
-    const store = kv({ [key]: String(PHOTO_COPY_BUDGET) });
+    const store = kv({ [key]: String(IMAGES_MONTHLY_BUDGET) });
     cloudflare.env.OTP_RATE_LIMITS = store;
     const allowance = await openImagesAllowance(now);
     allowance.add(1);
     expect(await allowance.allowsCopies(1)).toBe(false);
     await allowance.save();
-    expect(store.values.get(key)).toBe(String(PHOTO_COPY_BUDGET + 1));
+    expect(store.values.get(key)).toBe(String(IMAGES_MONTHLY_BUDGET + 1));
   });
 
   it("makes no copies when the count cannot be read, and never throws", async () => {
@@ -123,11 +121,11 @@ describe("Images allowance count", () => {
     const store = kv({ [key]: "120" });
     cloudflare.env.OTP_RATE_LIMITS = store;
     await (await openImagesAllowance(now)).markUsedUp();
-    expect(store.values.get(key)).toBe(String(IMAGES_FREE_MONTHLY_TRANSFORMATIONS));
+    expect(store.values.get(key)).toBe(String(IMAGES_MONTHLY_BUDGET));
     expect(await (await openImagesAllowance(now)).allowsCopies(1)).toBe(false);
-    store.values.set(key, "6000");
+    store.values.set(key, "26000");
     await (await openImagesAllowance(now)).markUsedUp();
-    expect(store.values.get(key)).toBe("6000");
+    expect(store.values.get(key)).toBe("26000");
   });
 
   it("counts verification image re-encodes", async () => {
@@ -140,7 +138,7 @@ describe("Images allowance count", () => {
   it("allows copies and counts nothing outside Workers (sharp, no allowance)", async () => {
     cloudflare.inWorker = false;
     const allowance = await openImagesAllowance(now);
-    expect(await allowance.allowsCopies(PHOTO_COPY_BUDGET * 2)).toBe(true);
+    expect(await allowance.allowsCopies(IMAGES_MONTHLY_BUDGET * 2)).toBe(true);
     allowance.add(1);
     await expect(allowance.save()).resolves.toBeUndefined();
   });

@@ -105,7 +105,7 @@ const MANUAL_TEXT = [
       "• Visitors: device and browser data, and a random browser identifier (signed by us, stored only as a one-way hash) used for view and like counting; a like made while signed in is stored with the member's account",
       "• People who send enquiries: name, contact details and message",
       "• Employees, contractors, suppliers and partners: contact, contract and payment details",
-      "Recipients: our own staff on a need-to-know basis, and operators who process information for us: Supabase (database and sign-in), Cloudflare (hosting, file storage, security and bot protection), Didit (ID and face checks), Resend (email), Zoho (our email inbox), Africa's Talking (SMS codes), Sentry (error monitoring) and Google (sign-in with Google, if you choose it). Ozow receives payment details to process payments. We also disclose information where the law requires it.",
+      "Recipients: our own staff on a need-to-know basis, and operators who process information for us: Supabase (database and sign-in), Cloudflare (hosting, file storage, security, bot protection and account emails), Didit (ID and face checks), Resend (email), Zoho (our email inbox), Africa's Talking (SMS codes), Sentry (error monitoring) and Google (sign-in with Google, if you choose it). Ozow receives payment details to process payments. We also disclose information where the law requires it.",
       "Cross-border transfers: some of these operators store or process information outside South Africa, including in the United Kingdom, the European Union, the United States and Kenya. We only use operators bound by agreements that give a level of protection substantially similar to POPIA, as section 72 of POPIA requires.",
       "Security: encryption in transit, encryption of ID numbers at rest, restricted and logged access to verification files, private storage that is never public, deletion schedules for ID, selfie and business verification files, and audit logs.",
       "Retention periods are set out in our Privacy Policy.",
@@ -279,7 +279,7 @@ export default function PaiaManualPage() {
       <main id="main-content" className="flex-1">
         <LegalDocument
           title="PAIA Manual"
-          meta="Section 51 manual · Updated November 2026"
+          meta="Section 51 manual · Updated December 2026"
           description="Our records, how we process personal information, and how to request access."
           breadcrumbs={[{ label: "PAIA Manual" }]}
           summary={

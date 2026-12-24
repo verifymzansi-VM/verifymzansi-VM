@@ -23,7 +23,11 @@ beforeEach(() => {
   vi.mocked(checkRateLimit).mockResolvedValue({ limited: false });
   vi.mocked(createFoundationRouteContext).mockReturnValue({
     authenticate: async () => ({ rpc }),
-    authenticateCaller: async () => ({ api: { rpc }, account: null }),
+    authenticateCaller: async () => ({
+      api: { rpc },
+      account: null,
+      accountId: "00000000-0000-4000-8000-0000000000aa",
+    }),
     respond: async (res: NextResponse) => {
       res.headers.set("Cache-Control", "private, no-store");
       return res;
@@ -46,14 +50,19 @@ it("redirects the current owner's avatar ID to its actual independent public key
   expect(response.headers.get("location")).toBe(`https://media.verifymzansi.com/${key}`);
   expect(response.headers.get("cache-control")).toBe("private, max-age=300");
   expect(rpc).toHaveBeenCalledWith("resolve_my_frontend_media", { p_ids: [id] }, { get: false });
-  expect(vi.mocked(checkRateLimit).mock.calls[0]?.[0]).toMatchObject({
-    action: "profile:avatar:read",
-  });
+  expect(vi.mocked(checkRateLimit).mock.calls.map(([options]) => options.action)).toEqual([
+    "profile:avatar:read:address",
+    "profile:avatar:read",
+  ]);
 });
 it("does not cache the redirect when it refreshes the session cookie", async () => {
   vi.mocked(createFoundationRouteContext).mockReturnValue({
     authenticate: async () => ({ rpc }),
-    authenticateCaller: async () => ({ api: { rpc }, account: null }),
+    authenticateCaller: async () => ({
+      api: { rpc },
+      account: null,
+      accountId: "00000000-0000-4000-8000-0000000000aa",
+    }),
     respond: async (res: NextResponse) => {
       res.cookies.set("sb-session", "fresh");
       res.headers.set("Cache-Control", "private, no-store");
