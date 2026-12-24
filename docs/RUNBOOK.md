@@ -1687,6 +1687,11 @@ support address, one `ALERT` log line and one Sentry warning:
 - **4,000 photo transformations this month** (Cloudflare Images free plan:
   5,000). The count is the approximate monthly counter in KV
   (`images-transformations:YYYY-MM`, `src/lib/media/images-allowance.ts`).
+- **The hourly limit of sign-in emails was reached** (Supabase, Authentication,
+  Rate limits). Somebody who signed up, asked for a new link or asked to reset a
+  password got no email. The page tells everybody to try again after a few
+  minutes. One alert a day (`cost-alert/sign-in-emails/YYYY-MM-DD`). Raise the
+  number only within what the email provider allows in a day.
 
 Each alert fires once per day or month: remembered per server copy, in KV
 (`cost-alert/emails/YYYY-MM-DD`, `cost-alert/photos/YYYY-MM`, 40 days) and as

@@ -32,7 +32,8 @@ export function handleFoundationResendConfirmation(request: NextRequest) {
       if (!parsed.success) throw new FoundationRegistrationError(400);
       const accepted = {
         success: true,
-        message: "If an account exists with that email, a new confirmation link has been sent.",
+        message:
+          "If this email is waiting to be confirmed, a new link is on its way. Nothing there after a few minutes? Check your spam folder, then sign up again.",
       };
       const limit = await checkRateLimit({
         key: parsed.data.email,

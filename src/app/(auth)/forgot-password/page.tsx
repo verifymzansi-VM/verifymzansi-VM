@@ -37,10 +37,15 @@ export default function ForgotPasswordPage() {
   // Keep the form inert until hydrated so a pre-hydration submit cannot fall
   // back to a native GET that would put the email address in the URL.
   const isInteractive = useHydrated();
+  const errorParam = isInteractive
+    ? new URLSearchParams(window.location.search).get("error")
+    : null;
   const recoveryError =
-    isInteractive && new URLSearchParams(window.location.search).get("error") === "recovery_failed"
-      ? "That reset link didn't work. It may have expired or been used, or it opened in a different browser. Request a new link below, then open it in this same browser."
-      : null;
+    errorParam === "busy"
+      ? "We are busy right now, so we could not open your reset link. Wait a minute, then request a new link below and open it in this same browser."
+      : errorParam === "recovery_failed"
+        ? "That reset link didn't work. It may have expired or been used, or it opened in a different browser. Request a new link below, then open it in this same browser."
+        : null;
 
   const {
     register,
@@ -213,6 +218,7 @@ export default function ForgotPasswordPage() {
             <>
               If <span className="break-all font-semibold text-foreground">{sentTo}</span> has an
               account, a reset link is on its way. Open it in this same browser, on this device.
+              Nothing there after a few minutes? Check your spam folder, then ask again.
             </>
           }
         />

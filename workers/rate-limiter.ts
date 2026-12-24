@@ -96,6 +96,13 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
     { limit: 60, ttl: 60 }, // 60 per minute
     { limit: 300, ttl: 3600 }, // 300 per hour
   ],
+  // Returns from Google and from emailed links, per address. Each carries a
+  // one-time code only Auth can accept. Counted apart from "auth:login", so a
+  // Google sign-in does not use up two of the network's sign-ins.
+  "auth:callback": [
+    { limit: 60, ttl: 60 }, // 60 per minute
+    { limit: 600, ttl: 3600 }, // 600 per hour
+  ],
   // Refused passwords for one email address from one network. Other networks
   // are counted apart, so nobody elsewhere can lock a member out.
   "auth:login:email": [
