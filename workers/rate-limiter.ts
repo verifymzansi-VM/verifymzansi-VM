@@ -90,9 +90,18 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
     { limit: 200, ttl: 3600 },
   ],
   // ── Auth ─────────────────────────────────────────────
+  // Per address. Many members can share one mobile network address, so this
+  // only stops floods; wrong passwords are limited by "auth:login:email".
   "auth:login": [
-    { limit: 10, ttl: 60 }, // 10 per minute
-    { limit: 30, ttl: 3600 }, // 30 per hour
+    { limit: 60, ttl: 60 }, // 60 per minute
+    { limit: 300, ttl: 3600 }, // 300 per hour
+  ],
+  // Refused passwords for one email address from one network. Other networks
+  // are counted apart, so nobody elsewhere can lock a member out.
+  "auth:login:email": [
+    { limit: 10, ttl: 600 }, // 10 per 10 minutes
+    { limit: 20, ttl: 3600 }, // 20 per hour
+    { limit: 50, ttl: 86400 }, // 50 per day
   ],
   "appeals:submit": [
     { limit: 3, ttl: 3600 }, // 3 per hour
@@ -100,13 +109,14 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
   ],
   // Sign-up attempts that carry a CAPTCHA token, keyed by IPv4 address or
   // IPv6 /64 (clientSignupKeys); this limits how many accounts one address
-  // can try to create, alongside the CAPTCHA itself.
+  // can try to create, alongside the CAPTCHA itself. Many people can share one
+  // mobile network address, so there is room for a busy one.
   "auth:register": [
-    { limit: 10, ttl: 600 }, // 10 per 10 minutes
-    { limit: 30, ttl: 3600 }, // 30 per hour
-    { limit: 100, ttl: 86400 }, // 100 per day
+    { limit: 50, ttl: 600 }, // 50 per 10 minutes
+    { limit: 150, ttl: 3600 }, // 150 per hour
+    { limit: 500, ttl: 86400 }, // 500 per day
   ],
-  // The same attempts keyed by IPv6 /48, ten times looser, so one host cannot
+  // The same attempts keyed by IPv6 /48, twice as loose, so one host cannot
   // rotate through the /64s of its block.
   "auth:register:network": [
     { limit: 100, ttl: 600 },

@@ -101,11 +101,15 @@ it("uses the real SSR/SDK transport, consuming the token in one GoTrue password 
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ ok: true });
   expectPrivate(response);
-  expect(checkRateLimit).toHaveBeenCalledExactlyOnceWith({
-    key: "synthetic-ip",
-    action: "auth:login",
-    degradedMode: "block",
-  });
+  expect(vi.mocked(checkRateLimit).mock.calls.map(([options]) => options)).toEqual([
+    { key: "synthetic-ip", action: "auth:login", degradedMode: "block" },
+    {
+      key: expect.stringMatching(/^network-email:[0-9a-f]{64}$/),
+      action: "auth:login:email",
+      degradedMode: "block",
+      readOnly: true,
+    },
+  ]);
   expect(fetcher).toHaveBeenCalledTimes(1);
   const [url, init] = fetcher.mock.calls[0];
   expect(String(url)).toBe(`${config.url}/auth/v1/token?grant_type=password`);
@@ -269,6 +273,45 @@ it.each([
     expect(fetcher).toHaveBeenCalledTimes(1);
   }
 );
+const emailLimitCalls = () =>
+  vi
+    .mocked(checkRateLimit)
+    .mock.calls.map(([options]) => options)
+    .filter(({ action }) => action === "auth:login:email");
+it.each([
+  ["invalid_credentials", 400, true],
+  [undefined, 400, true],
+  ["captcha_failed", 400, false],
+  ["email_not_confirmed", 400, false],
+  ["over_request_rate_limit", 429, false],
+  ["unexpected_failure", 500, false],
+] as const)("counts only refused details against the email: %s", async (code, status, counted) => {
+  fetcher.mockImplementation(async () => Response.json({ error_code: code }, { status }));
+  await POST(request());
+  const calls = emailLimitCalls();
+  expect(calls.map(({ readOnly }) => readOnly === true)).toEqual(counted ? [true, false] : [true]);
+  expect(new Set(calls.map(({ key }) => key)).size).toBe(1);
+});
+it("counts one email in any letter case together, and another email apart", async () => {
+  for (const email of ["Person@Example.invalid ", credentials.email, "other@example.invalid"])
+    await POST(request({ ...credentials, email }));
+  const [first, second, other] = emailLimitCalls().map(({ key }) => key);
+  expect(second).toBe(first);
+  expect(other).not.toBe(first);
+});
+it.each([
+  [{ limited: true, retryAfter: 90 }, 429],
+  [{ limited: true, degraded: true }, 503],
+] as const)("asks Auth nothing once the email's limit refuses %#", async (limit, status) => {
+  vi.mocked(checkRateLimit).mockImplementation(async ({ action }) =>
+    action === "auth:login:email" ? limit : { limited: false }
+  );
+  const response = await POST(request());
+  expect(response.status).toBe(status);
+  expectPrivate(response);
+  expect(fetcher).not.toHaveBeenCalled();
+  expect(emailLimitCalls()).toHaveLength(1);
+});
 it.each(["anonymous", "unconfirmed", "bad-id"])(
   "discards staged session cookies on an invalid successful provider response: %s",
   async (kind) => {

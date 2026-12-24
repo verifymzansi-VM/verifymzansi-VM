@@ -9,13 +9,16 @@ the approved foundation build and its deployment bindings must be published.
 
 `POST /api/foundation/auth/login` accepts only `email`, `password` and
 `turnstileToken`. It requires the application's same-origin/CSRF protection and
-the shared `auth:login` rate limit. Failed shared protection blocks the request.
-The body is bounded to 4 KiB. Responses, including failures, disable browser and
-CDN caching. Successful responses contain `{ "ok": true }`, with the session in
-the target project's SDK cookies. Hosted foundation session cookies use the
-`Secure` flag, including cookies refreshed by protected routes; isolated local
-HTTP tests remain supported. Credentials and tokens are never returned in JSON.
-No profile or role is created by signing in.
+the shared `auth:login` rate limit (per address, wide enough for a shared mobile
+network). Refused passwords are also limited per email address from one network
+(`auth:login:email`), counted only once Auth has accepted the CAPTCHA. Failed
+shared protection blocks the request. The body is bounded to 4 KiB. Responses,
+including failures, disable browser and CDN caching. Successful responses
+contain `{ "ok": true }`, with the session in the target project's SDK cookies.
+Hosted foundation session cookies use the `Secure` flag, including cookies
+refreshed by protected routes; isolated local HTTP tests remain supported.
+Credentials and tokens are never returned in JSON. No profile or role is created
+by signing in.
 
 The route is disabled unless `FOUNDATION_PASSWORD_AUTH_MODE=native-captcha`. It
 also requires all three separate foundation connection settings:
