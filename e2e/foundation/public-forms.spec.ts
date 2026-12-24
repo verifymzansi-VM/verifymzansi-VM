@@ -230,7 +230,7 @@ test.describe("sign-in and registration forms", () => {
   }) => {
     await page.goto("/login?registered=true", { waitUntil: "domcontentloaded" });
     await expect(page.getByText("Check your email", { exact: true })).toBeVisible();
-    await expect(page.getByText(/We've sent a confirmation link/i)).toBeVisible();
+    await expect(page.getByText(/a confirmation link is on its way/i)).toBeVisible();
     await expect(page.getByRole("button", { name: /resend confirmation/i })).toBeVisible();
   });
 });

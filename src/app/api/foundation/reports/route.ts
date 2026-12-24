@@ -58,7 +58,11 @@ export async function POST(request: NextRequest) {
     if (limit.degraded || limit.limited)
       return context.respond(
         NextResponse.json(
-          { error: "Report protection unavailable or too many reports" },
+          {
+            error: limit.degraded
+              ? "Reports are not available right now. Please try again in a few minutes."
+              : "Too many reports were sent from your network. Please try again later.",
+          },
           { status: limit.degraded ? 503 : 429, headers }
         )
       );

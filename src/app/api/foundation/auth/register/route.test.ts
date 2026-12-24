@@ -279,7 +279,8 @@ it("words the uniform reply from the database's sign-up mode before the environm
   expect(await open.json()).toEqual({
     ok: true,
     inviteOnly: false,
-    message: "If registration is available for this email, check your inbox to continue.",
+    message:
+      "If this email can be used, a confirmation link is on its way. Nothing there after a few minutes? Check your spam folder, then sign up again.",
   });
 });
 it("never reads the sign-up mode for a refused request", async () => {

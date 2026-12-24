@@ -19,7 +19,8 @@ import { createLogger } from "@/lib/utils/logger";
  *   when they go through Resend), so no extra call or token is needed; it is
  *   seen on the site's next send;
  * - 4,000 photo transformations are counted in a UTC month (Cloudflare Images
- *   free plan: 5,000), from the month's counter (../media/images-allowance.ts).
+ *   free plan: 5,000), from the month's counter (../media/images-allowance.ts);
+ * - Supabase Auth refuses an email because of its hourly total.
  *
  * Checked only where the count changes, and only once it has reached the
  * threshold: below it nothing is read or written. Once per day (emails) or
@@ -122,6 +123,23 @@ export async function notePhotoTransformations(
       title: "Monthly photo allowance nearly used",
       intro: `About ${shown} photo transformations are counted this month (UTC). The free plan includes ${limit}; after that, photo copies stop and new photo uploads fail until the 1st.`,
       used: `about ${shown} of ${limit} this month`,
+    },
+    send
+  );
+}
+
+/** Auth reached its hourly total of sign-in emails and sent none to a person
+ * who asked (../foundation/auth-email-limit.ts). True when this call raised
+ * the day's alert. */
+export async function noteSignInEmailLimit(now: Date, send: SendStaffEmail): Promise<boolean> {
+  return raiseOnce(
+    {
+      key: `cost-alert/sign-in-emails/${now.toISOString().slice(0, 10)}`,
+      subject: "VerifyMzansi: the hourly limit of sign-in emails was reached",
+      title: "Hourly sign-in email limit reached",
+      intro:
+        "Supabase sent no email to at least one person who signed up, asked for a new confirmation link or asked to reset a password, because the hourly limit of emails was reached. They were told to try again. If this happens often, raise the limit in Supabase, Authentication, Rate limits, within what the email provider allows.",
+      used: "the whole hourly limit",
     },
     send
   );
