@@ -56,7 +56,11 @@ export async function uploadFoundationMediaRequest(request: NextRequest) {
     if (limit.limited)
       return context.respond(
         NextResponse.json(
-          { error: "Upload protection unavailable or rate limit exceeded" },
+          {
+            error: limit.degraded
+              ? "Uploads are not available right now. Please try again in a few minutes."
+              : "Too many uploads in a short time. Please wait a minute, then try again.",
+          },
           { status: limit.degraded ? 503 : 429 }
         )
       );

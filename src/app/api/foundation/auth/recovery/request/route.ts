@@ -51,7 +51,8 @@ export async function POST(request: NextRequest) {
       }
       return {
         ok: true,
-        message: "If this address has an account, check your inbox for the next step.",
+        message:
+          "If this address has an account, a reset link is on its way. Nothing there after a few minutes? Check your spam folder, then ask again.",
       };
     },
     refusal: (error) =>

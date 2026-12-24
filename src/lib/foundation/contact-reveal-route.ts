@@ -44,7 +44,11 @@ export async function revealFoundationContact(request: NextRequest) {
     });
     if (rate.limited)
       return NextResponse.json(
-        { error: "Contact protection unavailable or too many requests" },
+        {
+          error: rate.degraded
+            ? "Phone numbers are not available right now. Please try again in a few minutes."
+            : "Too many phone numbers were opened from your network. Please try again later.",
+        },
         { status: rate.degraded ? 503 : 429, headers }
       );
     const api = foundationServerPublicApi();

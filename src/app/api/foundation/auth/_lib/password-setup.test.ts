@@ -579,7 +579,8 @@ describe("a body larger than the route's 4 KiB limit", () => {
     expect(recovery?.status).toBe(200);
     expect(await recovery?.json()).toEqual({
       ok: true,
-      message: "If this address has an account, check your inbox for the next step.",
+      message:
+        "If this address has an account, a reset link is on its way. Nothing there after a few minutes? Check your spam folder, then ask again.",
     });
   });
 });
