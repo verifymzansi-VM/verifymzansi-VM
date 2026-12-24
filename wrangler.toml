@@ -1,6 +1,9 @@
 name = "verifymzansi"
 compatibility_date = "2026-10-13"
-compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
+# enable_request_signal tells the site when a visitor leaves before a page is
+# fully sent, so it stops writing that page instead of waiting until Cloudflare
+# cancels the request (scripts/check-abandoned-response-runtime.mjs).
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public", "enable_request_signal"]
 workers_dev = false
 preview_urls = false
 
