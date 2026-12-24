@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createFoundationRouteContext } from "@/lib/foundation/request-route";
 import { readFoundationRuntimeConnection } from "@/lib/foundation/runtime-connection";
 import { FoundationSessionError } from "@/lib/foundation/request-api";
-import { foundationAccountProfileSchema } from "@/lib/foundation/account-profile";
+import { readRecoveryMember } from "@/lib/foundation/recovery-member";
 import { foundationRecoveryResetSchema } from "@/lib/foundation/password-update-input";
 import {
   FoundationPasswordResetUncertainError,
@@ -92,13 +92,14 @@ export async function handleFoundationRecoveryCompletion(request: NextRequest, m
       return context.respond(
         reply(mutate ? { error: SESSION_CHANGED } : { valid: false }, mutate ? 401 : 200)
       );
-    const guard = await caller.api.rpc("get_my_profile", {}, { get: false });
-    if (guard.error?.code === "42501") throw new FoundationSessionError(401);
-    if (guard.error || !foundationAccountProfileSchema.safeParse(guard.data).success)
-      throw new FoundationSessionError(503);
+    const member = await readRecoveryMember(caller);
+    if (member === "refused") throw new FoundationSessionError(401);
+    if (member === "unavailable") throw new FoundationSessionError(503);
     // The page needs only the answer; ids stay on the server.
     if (!mutate) return context.respond(reply({ valid: true }));
     await reserve("account:" + caller.accountId);
+    // The page asks for the authenticator code, then sends the form again.
+    if (member === "code") throw new FoundationPasswordUpdateError(403, "mfa_required");
     const parsed = foundationRecoveryResetSchema.safeParse(
       await parseJsonRequest(request, { maxBytes: 4096 })
     );

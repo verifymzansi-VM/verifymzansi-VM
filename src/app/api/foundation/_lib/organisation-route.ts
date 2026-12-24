@@ -44,7 +44,7 @@ export function handleOrganisationRoute<T>(
     | "organisation:invite"
     | "partner:attribution"
     | "partner:agreement"
-    | "contact:reveal",
+    | "organisation:contact",
   mutate: boolean,
   command: (
     api: FoundationAuthenticatedApi,
@@ -63,7 +63,8 @@ export function handleOrganisationRoute<T>(
     command,
     refusal: organisationRefusal,
     includeAccountId,
-    requireCaller: action === "organisation:invite",
+    requireCaller: action === "organisation:invite" || action === "organisation:contact",
+    accountLimit: action === "organisation:contact",
     maxBytes: action === "organisation:manage" ? 32768 : 8192,
   });
 }

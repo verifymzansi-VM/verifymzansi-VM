@@ -3,14 +3,16 @@ import { SUPPORT_CONTACT_EMAIL } from "@/lib/contact-email";
 import {
   counterStore,
   EMAILS_DAILY_ALERT_AT,
-  IMAGES_FREE_MONTHLY_TRANSFORMATIONS,
+  IMAGES_INCLUDED_MONTHLY_TRANSFORMATIONS,
+  IMAGES_MONTHLY_BUDGET,
+  PHOTOS_BUDGET_ALERT_AT,
   PHOTOS_MONTHLY_ALERT_AT,
 } from "@/lib/monitoring/free-plan-limits";
 import type { sendStaffOperationsEmail } from "@/lib/services/email";
 import { createLogger } from "@/lib/utils/logger";
 
 /**
- * Free-plan cost alerts (owner decision Q6): one staff email, one "ALERT"
+ * Cost alerts (owner decision Q6): one staff email, one "ALERT"
  * log line and one Sentry message when
  *
  * - Resend counts 80 emails sent today (free plan: 100 a day). The count is
@@ -18,8 +20,9 @@ import { createLogger } from "@/lib/utils/logger";
  *   carries on the free plan (every send of the account, sign-in emails too
  *   when they go through Resend), so no extra call or token is needed; it is
  *   seen on the site's next send;
- * - 4,000 photo transformations are counted in a UTC month (Cloudflare Images
- *   free plan: 5,000), from the month's counter (../media/images-allowance.ts);
+ * - 4,000 photo transformations are counted in a UTC month (5,000 are included
+ *   in the plan, the rest are billed), and again at 80% of the site's own
+ *   monthly budget, from the month's counter (../media/images-allowance.ts);
  * - Supabase Auth refuses an email because of its hourly total.
  *
  * Checked only where the count changes, and only once it has reached the
@@ -107,22 +110,36 @@ export async function noteEmailsSentToday(
 }
 
 /** After the photo counter is saved: this month's (UTC) transformations.
- * True when this call raised the month's alert. */
+ * True when this call raised one of the month's two alerts. */
 export async function notePhotoTransformations(
   count: number,
   now: Date,
   send: SendStaffEmail
 ): Promise<boolean> {
   if (!Number.isSafeInteger(count) || count < PHOTOS_MONTHLY_ALERT_AT) return false;
-  const shown = Math.min(count, IMAGES_FREE_MONTHLY_TRANSFORMATIONS).toLocaleString("en-ZA");
-  const limit = IMAGES_FREE_MONTHLY_TRANSFORMATIONS.toLocaleString("en-ZA");
+  const month = now.toISOString().slice(0, 7);
+  const shown = count.toLocaleString("en-ZA");
+  const included = IMAGES_INCLUDED_MONTHLY_TRANSFORMATIONS.toLocaleString("en-ZA");
+  const budget = IMAGES_MONTHLY_BUDGET.toLocaleString("en-ZA");
+  const used = `about ${shown} this month; ${included} included, budget ${budget}`;
+  if (count >= PHOTOS_BUDGET_ALERT_AT)
+    return raiseOnce(
+      {
+        key: `cost-alert/photos-budget/${month}`,
+        subject: `VerifyMzansi: about ${shown} of ${budget} budgeted photo transformations used this month`,
+        title: "Monthly photo budget nearly used",
+        intro: `About ${shown} photo transformations are counted this month (UTC). At ${budget} the website stops making small photo copies until the 1st, so new photos load slower on phones. Photo uploads go on, and are still billed.`,
+        used,
+      },
+      send
+    );
   return raiseOnce(
     {
-      key: `cost-alert/photos/${now.toISOString().slice(0, 7)}`,
-      subject: `VerifyMzansi: about ${shown} of ${limit} free photo transformations used this month`,
-      title: "Monthly photo allowance nearly used",
-      intro: `About ${shown} photo transformations are counted this month (UTC). The free plan includes ${limit}; after that, photo copies stop and new photo uploads fail until the 1st.`,
-      used: `about ${shown} of ${limit} this month`,
+      key: `cost-alert/photos/${month}`,
+      subject: `VerifyMzansi: about ${shown} photo transformations used this month`,
+      title: "Included photo transformations nearly used",
+      intro: `About ${shown} photo transformations are counted this month (UTC). The plan includes ${included}; each 1,000 after that costs US$0.50. Check that photo uploads still work after ${included}: if they fail, the Cloudflare Images plan is not a paid one.`,
+      used,
     },
     send
   );

@@ -2,7 +2,7 @@ import "server-only";
 
 import {
   counterStore,
-  IMAGES_FREE_MONTHLY_TRANSFORMATIONS,
+  IMAGES_MONTHLY_BUDGET,
   PHOTOS_MONTHLY_ALERT_AT,
 } from "../monitoring/free-plan-limits";
 import { scheduleBackgroundTask } from "../utils/background-task";
@@ -10,31 +10,27 @@ import { createLogger } from "../utils/logger";
 
 /**
  * A rough monthly count of Cloudflare Images transformations, so phone-sized
- * photo copies never use up the allowance that the safety re-encode of every
- * uploaded photo needs.
+ * photo copies stay within the site's own monthly number, IMAGES_MONTHLY_BUDGET.
  *
- * Images Free includes 5,000 unique transformations per calendar month; past
- * that, new transformations fail with error 9422 until the next month and are
- * not charged (https://developers.cloudflare.com/images/pricing/). The
- * re-encode of every photo is one transformation and each copy is another, so
- * copies stop once PHOTO_COPY_BUDGET (60%) is counted, leaving the rest for
- * re-encodes.
+ * The plan includes 5,000 unique transformations per calendar month and bills
+ * those past it (https://developers.cloudflare.com/images/pricing/). The safety
+ * re-encode of every uploaded photo is one transformation and each copy is
+ * another. Copies stop at the budget; re-encodes never do, because no photo is
+ * published without one.
  *
  * The count lives in the existing KV namespace OTP_RATE_LIMITS under its own
  * key per UTC month (no new service). KV reads can be up to about a minute
  * old and a key takes about one write per second, so the count is
  * approximate: uploads within the same minute can lose increments (it
- * undercounts, never overcounts). The 40% margin is for that; at this site's
- * volume (thousands a month, not per minute) the loss is small. A 9422 from
- * the re-encode sets the count to the whole allowance, so copies stop for the
- * rest of the month. Re-encodes of verification images are counted too.
+ * undercounts, never overcounts). If Cloudflare answers a re-encode with error
+ * 9422 (no transformations left, which a plan without billing gives), the count
+ * is set to the budget, so copies stop for the rest of the month. Re-encodes of
+ * verification images are counted too.
  * When the count cannot be read on Workers, or is damaged, no copies are made
  * (re-encodes still run). Outside Workers (local development, tests, CI) sharp
  * does the work and there is no allowance, so copies are always allowed and
  * nothing is counted.
  */
-
-export const PHOTO_COPY_BUDGET = Math.floor(IMAGES_FREE_MONTHLY_TRANSFORMATIONS * 0.6);
 
 const KEY_PREFIX = "images-transformations:";
 /** Long enough to outlive its month, short enough to clean itself up. */
@@ -47,21 +43,21 @@ export function imagesUsageKey(now: Date): string {
   return `${KEY_PREFIX}${now.toISOString().slice(0, 7)}`;
 }
 
-/** A damaged count reads as the whole allowance, so copies stop (fail closed). */
+/** A damaged count reads as the whole budget, so copies stop (fail closed). */
 function parseCount(raw: string | null): number {
   const count = raw === null ? 0 : Number(raw);
-  return Number.isSafeInteger(count) && count >= 0 ? count : IMAGES_FREE_MONTHLY_TRANSFORMATIONS;
+  return Number.isSafeInteger(count) && count >= 0 ? count : IMAGES_MONTHLY_BUDGET;
 }
 
 export interface ImagesAllowance {
-  /** Whether `copies` more transformations still fit under the copy budget.
+  /** Whether `copies` more transformations still fit under the monthly budget.
    * Reads the month's count on first use. */
   allowsCopies(copies: number): Promise<boolean>;
   /** Add transformations made by this request (saved by `save`). */
   add(transformations: number): void;
   /** Store this request's transformations with one write. Never throws. */
   save(): Promise<void>;
-  /** The allowance is used up (error 9422): set the month's count to it, so
+  /** None are left (error 9422): set the month's count to the budget, so
    * copies stop even if the count had lagged. Never throws. */
   markUsedUp(): Promise<void>;
 }
@@ -99,7 +95,7 @@ export async function openImagesAllowance(now = new Date()): Promise<ImagesAllow
       // stays approximate (see above).
       const count = next(parseCount(await store.get(key)));
       await store.put(key, String(count), { expirationTtl: COUNTER_TTL_SECONDS });
-      // The 4,000 alert (owner decision Q6), once a month, after the response.
+      // The photo alerts (owner decision Q6), once a month each, after the response.
       if (count >= PHOTOS_MONTHLY_ALERT_AT)
         scheduleBackgroundTask(
           Promise.all([import("../monitoring/cost-alerts"), import("../services/email")]).then(
@@ -116,12 +112,11 @@ export async function openImagesAllowance(now = new Date()): Promise<ImagesAllow
     async allowsCopies(copies) {
       const count = await read();
       if (count === null) return false;
-      const allowed = count + pending + copies <= PHOTO_COPY_BUDGET;
+      const allowed = count + pending + copies <= IMAGES_MONTHLY_BUDGET;
       if (!allowed)
-        log.warn("Photo copies paused: monthly Images budget for copies reached", {
+        log.warn("Photo copies paused: monthly Images budget reached", {
           counted: count + pending,
-          budget: PHOTO_COPY_BUDGET,
-          allowance: IMAGES_FREE_MONTHLY_TRANSFORMATIONS,
+          budget: IMAGES_MONTHLY_BUDGET,
         });
       return allowed;
     },
@@ -136,7 +131,7 @@ export async function openImagesAllowance(now = new Date()): Promise<ImagesAllow
     },
     async markUsedUp() {
       await write(
-        (latest) => Math.max(latest, IMAGES_FREE_MONTHLY_TRANSFORMATIONS),
+        (latest) => Math.max(latest, IMAGES_MONTHLY_BUDGET),
         "Images usage count not marked used up"
       );
     },

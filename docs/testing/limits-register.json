@@ -8771,16 +8771,16 @@
     {
       "id": "LIM-RL-auth-forgot-password",
       "title": "Shared rate limit for \"auth:forgot-password\"",
-      "value": "5 per minute, 15 per hour",
+      "value": "50 per 600 s, 150 per hour",
       "category": "rate",
       "action": "auth:forgot-password",
       "tiers": [
         {
-          "limit": 5,
-          "ttl": 60
+          "limit": 50,
+          "ttl": 600
         },
         {
-          "limit": 15,
+          "limit": 150,
           "ttl": 3600
         }
       ],
@@ -9053,16 +9053,16 @@
     {
       "id": "LIM-RL-auth-resend-confirmation",
       "title": "Shared rate limit for \"auth:resend-confirmation\"",
-      "value": "5 per minute, 15 per hour",
+      "value": "50 per 600 s, 150 per hour",
       "category": "rate",
       "action": "auth:resend-confirmation",
       "tiers": [
         {
-          "limit": 5,
-          "ttl": 60
+          "limit": 50,
+          "ttl": 600
         },
         {
-          "limit": 15,
+          "limit": 150,
           "ttl": 3600
         }
       ],
@@ -9643,16 +9643,16 @@
     {
       "id": "LIM-RL-contact-general",
       "title": "Shared rate limit for \"contact:general\"",
-      "value": "5 per minute, 15 per hour",
+      "value": "10 per minute, 60 per hour",
       "category": "rate",
       "action": "contact:general",
       "tiers": [
         {
-          "limit": 5,
+          "limit": 10,
           "ttl": 60
         },
         {
-          "limit": 15,
+          "limit": 60,
           "ttl": 3600
         }
       ],
@@ -9671,11 +9671,75 @@
       ]
     },
     {
+      "id": "LIM-RL-contact-general-email",
+      "title": "Shared rate limit for \"contact:general:email\"",
+      "value": "5 per minute, 15 per hour",
+      "category": "rate",
+      "action": "contact:general:email",
+      "tiers": [
+        {
+          "limit": 5,
+          "ttl": 60
+        },
+        {
+          "limit": 15,
+          "ttl": 3600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"contact:general:email\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-contact-reveal",
       "title": "Shared rate limit for \"contact:reveal\"",
-      "value": "10 per minute, 40 per hour, 120 per day",
+      "value": "30 per minute, 200 per hour, 1000 per day",
       "category": "rate",
       "action": "contact:reveal",
+      "tiers": [
+        {
+          "limit": 30,
+          "ttl": 60
+        },
+        {
+          "limit": 200,
+          "ttl": 3600
+        },
+        {
+          "limit": 1000,
+          "ttl": 86400
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"contact:reveal\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-organisation-contact",
+      "title": "Shared rate limit for \"organisation:contact\"",
+      "value": "10 per minute, 40 per hour, 120 per day",
+      "category": "rate",
+      "action": "organisation:contact",
       "tiers": [
         {
           "limit": 10,
@@ -9694,7 +9758,41 @@
         {
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
-          "contains": "\"contact:reveal\": ["
+          "contains": "\"organisation:contact\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-organisation-contact-address",
+      "title": "Shared rate limit for \"organisation:contact:address\"",
+      "value": "30 per minute, 200 per hour, 1000 per day",
+      "category": "rate",
+      "action": "organisation:contact:address",
+      "tiers": [
+        {
+          "limit": 30,
+          "ttl": 60
+        },
+        {
+          "limit": 200,
+          "ttl": 3600
+        },
+        {
+          "limit": 1000,
+          "ttl": 86400
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"organisation:contact:address\": ["
         }
       ],
       "tests": [
@@ -9725,6 +9823,36 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"contact:send\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-contact-send-address",
+      "title": "Shared rate limit for \"contact:send:address\"",
+      "value": "20 per minute, 100 per hour",
+      "category": "rate",
+      "action": "contact:send:address",
+      "tiers": [
+        {
+          "limit": 20,
+          "ttl": 60
+        },
+        {
+          "limit": 100,
+          "ttl": 3600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"contact:send:address\": ["
         }
       ],
       "tests": [
@@ -9767,12 +9895,12 @@
     {
       "id": "LIM-RL-engagement-like-post",
       "title": "Shared rate limit for \"engagement:like:post\"",
-      "value": "10 per day",
+      "value": "100 per day",
       "category": "rate",
       "action": "engagement:like:post",
       "tiers": [
         {
-          "limit": 10,
+          "limit": 100,
           "ttl": 86400
         }
       ],
@@ -9780,7 +9908,7 @@
         {
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
-          "contains": "\"engagement:like:post\": [{ limit: 10, ttl: 86400 }],"
+          "contains": "\"engagement:like:post\": [{ limit: 100, ttl: 86400 }],"
         }
       ],
       "tests": [
@@ -9827,12 +9955,12 @@
     {
       "id": "LIM-RL-engagement-view-post",
       "title": "Shared rate limit for \"engagement:view:post\"",
-      "value": "50 per day",
+      "value": "500 per day",
       "category": "rate",
       "action": "engagement:view:post",
       "tiers": [
         {
-          "limit": 50,
+          "limit": 500,
           "ttl": 86400
         }
       ],
@@ -9840,7 +9968,7 @@
         {
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
-          "contains": "\"engagement:view:post\": [{ limit: 50, ttl: 86400 }],"
+          "contains": "\"engagement:view:post\": [{ limit: 500, ttl: 86400 }],"
         }
       ],
       "tests": [
@@ -11545,12 +11673,12 @@
     {
       "id": "LIM-RL-webhook-ozow",
       "title": "Shared rate limit for \"webhook:ozow\"",
-      "value": "100 per minute",
+      "value": "600 per minute",
       "category": "rate",
       "action": "webhook:ozow",
       "tiers": [
         {
-          "limit": 100,
+          "limit": 600,
           "ttl": 60
         }
       ],
@@ -11558,7 +11686,7 @@
         {
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
-          "contains": "\"webhook:ozow\": [{ limit: 100, ttl: 60 }], // webhooks can be bursty"
+          "contains": "\"webhook:ozow\": [{ limit: 600, ttl: 60 }],"
         }
       ],
       "tests": [
@@ -16737,12 +16865,12 @@
     {
       "id": "LIM-RL-webhook-ozow-refunds",
       "title": "Shared rate limit for \"webhook:ozow-refunds\"",
-      "value": "100 per minute",
+      "value": "600 per minute",
       "category": "rate",
       "action": "webhook:ozow-refunds",
       "tiers": [
         {
-          "limit": 100,
+          "limit": 600,
           "ttl": 60
         }
       ],
@@ -16750,7 +16878,7 @@
         {
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
-          "contains": "\"webhook:ozow-refunds\": [{ limit: 100, ttl: 60 }],"
+          "contains": "\"webhook:ozow-refunds\": [{ limit: 600, ttl: 60 }],"
         }
       ],
       "tests": [

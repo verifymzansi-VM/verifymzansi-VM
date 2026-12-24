@@ -63,6 +63,7 @@ const caller = () => ({
   user: { id, email: "member@example.invalid" },
   api: { rpc },
   recovery: { sessionId: sid, issuedAt: seconds() },
+  authenticatorStepMissing: false,
   resetPassword: reset,
 });
 /** A binding as the recovery callback writes it when a link is opened. */
@@ -135,6 +136,46 @@ it("refuses an ordinary session even with client recovery markers", async () => 
 it("requires the live SQL session as well as a cryptographically valid token", async () => {
   rpc.mockResolvedValue({ data: null, error: { code: "42501" } });
   expect((await POST(request())).status).toBe(401);
+  expect(reset).not.toHaveBeenCalled();
+});
+
+const codeRequired = { code: "42501", details: "second_step_required" };
+it("opens the page for an account with two-step sign-in and asks for its code before saving", async () => {
+  authenticate.mockResolvedValue({ ...caller(), authenticatorStepMissing: true });
+  rpc.mockResolvedValue({ data: null, error: codeRequired });
+  expect(await (await GET(check())).json()).toEqual({ valid: true });
+  const asked = await POST(request());
+  expect(asked.status).toBe(403);
+  expect(await asked.json()).toMatchObject({ code: "mfa_required" });
+  // Nothing changed, and the same link can be used once the code is entered.
+  expect(reset).not.toHaveBeenCalled();
+  expect(notice).not.toHaveBeenCalled();
+  expect(asked.cookies.getAll()).toHaveLength(0);
+  authenticate.mockResolvedValue(caller());
+  rpc.mockResolvedValue({ data: profile, error: null });
+  expect((await POST(request())).status).toBe(200);
+  expect(reset).toHaveBeenCalledTimes(1);
+});
+it.each([
+  ["a closed account or ended session", true, { code: "42501", details: null }],
+  [
+    "an authenticator app still to be set up",
+    false,
+    { code: "42501", details: "second_step_setup_required" },
+  ],
+  ["a code the verified session does not owe", false, codeRequired],
+] as const)("refuses %s", async (_label, authenticatorStepMissing, error) => {
+  authenticate.mockResolvedValue({ ...caller(), authenticatorStepMissing });
+  rpc.mockResolvedValue({ data: null, error });
+  expect(await (await GET(check())).json()).toEqual({ valid: false });
+  expect((await POST(request())).status).toBe(401);
+  expect(reset).not.toHaveBeenCalled();
+});
+it("still checks the link itself for an account with two-step sign-in", async () => {
+  authenticate.mockResolvedValue({ ...caller(), authenticatorStepMissing: true });
+  rpc.mockResolvedValue({ data: null, error: codeRequired });
+  expect(await (await GET(check({ binding: null }))).json()).toEqual({ valid: false });
+  expect((await POST(request(payload, APP, true, { binding: null }))).status).toBe(401);
   expect(reset).not.toHaveBeenCalled();
 });
 
