@@ -306,6 +306,7 @@ function ContactBlock({ slide }: { slide: FeedSlide }) {
           revealable={slide.contact.revealable}
           config={feedContactConfig(slide)}
           showShare={false}
+          showReport={false}
         />
       </div>
     </div>

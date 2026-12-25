@@ -340,6 +340,34 @@
   }
 }
 
+/* Laptop-sized windows: smaller circles, so all the actions stay on screen. */
+@media (max-height: 700px) {
+  .viewer-rail .viewer-actions {
+    gap: 2px;
+  }
+  .viewer-rail .viewer-rail-action > span:first-child,
+  .viewer-rail .viewer-rail-action > button > span:first-child,
+  .viewer-rail .viewer-action-circle {
+    width: 40px;
+    height: 40px;
+  }
+  .viewer-rail .viewer-action-label {
+    top: 20px;
+  }
+}
+/* Report is always in sight: where the rail has to scroll, it stays at the foot. */
+.viewer-rail {
+  scroll-padding-bottom: 56px;
+}
+.viewer-rail .viewer-report-action {
+  position: sticky;
+  bottom: -4px;
+  z-index: 1;
+  border-radius: 0;
+  padding-block: 2px 4px;
+  background: var(--viewer-background);
+}
+
 .draft-slide {
   height: 100dvh;
   padding-inline: 12px;
