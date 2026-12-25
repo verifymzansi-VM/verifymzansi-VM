@@ -71,7 +71,8 @@ export default async function MzansiMarketPage() {
           id={CATEGORY_LISTINGS_ID}
           className="container-page scroll-mt-36 py-8 space-y-7 lg:scroll-mt-24 lg:py-10"
         >
-          {/* Compact mobile header; the room on the right is for the filter tab. */}
+          {/* Compact mobile header; the room on the right is for the filter tab,
+              and without the arrow the heading stays on one line on phones. */}
           <div className="flex items-center justify-between gap-2 pr-8 sm:pr-6 md:pr-4 lg:hidden">
             <h1 className="font-display text-lg font-bold tracking-tight">
               {categorySeo.searchName}
@@ -84,7 +85,7 @@ export default async function MzansiMarketPage() {
             >
               <Link href="/post/create-listing">
                 Create a listing
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="hidden h-4 w-4 sm:block" />
               </Link>
             </Button>
           </div>
