@@ -247,7 +247,7 @@ test("panel scrolling and dialogs keep the profile, and playback stays exclusive
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
   await page.getByRole("button", { name: "Switch to light mode" }).click();
-  await page.getByRole("button", { name: "Report", exact: true }).click();
+  await page.getByRole("button", { name: "Report this post" }).click();
   await expect(page.getByRole("dialog")).toHaveAttribute("data-viewer-theme", "light");
   await page.keyboard.press("Escape");
   await expect(page.getByText("Auto media", { exact: true })).toHaveCount(0);
@@ -334,13 +334,87 @@ test("message rail opens a private enquiry and action labels stay plain", async 
   await expect(share).toContainText("0");
   await share.hover();
   await expect(share.locator(".viewer-action-label")).toHaveCSS("opacity", "1");
+  // The labels open beside the buttons, so they never cover a count,
+  // and the scrolling rail does not cut them off.
+  const misplacedLabels = () =>
+    actions.evaluate((rail) => {
+      const box = (element: Element) => element.getBoundingClientRect();
+      const counts = [...rail.querySelectorAll(".tabular-nums")].map(box);
+      const edge = box(rail.closest(".viewer-rail")!).left;
+      return [...rail.querySelectorAll(".viewer-action-label")]
+        .filter((label) => {
+          const a = box(label);
+          return (
+            a.left < edge ||
+            counts.some(
+              (b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+            )
+          );
+        })
+        .map((label) => label.textContent);
+    });
+  expect(await misplacedLabels()).toEqual([]);
   await expect(share).not.toHaveAttribute("title");
   await page.getByRole("button", { name: "Next profile", exact: true }).click();
   const directions = actions.getByRole("link", { name: /in maps/ });
   await expect(directions).toHaveAttribute("href", slides[1].mapUrl!);
   await expect(actions.getByRole("button", { name: /comment/i })).toHaveCount(0);
   await directions.hover();
+  expect(await misplacedLabels()).toEqual([]);
   await page.screenshot({ path: "output/desktop-profiles/private-message-rail.png" });
+});
+
+test("a failed share says so without covering the action buttons", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: () => Promise.reject(new Error("Blocked")) },
+      configurable: true,
+    });
+    document.execCommand = () => false;
+  });
+  await page.goto("/dev/immersive");
+  await expect(active(page).getByRole("complementary", { name: "Post overview" })).toBeVisible();
+  const actions = page.getByRole("group", { name: "Post actions" });
+  await actions.getByRole("button", { name: "Share this post" }).click();
+  const message = actions.getByText(/^Could not share/);
+  await expect(message).toBeVisible();
+  const covered = await message.evaluate((element) => {
+    const a = element.getBoundingClientRect();
+    return [...element.closest(".viewer-rail")!.querySelectorAll("button, a")]
+      .filter((control) => {
+        const b = control.getBoundingClientRect();
+        return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      })
+      .map((control) => control.getAttribute("aria-label"));
+  });
+  expect(covered).toEqual([]);
+});
+
+test("every post can be reported, even from a short window", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 600 });
+  await page.goto("/dev/immersive");
+  await expect(active(page).getByRole("complementary", { name: "Post overview" })).toBeVisible();
+  for (let index = 0; index < 4; index++) {
+    await expect(active(page).getByRole("heading", { level: 1 })).toHaveText(slides[index].title);
+    // One report button per post, on screen without scrolling the rail.
+    const report = active(page).getByRole("button", { name: /report/i });
+    await expect(report).toHaveCount(1);
+    await expect(report).toBeInViewport({ ratio: 1 });
+    if (index < 3) await page.getByRole("button", { name: "Next profile", exact: true }).click();
+  }
+  const report = active(page).getByRole("button", { name: "Report this post" });
+  await report.click();
+  const dialog = page.getByRole("dialog", { name: `Report ${slides[3].title}` });
+  await expect(dialog.getByRole("button", { name: "Scam or fraud" })).toBeVisible();
+  // Typing in the form never moves to another post.
+  await dialog.getByLabel(/^Details/).fill("Asked for a deposit");
+  await dialog.getByLabel(/^Details/).press("ArrowUp");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(report).toBeFocused();
+  await expect(active(page).getByRole("heading", { level: 1 })).toHaveText(slides[3].title);
 });
 
 test("both appearances meet profile accessibility and contrast checks", async ({ page }) => {

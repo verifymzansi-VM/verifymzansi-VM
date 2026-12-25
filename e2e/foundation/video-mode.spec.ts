@@ -252,15 +252,78 @@ test("controls stay while the progress line is being dragged", async ({ page }) 
 
 test("Back closes a sheet before it leaves Video mode", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/dev/video-mode");
-  await expect(heading(page)).toHaveText(market[0].title);
+  await page.goto("/dev/video-mode?v=business");
+  await expect(heading(page)).toHaveText(business[0].title);
   await page.getByRole("button", { name: "More options" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
+  // Only what has no button of its own: no contacts, tickets or Report.
+  await expect(page.getByRole("dialog").getByRole("link")).toHaveText(["Directions", "Website"]);
+  await expect(page.getByRole("dialog").getByRole("button", { name: /report/i })).toHaveCount(0);
   await page.goBack();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page).toHaveURL(/\/dev\/video-mode/);
-  await expect(heading(page)).toHaveText(market[0].title);
+  await expect(heading(page)).toHaveText(business[0].title);
 });
+
+for (const [width, height] of [[320, 568], ...sizes]) {
+  test(`a post can be reported from its own button at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/dev/video-mode?v=business");
+    await expect(heading(page)).toHaveText(business[0].title);
+    const report = page.getByRole("button", { name: "Report this post" });
+    await expect(report).toBeInViewport({ ratio: 1 });
+    // The column stays clear of the buttons at the top.
+    const [column, close] = await Promise.all([
+      page.locator(".vm-actions").boundingBox(),
+      page.getByRole("button", { name: "Close Video mode" }).boundingBox(),
+    ]);
+    expect(column!.y).toBeGreaterThanOrEqual(close!.y + close!.height);
+    await report.click();
+    const dialog = page.getByRole("dialog", { name: `Report ${business[0].title}` });
+    await expect(dialog.getByRole("button", { name: "Scam or fraud" })).toBeVisible();
+    await expect
+      .poll(() =>
+        page
+          .locator("video")
+          .evaluateAll((videos) => videos.every((video) => (video as HTMLVideoElement).paused))
+      )
+      .toBe(true);
+    await page.goBack();
+    await expect(dialog).toHaveCount(0);
+    await expect(heading(page)).toHaveText(business[0].title);
+  });
+}
+
+for (const [width, height] of [[320, 568], ...sizes]) {
+  test(`the longest column leaves Close alone at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/dev/video-mode?v=business");
+    await expect(heading(page)).toHaveText(business[0].title);
+    // Three more buttons: a post with every contact beside a full action bar.
+    await page.locator(".vm-actions-list").evaluate((list) => {
+      const share = list.lastElementChild!;
+      for (let extra = 0; extra < 3; extra++) list.insertBefore(share.cloneNode(true), share);
+    });
+    for (const name of ["Close Video mode", "More options", "Report this post"]) {
+      const button = page.getByRole("button", { name });
+      await expect(button).toBeInViewport({ ratio: 1 });
+      // The button itself is what a thumb hits.
+      const hit = await button.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        return [0.15, 0.5, 0.85].every((part) =>
+          element.contains(
+            document.elementFromPoint(box.x + box.width / 2, box.y + box.height * part)
+          )
+        );
+      });
+      expect(hit, name).toBe(true);
+    }
+    // What does not fit is reached by scrolling the column.
+    const share = page.getByRole("button", { name: /^Share this post/ }).last();
+    await share.scrollIntoViewIfNeeded();
+    await expect(share).toBeInViewport({ ratio: 1 });
+  });
+}
 
 test("enquiry opens as a bottom sheet from the action bar and holds the video", async ({
   page,
@@ -268,18 +331,15 @@ test("enquiry opens as a bottom sheet from the action bar and holds the video", 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dev/video-mode");
   await expect(heading(page)).toHaveText(market[0].title);
-  // The third ranked action belongs to the bar only, never the rail or More sheet.
+  // The third ranked action belongs to the bar only, never the rail.
   const enquiry = page
     .locator("[data-vm-control]")
     .getByRole("button", { name: "Send an enquiry", exact: true });
   await expect(enquiry).toBeVisible();
   const actions = page.getByRole("group", { name: "Post actions" });
   await expect(actions.getByRole("button", { name: /send .*enquiry/i })).toHaveCount(0);
-  await page.getByRole("button", { name: "More options" }).click();
-  await expect(
-    page.getByRole("dialog").getByRole("button", { name: /send .*enquiry/i })
-  ).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  // This post has no website or map, so there is no More button either.
+  await expect(page.getByRole("button", { name: "More options" })).toHaveCount(0);
   await enquiry.click();
   const dialog = page.getByRole("dialog").last();
   await expect(dialog).toBeVisible();
@@ -331,8 +391,8 @@ test("tickets stay in view and are not repeated under More", async ({ page }) =>
   await page.goto("/dev/video-mode?v=tourism&kind=events");
   const tickets = page.getByRole("link", { name: /tickets/i }).first();
   await expect(tickets).toBeVisible();
-  await page.getByRole("button", { name: "More options" }).click();
-  await expect(page.getByRole("dialog").getByRole("link", { name: /tickets/i })).toHaveCount(0);
+  // The event has no map or website, so there is nothing to put under More.
+  await expect(page.getByRole("button", { name: "More options" })).toHaveCount(0);
 });
 
 test("controls brought back with a tap fade again 4 s later", async ({ page }) => {

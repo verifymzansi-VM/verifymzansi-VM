@@ -256,17 +256,23 @@
   outline: 2px solid var(--viewer-accent);
   outline-offset: 2px;
 }
+/* Beside its button, never above it: the counts sit between the buttons. */
 .viewer-action-label {
   position: absolute;
-  top: -16px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 24px;
+  right: calc(50% + 30px);
+  transform: translateY(-50%);
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
-  font-size: 11px;
+  padding: 6px 7px;
+  border-radius: 9999px;
+  font-size: 12px;
+  line-height: 1;
   font-weight: 600;
-  color: var(--viewer-foreground);
+  color: var(--viewer-background);
+  background: var(--viewer-foreground);
+  box-shadow: var(--shadow-md);
   transition: opacity 150ms ease;
 }
 .viewer-rail-action:hover .viewer-action-label,
@@ -291,6 +297,20 @@
     width: 36px;
     height: 36px;
   }
+}
+
+/* The rail scrolls on short windows, which would cut off the labels beside its
+   buttons, so its box fills the gap up to the media (60px) without taking clicks.
+   It stays unpositioned: the share message is placed against the whole slide. */
+.viewer-rail {
+  z-index: 30;
+  width: 164px;
+  margin-left: -60px;
+  padding-left: 60px;
+  pointer-events: none;
+}
+.viewer-rail > * {
+  pointer-events: auto;
 }
 
 /* Keep the three control groups distinct and the share action at the foot. */
@@ -318,6 +338,34 @@
   .viewer-rail .viewer-rail-action {
     gap: 2px;
   }
+}
+
+/* Laptop-sized windows: smaller circles, so all the actions stay on screen. */
+@media (max-height: 700px) {
+  .viewer-rail .viewer-actions {
+    gap: 2px;
+  }
+  .viewer-rail .viewer-rail-action > span:first-child,
+  .viewer-rail .viewer-rail-action > button > span:first-child,
+  .viewer-rail .viewer-action-circle {
+    width: 40px;
+    height: 40px;
+  }
+  .viewer-rail .viewer-action-label {
+    top: 20px;
+  }
+}
+/* Report is always in sight: where the rail has to scroll, it stays at the foot. */
+.viewer-rail {
+  scroll-padding-bottom: 56px;
+}
+.viewer-rail .viewer-report-action {
+  position: sticky;
+  bottom: -4px;
+  z-index: 1;
+  border-radius: 0;
+  padding-block: 2px 4px;
+  background: var(--viewer-background);
 }
 
 .draft-slide {

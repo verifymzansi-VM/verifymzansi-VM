@@ -113,7 +113,7 @@ export function registerKeyboardA11yChecks() {
         await expectFocusReturnsAfterEscape(page, enquiry);
         await expectFocusReturnsAfterEscape(
           page,
-          page.getByRole("button", { name: "Report", exact: true })
+          page.getByRole("button", { name: "Report this post" })
         );
         await expectFocusReturnsAfterEscape(
           page,

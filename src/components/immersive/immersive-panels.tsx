@@ -14,7 +14,6 @@ import {
   MessageSquare,
   Tag,
   Ticket,
-  Timer,
   X,
 } from "lucide-react";
 import {
@@ -27,6 +26,7 @@ import {
 import { BrandShield } from "@/components/shared/brand-shield";
 import { MediaLightbox } from "@/components/ui/media-lightbox-lazy";
 import { ContentContactActions } from "@/components/listings/content-contact-actions";
+import { EventCountdownPanel } from "@/components/listings/event-countdown";
 import { feedContactConfig } from "@/components/listings/contact-action-configs";
 import { TrustPatch } from "@/components/trust/trust-patch";
 import { BusinessStickers } from "@/components/trust/business-stickers";
@@ -79,57 +79,6 @@ function useEventClock(event: FeedSlide["headline"]["event"], active: boolean) {
   const target = state === "upcoming" ? event.start : state === "ongoing" ? event.end : null;
   const remaining = target ? new Date(target).getTime() - now : 0;
   return { state, target, remaining };
-}
-
-function Countdown({
-  remaining,
-  label,
-  calendarUrl,
-}: {
-  remaining: number;
-  label: string;
-  calendarUrl: string | null;
-}) {
-  if (remaining <= 0) return null;
-  const units = [
-    { value: Math.floor(remaining / 86_400_000), label: "days" },
-    { value: Math.floor((remaining % 86_400_000) / 3_600_000), label: "hrs" },
-    { value: Math.floor((remaining % 3_600_000) / 60_000), label: "min" },
-    { value: Math.floor((remaining % 60_000) / 1000), label: "sec" },
-  ];
-  return (
-    <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-2xl bg-[var(--viewer-hover)] px-3 py-3">
-      <Timer className="h-4 w-4 shrink-0 text-[color:var(--viewer-accent)]" aria-hidden="true" />
-      <p className="sr-only">
-        {label} {units[0].value} days {units[1].value} hours {units[2].value} minutes
-      </p>
-      <span className="text-sm text-[color:var(--viewer-muted)]" aria-hidden="true">
-        {label}
-      </span>
-      {calendarUrl ? (
-        <a
-          href={calendarUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="Add to calendar"
-          title="Add to calendar"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[color:var(--viewer-border)] text-[color:var(--viewer-foreground)] transition-colors hover:bg-[var(--viewer-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--viewer-accent)]"
-        >
-          <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-        </a>
-      ) : null}
-      <div className="col-span-3 row-start-2 grid grid-cols-4 gap-2" aria-hidden="true">
-        {units.map((unit) => (
-          <span key={unit.label} className="text-center">
-            <span className="block font-display text-lg font-bold leading-none tabular-nums text-[color:var(--viewer-foreground)]">
-              {String(unit.value).padStart(2, "0")}
-            </span>
-            <span className="text-[13px] text-[color:var(--viewer-muted)]">{unit.label}</span>
-          </span>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 /* ─────────────────────────── Headline ─────────────────────────── */
@@ -233,9 +182,9 @@ export function SlideHeadline({
       ) : null}
 
       {eventClock && eventClock.target ? (
-        <Countdown
+        <EventCountdownPanel
           remaining={eventClock.remaining}
-          label={eventClock.state === "upcoming" ? "Starts in" : "Ends in"}
+          phase={eventClock.state === "upcoming" ? "upcoming" : "ongoing"}
           calendarUrl={slide.headline.event?.calendarUrl ?? null}
         />
       ) : null}
@@ -357,6 +306,7 @@ function ContactBlock({ slide }: { slide: FeedSlide }) {
           revealable={slide.contact.revealable}
           config={feedContactConfig(slide)}
           showShare={false}
+          showReport={false}
         />
       </div>
     </div>

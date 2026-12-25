@@ -928,17 +928,28 @@ test.describe("staff review with an authenticator", () => {
     await expect(
       page.getByText(posts.approved.name).filter({ visible: true }).first()
     ).toBeVisible();
-    await page
-      .getByRole("button", { name: "Report", exact: true })
+    // The desktop viewer's column and the classic page each have their own report form.
+    const report = page
+      .getByRole("button", { name: /^Report( this post)?$/ })
       .filter({ visible: true })
-      .first()
-      .click();
-    const dialog = page.getByRole("dialog", { name: "Report profile" });
-    await dialog.getByLabel("Reason").selectOption("misleading");
-    await dialog.getByLabel("Describe the issue").fill(description);
+      .first();
+    await expect(report).toBeVisible();
+    const inViewer = (await report.getAttribute("aria-label")) === "Report this post";
+    await report.click();
+    const dialog = page.getByRole("dialog", {
+      name: inViewer ? `Report ${posts.approved.name}` : "Report profile",
+    });
+    if (inViewer) {
+      await dialog.getByRole("button", { name: "Fake or misleading" }).click();
+      await dialog.getByLabel(/^Details/).fill(description);
+    } else {
+      await dialog.getByLabel("Reason").selectOption("misleading");
+      await dialog.getByLabel("Describe the issue").fill(description);
+    }
     await dialog.getByRole("button", { name: "Send report" }).click();
     await expect.poll(() => reply("/api/reports").length, { timeout: 30_000 }).toBe(1);
-    await expect(dialog.getByText("Report submitted")).toBeVisible({ timeout: 15_000 });
+    const sent = page.getByRole("dialog").getByText(/^(Report submitted|Thanks, report sent)$/);
+    await expect(sent).toBeVisible({ timeout: 15_000 });
     expect(reply("/api/reports")).toEqual([
       expect.objectContaining({ status: 200, body: { success: true } }),
     ]);

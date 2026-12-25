@@ -43,6 +43,8 @@ type ContentContactActionsProps = {
   messageIcon: LucideIcon;
   /** Off where the page already has its own share button (the desktop viewer's rail). */
   showShare?: boolean;
+  /** Off where the page already has its own report button (the desktop viewer's rail). */
+  showReport?: boolean;
   /**
    * A private seller's number isn't in the page: when set, WhatsApp and Call
    * fetch it on the tap (rate-limited) and open the chat or the dialer. Says
@@ -75,6 +77,7 @@ function ContactActionsForTarget({
   config,
   messageIcon: MessageIcon,
   showShare = true,
+  showReport = true,
   revealable = null,
   hasOtherContact = false,
   ranked,
@@ -334,33 +337,37 @@ function ContactActionsForTarget({
         ) : null}
       </div>
 
-      <div className={showShare ? "flex items-center justify-between" : "flex justify-end"}>
-        {showShare ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-11 gap-1 px-3 text-sm sm:h-10 sm:text-xs"
-            onClick={handleShare}
-          >
-            {copied ? <Check className="h-3 w-3" /> : <Share2 className="h-3 w-3" />}
-            {copied ? "Link Copied!" : "Share"}
-          </Button>
-        ) : null}
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-11 gap-1 px-3 text-sm text-muted-foreground sm:h-10 sm:text-xs"
-          onClick={(event) => {
-            rememberReportOpener(event.currentTarget);
-            setReportSent(false);
-            setReportError("");
-            setReportOpen(true);
-          }}
-        >
-          <Flag className="h-3 w-3" />
-          Report
-        </Button>
-      </div>
+      {showShare || showReport ? (
+        <div className={showShare ? "flex items-center justify-between" : "flex justify-end"}>
+          {showShare ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-11 gap-1 px-3 text-sm sm:h-10 sm:text-xs"
+              onClick={handleShare}
+            >
+              {copied ? <Check className="h-3 w-3" /> : <Share2 className="h-3 w-3" />}
+              {copied ? "Link Copied!" : "Share"}
+            </Button>
+          ) : null}
+          {showReport ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-11 gap-1 px-3 text-sm text-muted-foreground sm:h-10 sm:text-xs"
+              onClick={(event) => {
+                rememberReportOpener(event.currentTarget);
+                setReportSent(false);
+                setReportError("");
+                setReportOpen(true);
+              }}
+            >
+              <Flag className="h-3 w-3" />
+              Report
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
 
       <Dialog open={reportOpen} onOpenChange={setReportOpen}>
         <DialogContent className="sm:max-w-md" onCloseAutoFocus={returnFocusFromReport}>

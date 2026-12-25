@@ -4,7 +4,7 @@ import { ArrowRight, MapPin, Users } from "lucide-react";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { InfoHero } from "@/components/safety/info-hero";
-import { brandOutlineButtonClassName } from "@/components/brand";
+import { brandGoldButtonClassName, brandOutlineButtonClassName } from "@/components/brand";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AnalyticsImpressions } from "@/components/analytics/analytics-impressions";
@@ -38,7 +38,12 @@ export default async function SponsorsPage() {
           breadcrumbs={[{ label: "Business Sponsors" }]}
           actions={
             <>
-              <Button asChild variant="trust-verified" size="lg" className="h-12 rounded-full">
+              <Button
+                asChild
+                variant="trust-gold"
+                size="lg"
+                className={cn("h-12 rounded-full", brandGoldButtonClassName)}
+              >
                 <Link href="/mzansi-business">Browse Mzansi Business</Link>
               </Button>
               <Button

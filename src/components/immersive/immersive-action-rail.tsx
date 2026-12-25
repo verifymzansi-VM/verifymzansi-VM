@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Eye, Loader2, MapPin, MessageSquare, Phone, Share2 } from "lucide-react";
+import { Check, Eye, Flag, Loader2, MapPin, MessageSquare, Phone, Share2 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/social-icons";
 import { ContentLikeButton } from "@/components/listings/content-like-button";
 import { useSharePost } from "@/components/immersive/use-share-post";
@@ -12,6 +12,7 @@ import {
   useReachOwner,
   type ReachChannel,
 } from "@/components/contact/reach-owner";
+import { ReportDialog } from "@/components/shared/report-dialog";
 import { primaryContact } from "@/lib/feed/primary-contact";
 import type { FeedSlide } from "@/lib/feed/types";
 import { formatCompactCount } from "@/lib/utils/format";
@@ -26,7 +27,7 @@ const RING =
 
 /**
  * Beside the stage: views, like, then WhatsApp, Call and Enquire (each the
- * owner offers), share and the owner's map link (only when they added one).
+ * owner offers), the owner's map link (only when they added one), share and report.
  */
 export function ImmersiveActionRail({
   slide,
@@ -219,6 +220,26 @@ export function ImmersiveActionRail({
           Share
         </span>
       </button>
+      <ReportDialog
+        targetId={slide.id}
+        targetType={slide.targetType}
+        targetName={slide.title}
+        trigger={
+          <button
+            type="button"
+            className={`${RAIL_LINK} viewer-report-action`}
+            aria-label="Report this post"
+            tabIndex={active ? 0 : -1}
+          >
+            <span className={`${CIRCLE} ${RING}`} aria-hidden="true">
+              <Flag className="h-5 w-5" />
+            </span>
+            <span className="viewer-action-label" aria-hidden="true">
+              Report
+            </span>
+          </button>
+        }
+      />
 
       <span
         className={

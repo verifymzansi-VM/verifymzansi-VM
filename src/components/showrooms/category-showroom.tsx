@@ -31,7 +31,7 @@ const THEMES = {
     chip: "bg-black/25 ring-white/35 hover:bg-white hover:text-brand-green-950",
   },
   business: {
-    browse: "bg-white text-brand-green-950 hover:bg-brand-gold-100",
+    browse: "bg-brand-gold-300 text-brand-green-950 hover:bg-brand-gold-200",
     eyebrow: "bg-brand-gold-300/15 text-brand-gold-200 ring-1 ring-inset ring-brand-gold-300/45",
     chip: "bg-white/10 ring-white/25 hover:bg-white hover:text-brand-green-950",
   },
@@ -375,6 +375,11 @@ function TourismShowroom({ content }: { content: CategoryShowroomContent }) {
       <div
         aria-hidden="true"
         className="absolute inset-0 bg-gradient-to-t from-teal-950/95 via-teal-950/50 to-teal-950/10 lg:max-xl:to-teal-950/50 xl:via-teal-950/40"
+      />
+      {/* Behind the words only, so they read over the bright sand and sea. */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-teal-950/35 lg:bg-transparent lg:bg-gradient-to-r lg:from-teal-950/85 lg:via-teal-950/50 lg:via-40% lg:to-transparent lg:to-65%"
       />
       <div className="container-page relative flex min-h-[min(26rem,52svh)] items-end gap-4 py-6 sm:py-8 lg:min-h-[480px] lg:py-8 xl:gap-10">
         <div className="min-w-0 max-w-3xl flex-1">

@@ -34,7 +34,8 @@ export function Breadcrumbs({ items: rawItems, tone = "default" }: BreadcrumbsPr
         href="/"
         prefetch={false}
         className={cn(
-          "rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
+          // 44px to tap, drawn no larger than the icon.
+          "relative rounded-sm transition-colors after:absolute after:-inset-[15px] after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
           linkTone
         )}
         aria-label="Home"

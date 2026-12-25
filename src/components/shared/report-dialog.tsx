@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import { Flag, Loader2, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -28,6 +28,8 @@ interface ReportDialogProps {
   triggerLabel?: string;
   /** Extra classes for the dialog, e.g. docking it to the bottom on phones. */
   contentClassName?: string;
+  /** The button that opens the dialog, where the standard one does not fit. */
+  trigger?: ReactElement;
 }
 
 const REPORT_REASONS = [
@@ -49,6 +51,7 @@ export function ReportDialog({
   className,
   triggerLabel = "Report",
   contentClassName,
+  trigger,
 }: ReportDialogProps) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<string>("");
@@ -143,14 +146,16 @@ export function ReportDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button
-          variant={variant}
-          size={size}
-          className={`gap-1.5 text-muted-foreground hover:text-destructive ${className || ""}`}
-        >
-          <Flag className="h-3.5 w-3.5" aria-hidden="true" />
-          {size !== "icon" ? triggerLabel : <span className="sr-only">{triggerLabel}</span>}
-        </Button>
+        {trigger ?? (
+          <Button
+            variant={variant}
+            size={size}
+            className={`gap-1.5 text-muted-foreground hover:text-destructive ${className || ""}`}
+          >
+            <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+            {size !== "icon" ? triggerLabel : <span className="sr-only">{triggerLabel}</span>}
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className={`sm:max-w-md ${contentClassName || ""}`}>
         {submitted ? (
