@@ -67,9 +67,9 @@ describe("AuthorityRequestsPage", () => {
     expect(screen.getByText(/Every opening is logged/)).toBeVisible();
   });
 
-  it("shows how long the 2-step check still lets staff open a record", async () => {
+  it("shows how long the two-step verification still lets staff open a record", async () => {
     render(await AuthorityRequestsPage());
-    expect(screen.getByText("2-step check done 3 minutes ago.")).toBeVisible();
+    expect(screen.getByText("Two-step verification done 3 minutes ago.")).toBeVisible();
     expect(screen.getByText(/open a record for 12 more minutes/)).toBeVisible();
   });
 
@@ -154,6 +154,8 @@ describe("AuthorityRequestsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open record" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("genuine, signed");
     expect(screen.getByRole("checkbox")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("checkbox")).toHaveAccessibleDescription(/genuine, signed/);
+    await waitFor(() => expect(screen.getByRole("checkbox")).toHaveFocus());
     vi.unstubAllGlobals();
   });
 
@@ -176,6 +178,11 @@ describe("AuthorityRequestsPage", () => {
     expect(screen.getByLabelText("Official number you called")).toHaveAttribute(
       "aria-invalid",
       "true"
+    );
+    await waitFor(() => expect(screen.getByLabelText("Official number you called")).toHaveFocus());
+    // The message sits in the field's own block.
+    expect(screen.getByRole("alert").parentElement).toContainElement(
+      screen.getByLabelText("Official number you called")
     );
     vi.unstubAllGlobals();
   });

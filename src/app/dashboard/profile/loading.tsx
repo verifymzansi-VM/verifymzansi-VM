@@ -3,8 +3,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 /** Shaped like /dashboard/profile: title, avatar card, 3 tabs, and form card. */
 export default function DashboardProfileLoading() {
   return (
-    <div className="max-w-2xl space-y-5" aria-busy="true" aria-label="Loading profile">
-      <Skeleton className="h-9 w-36" />
+    <div className="max-w-2xl space-y-5" aria-busy="true" aria-label="Loading your profile">
+      <div className="space-y-4">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="h-9 w-36" />
+      </div>
 
       {/* Identity summary card */}
       <div className="flex items-center gap-4 rounded-2xl border border-border/70 bg-card p-4 sm:p-5">

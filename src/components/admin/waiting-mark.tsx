@@ -40,7 +40,7 @@ export function WaitingMark({
     </span>
   ) : (
     <span
-      className="min-w-[20px] rounded-full bg-destructive px-1.5 text-center text-[10px] font-bold leading-5 text-destructive-foreground"
+      className="min-w-[20px] rounded-full bg-destructive px-1.5 text-center text-xs font-bold leading-5 text-destructive-foreground"
       aria-hidden="true"
     >
       {count > 99 ? "99+" : count}

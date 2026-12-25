@@ -41,7 +41,7 @@ interface EmailActivityItem {
 
 const EMAIL_TEMPLATE_CATALOG = [
   { key: "verification_outcomes", label: "Verification outcomes", channel: "Email" },
-  { key: "lead_alerts", label: "Lead alerts", channel: "Email" },
+  { key: "lead_alerts", label: "Enquiry alerts", channel: "Email" },
   { key: "payment_status", label: "Payment success/failure", channel: "Email" },
   { key: "dsar_lifecycle", label: "Personal data requests", channel: "Email" },
   { key: "enforcement_actions", label: "Account enforcement actions", channel: "Email" },
@@ -259,24 +259,20 @@ export function CommunicationHub() {
                 {unreadCount} unread
               </Badge>
             </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={loadingNotifications || unreadCount === 0}
-                onClick={() => void markAllRead()}
-              >
-                Mark all read
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={loadingNotifications || sortedNotifications.length === 0}
-                onClick={() => void clearAll()}
-              >
-                Clear activity
-              </Button>
-            </div>
+            {unreadCount > 0 || sortedNotifications.length > 0 ? (
+              <div className="flex items-center gap-2">
+                {unreadCount > 0 ? (
+                  <Button variant="outline" size="sm" onClick={() => void markAllRead()}>
+                    Mark all read
+                  </Button>
+                ) : null}
+                {sortedNotifications.length > 0 ? (
+                  <Button variant="ghost" size="sm" onClick={() => void clearAll()}>
+                    Clear activity
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
           </CardHeader>
           <CardContent>
             {loadingNotifications ? (

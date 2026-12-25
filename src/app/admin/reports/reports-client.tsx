@@ -50,9 +50,9 @@ export function ReportsClient({ reports, canEnforceDirectly = false }: ReportsCl
       {/* Open reports with SLA + enforcement */}
       {openReports.length > 0 && (
         <div>
-          <h3 className="text-sm font-medium text-muted-foreground mb-2">
-            Open Reports ({openReports.length})
-          </h3>
+          <h2 className="text-sm font-medium text-muted-foreground mb-2">
+            Open reports ({openReports.length})
+          </h2>
           <FlaggingQueueTable
             reports={openReports}
             onActionComplete={() => router.refresh()}
@@ -64,9 +64,9 @@ export function ReportsClient({ reports, canEnforceDirectly = false }: ReportsCl
       {/* Resolved/dismissed reports (read-only) */}
       {resolvedReports.length > 0 && (
         <div>
-          <h3 className="text-sm font-medium text-muted-foreground mb-2">
-            Resolved / Dismissed ({resolvedReports.length})
-          </h3>
+          <h2 className="text-sm font-medium text-muted-foreground mb-2">
+            Resolved and dismissed ({resolvedReports.length})
+          </h2>
           <FlaggingQueueTable
             reports={resolvedReports}
             onActionComplete={() => router.refresh()}

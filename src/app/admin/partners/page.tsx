@@ -11,7 +11,7 @@ import {
   type AdminPartner,
 } from "@/components/admin/commercial/partners-panel";
 
-export const metadata = { title: "Partners & Commission" };
+export const metadata = { title: "Partners & commission" };
 export const dynamic = "force-dynamic";
 
 async function readNativePartners(actorId: string) {
@@ -56,9 +56,9 @@ export default async function PartnersAdminPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Partners & Commission"
+        title="Partners & commission"
         description="Partner codes, referred accounts and the commission each payment earns."
-        breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Partners & Commission" }]}
+        breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Partners & commission" }]}
       />
       <PartnersPanel
         partners={rows}

@@ -256,11 +256,11 @@ export function OldestLine({ at }: { at: string | null | undefined }) {
   );
 }
 
-/** The four work queues, with size, age and pressure. */
+/** The five work queues, with size, age and pressure. */
 export function QueueOverview({ queues }: { queues: StaffDashboard["queues"] }) {
   const { reports, kyc, content, support, business_kyc: business } = queues;
   return (
-    <div className="grid grid-cols-2 gap-3 2xl:grid-cols-5">
+    <div className="grid grid-cols-2 gap-3 2xl:grid-cols-5 [&>:last-child]:col-span-2 2xl:[&>:last-child]:col-span-1">
       <StatCard
         label="Open reports"
         icon={Flag}

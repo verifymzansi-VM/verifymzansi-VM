@@ -250,8 +250,8 @@ const REJECTION_GUIDANCE: Record<string, string> = {
   wrong_document_type: "Wrong document type. Photograph an SA ID card or ID book.",
   not_sa_document: "Only SA documents accepted. Photograph an SA ID card or ID book.",
   location_mismatch: "Confirm your province and city manually, then save your location.",
-  high_risk_override: "Flagged for admin review. No action needed from you.",
-  other: "Needs attention. See the admin note above for instructions.",
+  high_risk_override: "Our review team is taking a closer look. No action needed from you.",
+  other: "Needs attention. See the note above for instructions.",
   insufficient_face_visibility:
     "Face not visible. Retake without sunglasses or hats, facing camera.",
 };
@@ -761,7 +761,7 @@ export default function VerificationPage() {
     ? "Verification already submitted"
     : "Confirm your email first";
   const blockedSubmissionDescription = verificationInAdminReview
-    ? "Your verification is pending admin review. You can edit only if admin asks you to resubmit."
+    ? "Your verification is with our review team. You can edit only if they ask you to resubmit."
     : EMAIL_CONFIRMATION_BLOCKER_DESCRIPTION;
 
   const applyEmailConfirmationBlocker = useCallback((payload?: VerificationApiResponse | null) => {
@@ -1255,7 +1255,7 @@ export default function VerificationPage() {
         setStep("complete");
         toast({
           title: "Verification submitted",
-          description: "Your selfie has been submitted. Your verification is pending admin review.",
+          description: "Your selfie has been submitted. Your verification is with our review team.",
           variant: "success",
         });
         return;
@@ -2605,8 +2605,11 @@ export default function VerificationPage() {
                     <div className="mb-4 flex items-baseline justify-between gap-3 px-1">
                       <p className="text-sm font-semibold text-foreground">Your progress</p>
                       <p className="text-xs text-muted-foreground">
-                        {doneStepCount} of 4 steps{" "}
-                        {step === "complete" || allStepsResolved ? "submitted" : "done"}
+                        {accountVerified
+                          ? "All steps are done"
+                          : doneStepCount === 4 && reviewState !== "attention"
+                            ? "Your 4 steps are submitted; review is next"
+                            : `${doneStepCount} of 4 steps done`}
                       </p>
                     </div>
                     <VerificationProgress

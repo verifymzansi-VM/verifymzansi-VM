@@ -162,16 +162,16 @@ describe("KycComparisonViewer", () => {
     });
     const review = vi.fn();
     renderViewer({ onReviewStep: review, reviewableSteps: ["id_doc", "selfie"] });
-    await waitFor(() => expect(screen.getByTitle("ID Document").tagName).toBe("IFRAME"));
+    await waitFor(() => expect(screen.getByTitle("ID document").tagName).toBe("IFRAME"));
     expect(mockCreateObjectURL).toHaveBeenCalledTimes(2);
     expect(screen.getByAltText("Selfie")).toBeInTheDocument();
-    expect(screen.getByText(`Identity Comparison: ${SUBJECT_LABEL}`)).toBeInTheDocument();
+    expect(screen.getByText(`Identity comparison: ${SUBJECT_LABEL}`)).toBeInTheDocument();
     expect(
       screen.getByText(/The ID number and legal name match the submitted details shown above/)
     ).toBeInTheDocument();
     const approve = screen.getByRole("button", { name: "Approve ID" });
     expect(approve).toBeDisabled();
-    fireEvent.load(screen.getByTitle("ID Document"));
+    fireEvent.load(screen.getByTitle("ID document"));
     fireEvent.load(screen.getByAltText("Selfie"));
     checkAllReviewChecks();
     expect(
@@ -203,7 +203,7 @@ describe("KycComparisonViewer", () => {
     expect(approve).toBeDisabled();
     checkAllReviewChecks();
     expect(approve).toBeDisabled();
-    fireEvent.load(screen.getByAltText("ID Document"));
+    fireEvent.load(screen.getByAltText("ID document"));
     expect(approve).toBeDisabled();
     fireEvent.load(screen.getByAltText("Selfie"));
     expect(approve).toBeEnabled();
@@ -346,24 +346,24 @@ describe("KycComparisonViewer", () => {
     serveFoundation();
     renderViewer();
 
-    await screen.findByAltText("ID Document");
+    await screen.findByAltText("ID document");
 
-    const idViewport = screen.getByAltText("ID Document").parentElement;
+    const idViewport = screen.getByAltText("ID document").parentElement;
     expect(idViewport).toBeDefined();
     expect(idViewport?.className).toContain("w-full");
 
-    fireEvent.click(screen.getByLabelText("Zoom in ID Document"));
+    fireEvent.click(screen.getByLabelText("Zoom in ID document"));
 
     await waitFor(() => {
-      const wrapper = screen.getByAltText("ID Document").parentElement;
+      const wrapper = screen.getByAltText("ID document").parentElement;
       expect(wrapper).toBeDefined();
       expect(wrapper?.className).toContain("w-[125%]");
     });
 
-    fireEvent.click(screen.getByLabelText("Reset zoom ID Document"));
+    fireEvent.click(screen.getByLabelText("Reset zoom ID document"));
 
     await waitFor(() => {
-      const wrapper = screen.getByAltText("ID Document").parentElement;
+      const wrapper = screen.getByAltText("ID document").parentElement;
       expect(wrapper).toBeDefined();
       expect(wrapper?.className).toContain("w-full");
     });
@@ -414,7 +414,7 @@ describe("Paired review", () => {
     renderViewer({ onReviewStep: vi.fn(), reviewableSteps: ["id_doc", "selfie"] });
     const selfie = await screen.findByAltText("Selfie");
     fireEvent.click(screen.getByRole("button", { name: "Link zoom" }));
-    fireEvent.click(screen.getByLabelText("Zoom in ID Document"));
+    fireEvent.click(screen.getByLabelText("Zoom in ID document"));
     expect(selfie.parentElement?.className).toContain("w-[125%]");
     checkAllReviewChecks();
     fireEvent.error(selfie);

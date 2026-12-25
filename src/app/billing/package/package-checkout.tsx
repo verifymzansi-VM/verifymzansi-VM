@@ -30,6 +30,7 @@ import {
   usePendingPayment,
   type PendingPayment,
 } from "@/components/billing/pending-payment-actions";
+import { CheckoutActions } from "@/components/billing/checkout-actions";
 import { CheckoutTermsLinks, NoVatCharged } from "@/components/billing/checkout-terms-links";
 
 /** One package term: its plan (api.get_slot_package_offer) while packages
@@ -79,7 +80,7 @@ interface InvoiceRequested {
  */
 export function PackageCheckout({
   terms,
-  initialSlots = 25,
+  initialSlots = PACKAGE_MIN_SLOTS,
   initialDays = 30,
   block = null,
   onlineMaxCents = null,
@@ -157,6 +158,15 @@ export function PackageCheckout({
     invoiceRequested.slots === slots &&
     invoiceRequested.days === days &&
     invoiceRequested.totalCents === totalCents;
+  // The tick still missing before the main button works.
+  const missingConsentId =
+    offerUnavailable || block || state !== "idle"
+      ? null
+      : quote.kind === "online" && !consent
+        ? `${ids}-consent`
+        : quote.kind === "invoice" && !invoiceConsent && !requestedThisOrder
+          ? `${ids}-invoice-consent`
+          : null;
   const checkoutHref = `/billing/package?slots=${slots ?? PACKAGE_MIN_SLOTS}&days=${days}`;
 
   async function pay() {
@@ -255,7 +265,7 @@ export function PackageCheckout({
 
   return (
     <CheckoutShell>
-      <div className="grid w-full max-w-md rounded-3xl border border-border/70 bg-card elev-md lg:max-w-4xl lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:grid-rows-[auto_1fr]">
+      <div className="flex w-full max-w-md flex-col rounded-3xl border border-border/70 bg-card elev-md lg:grid lg:max-w-4xl lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:grid-rows-[auto_1fr]">
         <div className="p-5 pb-0 sm:p-7 sm:pb-0 lg:col-start-1 lg:row-start-1">
           <p className="inline-flex rounded-full bg-muted px-3 py-1 text-xs font-semibold text-foreground">
             Multi-listing
@@ -423,173 +433,165 @@ export function PackageCheckout({
           </dl>
         </section>
 
-        <div className="sticky bottom-0 flex flex-col gap-3 rounded-b-3xl border-t border-border/60 bg-card/95 px-5 pb-4 pt-3 backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:px-7 sm:pb-7 sm:pt-5 sm:backdrop-blur-none lg:col-start-1 lg:row-start-2 lg:pt-6">
-          {error || offerUnavailable ? (
-            <p
-              role="alert"
-              className="rounded-xl border border-destructive/30 bg-destructive/5 px-3.5 py-3 text-sm text-destructive"
-            >
-              {error ?? OFFER_UNAVAILABLE}
-              {needsSignIn ? (
-                <>
-                  {" "}
-                  <Link
-                    href={`/login?returnUrl=${encodeURIComponent(checkoutHref)}`}
-                    className="font-semibold underline underline-offset-2"
-                  >
-                    Sign in
-                  </Link>
-                </>
-              ) : null}
-            </p>
-          ) : null}
-          {!block && unpaidInvoices.length > 0 ? (
-            <p
-              role="status"
-              data-testid="package-unpaid-invoices"
-              className="rounded-xl border border-border/80 bg-muted/40 p-3.5 text-sm leading-6 text-foreground"
-            >
-              {unpaidInvoices.length === 1
-                ? `You have an unpaid invoice for Individual slots (${unpaidInvoices[0]}). `
-                : `You have ${unpaidInvoices.length} unpaid invoices for Individual slots (${unpaidInvoices.join(", ")}). `}
-              {
-                "If you pay by bank transfer after your package starts, those slots run beside the package until their own end. See "
-              }
-              <Link
-                href="/billing/invoices"
-                className="font-medium text-link underline underline-offset-2"
-              >
-                Invoices
-              </Link>
-              .
-            </p>
-          ) : null}
-          {block ? (
-            <div
-              role="status"
-              data-testid={`package-block-${block}`}
-              className="flex flex-col gap-3 rounded-xl border border-border/80 bg-muted/40 p-3.5 text-sm leading-6 text-foreground"
-            >
-              {block === "id_review" ? (
-                <>
-                  <p>
-                    Your ID review must be accepted before you buy a package, so you never pay for
-                    days you cannot use.
-                  </p>
-                  <Button asChild variant="default" className="h-11 rounded-full">
-                    <Link href="/verification">Go to my ID review</Link>
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <p>You already have a Multi-listing package.</p>
-                  <Button asChild variant="outline" className="h-11 rounded-full">
-                    <Link href="/dashboard/slots">My slots</Link>
-                  </Button>
-                </>
-              )}
-            </div>
-          ) : quote.kind === "invoice" ? (
+        <CheckoutActions
+          notes={
             <>
-              <div
-                role="status"
-                data-testid="package-invoice"
-                className="flex items-start gap-3 rounded-xl border border-brand-gold-300/70 bg-brand-gold-50/70 p-3.5 text-sm leading-6 text-foreground dark:border-brand-gold-700/50 dark:bg-brand-gold-950/30"
-              >
-                <ReceiptText
-                  aria-hidden="true"
-                  className="mt-0.5 h-5 w-5 shrink-0 text-meaning-star"
-                />
-                <p>
-                  {requestedThisOrder ? (
-                    <>
-                      {
-                        "Invoice requested. We will let you know when it is ready; then pay it from "
-                      }
-                      <Link
-                        href="/billing/invoices"
-                        className="font-medium text-link underline underline-offset-2"
-                      >
-                        Invoices
-                      </Link>
-                      .
-                    </>
-                  ) : onlineMaxCents !== null &&
-                    totalCents !== null &&
-                    totalCents > onlineMaxCents ? (
-                    `Ozow takes payments of up to ${formatPlanPrice(onlineMaxCents)}, so this package is paid by invoice, at the same price.`
-                  ) : (
-                    `More than ${PACKAGE_MAX_ONLINE_SLOTS} slots is paid by invoice, at the same price.`
-                  )}
+              {!block && unpaidInvoices.length > 0 ? (
+                <p
+                  role="status"
+                  data-testid="package-unpaid-invoices"
+                  className="rounded-xl border border-border/80 bg-muted/40 p-3.5 text-sm leading-6 text-foreground"
+                >
+                  {unpaidInvoices.length === 1
+                    ? `You have an unpaid invoice for Individual slots (${unpaidInvoices[0]}). `
+                    : `You have ${unpaidInvoices.length} unpaid invoices for Individual slots (${unpaidInvoices.join(", ")}). `}
+                  {
+                    "If you pay by bank transfer after your package starts, those slots run beside the package until their own end. See "
+                  }
+                  <Link
+                    href="/billing/invoices"
+                    className="font-medium text-link underline underline-offset-2"
+                  >
+                    Invoices
+                  </Link>
+                  .
                 </p>
-              </div>
-              {requestedThisOrder ? null : (
+              ) : null}
+              {block ? (
+                <div
+                  role="status"
+                  data-testid={`package-block-${block}`}
+                  className="flex flex-col gap-3 rounded-xl border border-border/80 bg-muted/40 p-3.5 text-sm leading-6 text-foreground"
+                >
+                  {block === "id_review" ? (
+                    <>
+                      <p>
+                        Your ID review must be accepted before you buy a package, so you never pay
+                        for days you cannot use.
+                      </p>
+                      <Button asChild variant="default" className="h-11 rounded-full">
+                        <Link href="/verification">Go to my ID review</Link>
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <p>You already have a Multi-listing package.</p>
+                      <Button asChild variant="outline" className="h-11 rounded-full">
+                        <Link href="/dashboard/slots">My slots</Link>
+                      </Button>
+                    </>
+                  )}
+                </div>
+              ) : quote.kind === "invoice" ? (
+                <>
+                  <div
+                    role="status"
+                    data-testid="package-invoice"
+                    className="flex items-start gap-3 rounded-xl border border-brand-gold-300/70 bg-brand-gold-50/70 p-3.5 text-sm leading-6 text-foreground dark:border-brand-gold-700/50 dark:bg-brand-gold-950/30"
+                  >
+                    <ReceiptText
+                      aria-hidden="true"
+                      className="mt-0.5 h-5 w-5 shrink-0 text-meaning-star"
+                    />
+                    <p>
+                      {requestedThisOrder ? (
+                        <>
+                          {
+                            "Invoice requested. We will let you know when it is ready; then pay it from "
+                          }
+                          <Link
+                            href="/billing/invoices"
+                            className="font-medium text-link underline underline-offset-2"
+                          >
+                            Invoices
+                          </Link>
+                          .
+                        </>
+                      ) : onlineMaxCents !== null &&
+                        totalCents !== null &&
+                        totalCents > onlineMaxCents ? (
+                        `Ozow takes payments of up to ${formatPlanPrice(onlineMaxCents)}, so this package is paid by invoice, at the same price.`
+                      ) : (
+                        `More than ${PACKAGE_MAX_ONLINE_SLOTS} slots is paid by invoice, at the same price.`
+                      )}
+                    </p>
+                  </div>
+                  {requestedThisOrder ? null : (
+                    <div className="flex items-start gap-3 rounded-xl border border-border/80 bg-muted/40 p-3.5">
+                      <input
+                        type="checkbox"
+                        id={`${ids}-invoice-consent`}
+                        checked={invoiceConsent}
+                        onChange={(event) => setInvoiceConsent(event.target.checked)}
+                        className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded border-input accent-brand-green-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:accent-brand-green-400"
+                      />
+                      <label
+                        htmlFor={`${ids}-invoice-consent`}
+                        className="cursor-pointer text-sm leading-6 text-foreground"
+                      >
+                        {INVOICE_COOLING_OFF_CONSENT} <CheckoutTermsLinks />
+                      </label>
+                    </div>
+                  )}
+                </>
+              ) : quote.kind === "online" ? (
                 <div className="flex items-start gap-3 rounded-xl border border-border/80 bg-muted/40 p-3.5">
                   <input
                     type="checkbox"
-                    id={`${ids}-invoice-consent`}
-                    checked={invoiceConsent}
-                    onChange={(event) => setInvoiceConsent(event.target.checked)}
+                    id={`${ids}-consent`}
+                    checked={consent}
+                    onChange={(event) => setConsent(event.target.checked)}
                     className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded border-input accent-brand-green-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:accent-brand-green-400"
                   />
                   <label
-                    htmlFor={`${ids}-invoice-consent`}
+                    htmlFor={`${ids}-consent`}
                     className="cursor-pointer text-sm leading-6 text-foreground"
                   >
-                    {INVOICE_COOLING_OFF_CONSENT} <CheckoutTermsLinks />
+                    {PACKAGE_COOLING_OFF_CONSENT} <CheckoutTermsLinks />
                   </label>
                 </div>
-              )}
+              ) : null}
+              {pendingPayment &&
+              typeof pendingPayment.slots === "number" &&
+              typeof pendingPayment.amountCents === "number" ? (
+                <p data-testid="unpaid-order" className="text-sm font-medium text-foreground">
+                  {`Unpaid package: ${pendingPayment.slots} slots, ${formatPlanPrice(pendingPayment.amountCents)}`}
+                </p>
+              ) : null}
+              {pendingPayment ? (
+                <PendingPaymentActions
+                  pendingPayment={pendingPayment}
+                  cancelling={cancelling}
+                  onCancel={cancelPending}
+                />
+              ) : null}
             </>
-          ) : quote.kind === "online" ? (
-            <div className="flex items-start gap-3 rounded-xl border border-border/80 bg-muted/40 p-3.5">
-              <input
-                type="checkbox"
-                id={`${ids}-consent`}
-                checked={consent}
-                onChange={(event) => setConsent(event.target.checked)}
-                className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded border-input accent-brand-green-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:accent-brand-green-400"
-              />
-              <label
-                htmlFor={`${ids}-consent`}
-                className="cursor-pointer text-sm leading-6 text-foreground"
+          }
+          error={
+            error || offerUnavailable ? (
+              <p
+                role="alert"
+                className="rounded-xl border border-destructive/30 bg-destructive/5 px-3.5 py-3 text-sm text-destructive"
               >
-                {PACKAGE_COOLING_OFF_CONSENT} <CheckoutTermsLinks />
-              </label>
-            </div>
-          ) : null}
-          {pendingPayment &&
-          typeof pendingPayment.slots === "number" &&
-          typeof pendingPayment.amountCents === "number" ? (
-            <p data-testid="unpaid-order" className="text-sm font-medium text-foreground">
-              {`Unpaid package: ${pendingPayment.slots} slots, ${formatPlanPrice(pendingPayment.amountCents)}`}
-            </p>
-          ) : null}
-          {pendingPayment ? (
-            <PendingPaymentActions
-              pendingPayment={pendingPayment}
-              cancelling={cancelling}
-              onCancel={cancelPending}
-            />
-          ) : null}
-          <div className="flex flex-col gap-1 sm:gap-2">
-            {quote.kind === "invoice" && !requestedThisOrder ? (
-              <Button
-                variant="trust-verified"
-                size="lg"
-                className="h-12 rounded-full"
-                disabled={!canAskInvoice}
-                onClick={askForInvoice}
-              >
-                {state === "idle" ? (
-                  <ReceiptText aria-hidden="true" className="h-4 w-4" />
-                ) : (
-                  <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
-                )}
-                Ask for an invoice
-              </Button>
-            ) : null}
-            {quote.kind !== "invoice" ? (
+                {error ?? OFFER_UNAVAILABLE}
+                {needsSignIn ? (
+                  <>
+                    {" "}
+                    <Link
+                      href={`/login?returnUrl=${encodeURIComponent(checkoutHref)}`}
+                      className="font-semibold underline underline-offset-2"
+                    >
+                      Sign in
+                    </Link>
+                  </>
+                ) : null}
+              </p>
+            ) : null
+          }
+          missingConsentId={missingConsentId}
+          pinned={!block && !offerUnavailable}
+          action={
+            quote.kind !== "invoice" ? (
               <Button
                 variant="trust-verified"
                 size="lg"
@@ -611,12 +613,28 @@ export function PackageCheckout({
                   </>
                 )}
               </Button>
-            ) : null}
-            <Button asChild variant="ghost" className="h-11 rounded-full">
-              <Link href="/pricing/multi-listing">Back to pricing</Link>
-            </Button>
-          </div>
-        </div>
+            ) : requestedThisOrder ? null : (
+              <Button
+                variant="trust-verified"
+                size="lg"
+                className="h-12 rounded-full"
+                disabled={!canAskInvoice}
+                onClick={askForInvoice}
+              >
+                {state === "idle" ? (
+                  <ReceiptText aria-hidden="true" className="h-4 w-4" />
+                ) : (
+                  <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+                )}
+                Ask for an invoice
+              </Button>
+            )
+          }
+        >
+          <Button asChild variant="ghost" className="h-11 rounded-full">
+            <Link href="/pricing/multi-listing">Back to pricing</Link>
+          </Button>
+        </CheckoutActions>
       </div>
     </CheckoutShell>
   );

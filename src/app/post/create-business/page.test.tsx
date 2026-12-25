@@ -221,11 +221,11 @@ describe("CreateBusinessPage", () => {
     businessName = "Nomsa Fashion",
     category = "fashion_accessories",
   } = {}) {
-    fireEvent.change(screen.getByLabelText(/Business Name/i), {
+    fireEvent.change(screen.getByLabelText(/Business name/i), {
       target: { value: businessName },
     });
     // Description is required (min 20 chars) since the create-flow unification.
-    fireEvent.change(screen.getByLabelText(/About Your Business/i), {
+    fireEvent.change(screen.getByLabelText(/About your business/i), {
       target: { value: "A proudly South African business serving our local community." },
     });
     const catDef = BUSINESS_CATEGORIES.find((c) => c.value === category);
@@ -1312,17 +1312,17 @@ describe("CreateBusinessPage", () => {
       expect(
         await screen.findByText(/"Saved Boutique" is saved on this device/)
       ).toBeInTheDocument();
-      expect(screen.getByLabelText(/Business Name/)).toHaveValue("");
+      expect(screen.getByLabelText(/Business name/)).toHaveValue("");
       await continueDraft();
       await waitFor(() => {
-        expect(screen.getByLabelText(/Business Name/)).toHaveValue("Saved Boutique");
+        expect(screen.getByLabelText(/Business name/)).toHaveValue("Saved Boutique");
       });
     });
 
     it("typing before the draft question: Continue keeps the typed name, the rest comes back", async () => {
       seedDraft();
       render(<CreateBusinessPage />);
-      fireEvent.change(screen.getByLabelText(/Business Name/), {
+      fireEvent.change(screen.getByLabelText(/Business name/), {
         target: { value: "Typed early" },
       });
       await continueDraft();
@@ -1333,7 +1333,7 @@ describe("CreateBusinessPage", () => {
           )
         ).toBeInTheDocument()
       );
-      expect(screen.getByLabelText(/Business Name/)).toHaveValue("Typed early");
+      expect(screen.getByLabelText(/Business name/)).toHaveValue("Typed early");
     });
 
     it("saves early typing with no further change, and never an untouched form", async () => {
@@ -1346,7 +1346,7 @@ describe("CreateBusinessPage", () => {
       untouched.unmount();
 
       render(<CreateBusinessPage />);
-      fireEvent.change(screen.getByLabelText(/Business Name/), {
+      fireEvent.change(screen.getByLabelText(/Business name/), {
         target: { value: "Typed early" },
       });
       await waitFor(() => expect(stored()).toContain("Typed early"), { timeout: 3000 });
@@ -1357,7 +1357,7 @@ describe("CreateBusinessPage", () => {
       render(<CreateBusinessPage />);
       await continueDraft();
       await waitFor(() => {
-        expect(screen.getByLabelText(/Business Name/)).toHaveValue("Saved Boutique");
+        expect(screen.getByLabelText(/Business name/)).toHaveValue("Saved Boutique");
       });
       await completeStandaloneStepOne();
       expect(screen.getByRole("checkbox", { name: "I travel to customers" })).toBeChecked();
@@ -1370,12 +1370,12 @@ describe("CreateBusinessPage", () => {
       await continueDraft();
 
       await waitFor(() => {
-        expect(screen.getByLabelText(/Business Name/)).toHaveValue("Saved Boutique");
+        expect(screen.getByLabelText(/Business name/)).toHaveValue("Saved Boutique");
       });
 
       fireEvent.click(screen.getByRole("button", { name: "Discard draft" }));
 
-      expect(screen.getByLabelText(/Business Name/)).toHaveValue("");
+      expect(screen.getByLabelText(/Business name/)).toHaveValue("");
       expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Draft discarded" }));
     });
   });

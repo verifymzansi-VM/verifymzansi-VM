@@ -568,7 +568,7 @@ const ADMIN_ROUTE_TARGETS: RouteTarget[] = [
     path: "/admin/moderation",
     scope: "admin",
     readySelectors: ["main"],
-    titleIncludes: ["Moderation Queue"],
+    titleIncludes: ["Posts to review"],
   },
   {
     name: "admin-dsar",

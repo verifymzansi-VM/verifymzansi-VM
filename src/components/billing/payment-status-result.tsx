@@ -44,7 +44,7 @@ export function PaymentStatusResult({
   nextSteps?: readonly string[];
 }) {
   return (
-    <div className="container-page max-w-lg">
+    <div className="mx-auto w-full max-w-lg px-4">
       <div className="rounded-3xl border border-border/70 bg-card p-6 text-center elev-md sm:p-8">
         <div aria-live="polite">
           <span

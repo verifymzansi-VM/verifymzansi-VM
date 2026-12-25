@@ -66,7 +66,13 @@ export function DsarCaseControls({
     if (res.ok) return false;
     const data = (await res.json().catch(() => ({}))) as ErrorBody;
     if (data.code === "step_up_required" || data.code === "mfa_required") {
-      router.push(staffVerifyHref(data.verifyUrl ?? "/staff/two-step", "/admin/dsar"));
+      router.push(
+        staffVerifyHref(
+          data.verifyUrl ??
+            (data.code === "step_up_required" ? "/staff/two-step?confirm=1" : "/staff/two-step"),
+          "/admin/dsar"
+        )
+      );
       return true;
     }
     setError(data.error || `Failed (${res.status})`);

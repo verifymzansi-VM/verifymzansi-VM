@@ -347,7 +347,7 @@ function ContactActionsForTarget({
               onClick={handleShare}
             >
               {copied ? <Check className="h-3 w-3" /> : <Share2 className="h-3 w-3" />}
-              {copied ? "Link Copied!" : "Share"}
+              {copied ? "Link copied!" : "Share"}
             </Button>
           ) : null}
           {showReport ? (

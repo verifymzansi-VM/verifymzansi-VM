@@ -6,13 +6,15 @@ import { adminDsarCompleteSchema, adminDsarDecideSchema } from "@/lib/validation
 
 const requestId = "123e4567-e89b-42d3-a456-426614174000";
 
-const { refreshMock } = vi.hoisted(() => ({
+const { refreshMock, pushMock } = vi.hoisted(() => ({
+  pushMock: vi.fn(),
   refreshMock: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     refresh: refreshMock,
+    push: pushMock,
   }),
 }));
 
@@ -54,9 +56,9 @@ describe("DsarActionButtons", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /complete request/i }));
 
-    expect(screen.getByText("Complete Data Request")).toBeInTheDocument();
+    expect(screen.getByText("Complete data request")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByPlaceholderText(/summarize what was delivered/i), {
+    fireEvent.change(screen.getByPlaceholderText(/summarise what was delivered/i), {
       target: { value: "Export delivered securely to the requester" },
     });
 
@@ -106,6 +108,9 @@ describe("DsarActionButtons", () => {
       />
     );
     fireEvent.click(screen.getByRole("button", { name: /reject request/i }));
+    expect(screen.getByText(/Any erasure this request ordered stops/)).toBeInTheDocument();
+    expect(global.fetch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Reject and email" }));
     await waitFor(() => expect(refreshMock).toHaveBeenCalledOnce());
     const [url, options] = vi.mocked(global.fetch).mock.calls[0];
     expect(url).toBe("/api/admin/dsar/decide");
@@ -114,6 +119,55 @@ describe("DsarActionButtons", () => {
       decision: "reject",
       revision: 3,
     });
+  });
+
+  it.each([
+    ["approve", "Approve request", "Approve and email"],
+    ["reject", "Reject request", "Reject and email"],
+  ])(
+    "sends %s only after confirming, and says the requester is emailed",
+    async (decision, open, confirm) => {
+      render(
+        <DsarActionButtons
+          requestId={requestId}
+          status="submitted"
+          requestType="access"
+          identityVerified={false}
+        />
+      );
+      fireEvent.click(screen.getByRole("button", { name: open }));
+      expect(screen.getByText(/The requester is emailed/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByRole("button", { name: confirm })).not.toBeInTheDocument();
+      expect(global.fetch).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: open }));
+      fireEvent.click(screen.getByRole("button", { name: confirm }));
+      await waitFor(() => expect(refreshMock).toHaveBeenCalledOnce());
+      const [, options] = vi.mocked(global.fetch).mock.calls[0];
+      expect(JSON.parse(options!.body as string)).toEqual({ requestId, decision });
+    }
+  );
+
+  it("asks staff to confirm it's them when the last code is too old", async () => {
+    vi.mocked(global.fetch).mockResolvedValueOnce({
+      ok: false,
+      status: 403,
+      json: async () => ({ code: "step_up_required" }),
+    } as Response);
+    render(
+      <DsarActionButtons
+        requestId={requestId}
+        status="submitted"
+        requestType="access"
+        identityVerified={false}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Approve request" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve and email" }));
+    await waitFor(() =>
+      expect(pushMock).toHaveBeenCalledWith("/staff/two-step?confirm=1&next=%2Fadmin%2Fdsar")
+    );
   });
 
   it("offers no Reject on another request in progress", () => {
@@ -139,7 +193,7 @@ describe("DsarActionButtons", () => {
     );
     expect(screen.getByRole("button", { name: /complete request/i })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: /^verify identity$/i }));
-    expect(screen.getByText("Verify Requester Identity")).toBeInTheDocument();
+    expect(screen.getByText("Verify requester identity")).toBeInTheDocument();
     expect(global.fetch).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: /i have verified/i }));
     await waitFor(() => expect(refreshMock).toHaveBeenCalledOnce());

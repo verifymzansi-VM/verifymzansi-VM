@@ -80,8 +80,8 @@ export default async function MzansiBusinessPage() {
           id={CATEGORY_LISTINGS_ID}
           className="container-page scroll-mt-36 py-8 space-y-7 lg:scroll-mt-24 lg:py-10"
         >
-          {/* Compact mobile header */}
-          <div className="flex items-center justify-between lg:hidden">
+          {/* Compact mobile header; the room on the right is for the filter tab. */}
+          <div className="flex items-center justify-between gap-2 pr-8 sm:pr-6 md:pr-4 lg:hidden">
             <h1 className="font-display text-lg font-bold tracking-tight">Mzansi Business</h1>
             <Button asChild size="sm" variant="outline" className="h-11 gap-1">
               <Link href="/post/create-business">

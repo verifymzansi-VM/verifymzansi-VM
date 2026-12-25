@@ -220,184 +220,186 @@ export default function VerificationHelpPage() {
           }
         />
 
-        <div className="container-page max-w-4xl space-y-14 py-10 sm:py-14">
-          {/* ---------- The three badges ---------- */}
-          <section aria-labelledby="badges-title">
-            <SectionHeading
-              id="badges-title"
-              title="Three verification badges"
-              lede="Each badge shows buyers what we checked. Start with ID reviewed."
-            />
-            <ul className="mt-6 grid gap-3 sm:grid-cols-3">
-              {BADGE_KINDS.map((kind) => (
-                <li key={kind} className="surface-card flex gap-3 p-4 sm:flex-col sm:p-5">
-                  <TrustPatchArt kind={kind} size="md" />
-                  <div>
-                    <h3 className="font-body text-base font-semibold text-foreground">
-                      {TRUST_PATCH_COPY[kind].name}
-                    </h3>
-                    <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                      {TRUST_PATCH_COPY[kind].meaning}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-              <Link
-                href="/verification"
-                className="font-semibold text-link underline underline-offset-4"
-              >
-                See your badges
-              </Link>
-              <Link
-                href="/trust-safety#badges"
-                className="font-semibold text-link underline underline-offset-4"
-              >
-                How we check each badge
-              </Link>
-            </p>
-          </section>
-
-          {/* ---------- Steps overview ---------- */}
-          <section aria-labelledby="steps-title">
-            <SectionHeading
-              id="steps-title"
-              title="Getting ID reviewed"
-              lede="Three checks, plus your area (needed to post). Have your South African Smart ID card or green ID book ready."
-            />
-            <ol className="mt-6 grid gap-3 sm:grid-cols-2">
-              {STEPS.map((step, index) => (
-                <li key={step.name} className="surface-card flex gap-4 p-5">
-                  <span className="icon-tile area-market-tile">
-                    <step.icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <div>
-                    <p className="text-xs font-semibold text-link">Step {index + 1}</p>
-                    <h3 className="font-body text-base font-semibold text-foreground">
-                      {step.name}
-                    </h3>
-                    <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                      {step.description}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <div className="mt-3 flex gap-4 rounded-2xl border border-dashed border-border p-5">
-              <span className="icon-tile bg-muted text-foreground">
-                <AREA.icon className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <div>
-                <h3 className="font-body text-base font-semibold text-foreground">{AREA.name}</h3>
-                <p className="mt-1 text-sm leading-6 text-muted-foreground">{AREA.description}</p>
-              </div>
-            </div>
-          </section>
-
-          {/* ---------- Camera troubleshooting ---------- */}
-          <section aria-labelledby="camera-title">
-            <SectionHeading
-              id="camera-title"
-              title="Camera not opening?"
-              lede="Allow camera access in your browser."
-            />
-            <div className="mt-6 grid gap-3 md:grid-cols-2">
-              {CAMERA_HELP.map((group) => (
-                <div key={group.title} className="surface-card p-5">
-                  <div className="flex items-center gap-3">
-                    <span className="icon-tile bg-muted text-foreground">
-                      <group.icon className="h-5 w-5" aria-hidden="true" />
-                    </span>
+        <div className="container-page py-10 sm:py-14">
+          <div className="max-w-4xl space-y-14">
+            {/* ---------- The three badges ---------- */}
+            <section aria-labelledby="badges-title">
+              <SectionHeading
+                id="badges-title"
+                title="Three verification badges"
+                lede="Each badge shows buyers what we reviewed. Start with ID reviewed."
+              />
+              <ul className="mt-6 grid gap-3 sm:grid-cols-3">
+                {BADGE_KINDS.map((kind) => (
+                  <li key={kind} className="surface-card flex gap-3 p-4 sm:flex-col sm:p-5">
+                    <TrustPatchArt kind={kind} size="md" />
                     <div>
                       <h3 className="font-body text-base font-semibold text-foreground">
-                        {group.title}
+                        {TRUST_PATCH_COPY[kind].name}
                       </h3>
-                      <p className="text-xs text-muted-foreground">{group.subtitle}</p>
+                      <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                        {TRUST_PATCH_COPY[kind].meaning}
+                      </p>
                     </div>
-                  </div>
-                  <ul className="mt-4 space-y-2">
-                    {group.tips.map((tip) => (
-                      <li key={tip} className="flex gap-2.5 text-sm leading-6 text-foreground">
-                        <span
-                          aria-hidden="true"
-                          className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-green-600 dark:bg-brand-green-400"
-                        />
-                        {tip}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-            <p className="mt-4 rounded-2xl bg-muted/70 px-4 py-3 text-sm leading-6 text-muted-foreground">
-              Photos are taken live with the camera on the verification page — photos from your
-              gallery or files can&apos;t be used. Don&apos;t have a working camera? Ask a trusted
-              person to borrow their phone for 2 minutes using &ldquo;Continue on your phone&rdquo;,
-              or contact support for advice.
-            </p>
-          </section>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                <Link
+                  href="/verification"
+                  className="font-semibold text-link underline underline-offset-4"
+                >
+                  See your badges
+                </Link>
+                <Link
+                  href="/trust-safety#badges"
+                  className="font-semibold text-link underline underline-offset-4"
+                >
+                  How we review each badge
+                </Link>
+              </p>
+            </section>
 
-          {/* ---------- Rejection reasons ---------- */}
-          <section aria-labelledby="rejections-title">
-            <SectionHeading
-              id="rejections-title"
-              title="Common rejection reasons"
-              lede="Find your reason and follow the tips."
-            />
-            <div className="mt-6 divide-y divide-border/70 overflow-hidden rounded-2xl border border-border/70 bg-card elev-xs">
-              {REJECTIONS.map((entry) => (
-                <details key={entry.code} className="group">
-                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-                    {entry.title}
-                    <ChevronDown
-                      className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
-                      aria-hidden="true"
-                    />
-                  </summary>
-                  <div className="px-5 pb-5">
-                    <p className="text-sm leading-6 text-muted-foreground">{entry.description}</p>
-                    <ul className="mt-3 space-y-2">
-                      {entry.tips.map((tip) => (
+            {/* ---------- Steps overview ---------- */}
+            <section aria-labelledby="steps-title">
+              <SectionHeading
+                id="steps-title"
+                title="Getting ID reviewed"
+                lede="Three steps, plus your area (needed to post). Have your South African Smart ID card or green ID book ready."
+              />
+              <ol className="mt-6 grid gap-3 sm:grid-cols-2">
+                {STEPS.map((step, index) => (
+                  <li key={step.name} className="surface-card flex gap-4 p-5">
+                    <span className="icon-tile area-market-tile">
+                      <step.icon className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <div>
+                      <p className="text-xs font-semibold text-link">Step {index + 1}</p>
+                      <h3 className="font-body text-base font-semibold text-foreground">
+                        {step.name}
+                      </h3>
+                      <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                        {step.description}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              <div className="mt-3 flex gap-4 rounded-2xl border border-dashed border-border p-5">
+                <span className="icon-tile bg-muted text-foreground">
+                  <AREA.icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <h3 className="font-body text-base font-semibold text-foreground">{AREA.name}</h3>
+                  <p className="mt-1 text-sm leading-6 text-muted-foreground">{AREA.description}</p>
+                </div>
+              </div>
+            </section>
+
+            {/* ---------- Camera troubleshooting ---------- */}
+            <section aria-labelledby="camera-title">
+              <SectionHeading
+                id="camera-title"
+                title="Camera not opening?"
+                lede="Allow camera access in your browser."
+              />
+              <div className="mt-6 grid gap-3 md:grid-cols-2">
+                {CAMERA_HELP.map((group) => (
+                  <div key={group.title} className="surface-card p-5">
+                    <div className="flex items-center gap-3">
+                      <span className="icon-tile bg-muted text-foreground">
+                        <group.icon className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <div>
+                        <h3 className="font-body text-base font-semibold text-foreground">
+                          {group.title}
+                        </h3>
+                        <p className="text-xs text-muted-foreground">{group.subtitle}</p>
+                      </div>
+                    </div>
+                    <ul className="mt-4 space-y-2">
+                      {group.tips.map((tip) => (
                         <li key={tip} className="flex gap-2.5 text-sm leading-6 text-foreground">
-                          <CheckCircle2
-                            className="mt-1 h-4 w-4 shrink-0 text-meaning-ok"
+                          <span
                             aria-hidden="true"
+                            className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-green-600 dark:bg-brand-green-400"
                           />
                           {tip}
                         </li>
                       ))}
                     </ul>
                   </div>
-                </details>
-              ))}
-            </div>
-          </section>
-
-          {/* ---------- Still stuck? ---------- */}
-          <section
-            aria-labelledby="stuck-title"
-            className="hero-panel flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8"
-          >
-            <div>
-              <h2 id="stuck-title" className="font-display text-xl font-bold tracking-tight">
-                Still having trouble?
-              </h2>
-              <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                Email{" "}
-                <a
-                  href={`mailto:${SUPPORT_CONTACT_EMAIL}`}
-                  className="font-semibold text-link underline underline-offset-4"
-                >
-                  {SUPPORT_CONTACT_EMAIL}
-                </a>{" "}
-                and include your registered phone number.
+                ))}
+              </div>
+              <p className="mt-4 rounded-2xl bg-muted/70 px-4 py-3 text-sm leading-6 text-muted-foreground">
+                Photos are taken live with the camera on the verification page — photos from your
+                gallery or files can&apos;t be used. Don&apos;t have a working camera? Ask a trusted
+                person to borrow their phone for 2 minutes using &ldquo;Continue on your
+                phone&rdquo;, or contact support for advice.
               </p>
-            </div>
-            <Button asChild variant="outline" size="lg" className="shrink-0">
-              <Link href="/contact?topic=verification_appeal">Appeal a decision</Link>
-            </Button>
-          </section>
+            </section>
+
+            {/* ---------- Rejection reasons ---------- */}
+            <section aria-labelledby="rejections-title">
+              <SectionHeading
+                id="rejections-title"
+                title="Common rejection reasons"
+                lede="Find your reason and follow the tips."
+              />
+              <div className="mt-6 divide-y divide-border/70 overflow-hidden rounded-2xl border border-border/70 bg-card elev-xs">
+                {REJECTIONS.map((entry) => (
+                  <details key={entry.code} className="group">
+                    <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                      {entry.title}
+                      <ChevronDown
+                        className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+                        aria-hidden="true"
+                      />
+                    </summary>
+                    <div className="px-5 pb-5">
+                      <p className="text-sm leading-6 text-muted-foreground">{entry.description}</p>
+                      <ul className="mt-3 space-y-2">
+                        {entry.tips.map((tip) => (
+                          <li key={tip} className="flex gap-2.5 text-sm leading-6 text-foreground">
+                            <CheckCircle2
+                              className="mt-1 h-4 w-4 shrink-0 text-meaning-ok"
+                              aria-hidden="true"
+                            />
+                            {tip}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </details>
+                ))}
+              </div>
+            </section>
+
+            {/* ---------- Still stuck? ---------- */}
+            <section
+              aria-labelledby="stuck-title"
+              className="hero-panel flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8"
+            >
+              <div>
+                <h2 id="stuck-title" className="font-display text-xl font-bold tracking-tight">
+                  Still having trouble?
+                </h2>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                  Email{" "}
+                  <a
+                    href={`mailto:${SUPPORT_CONTACT_EMAIL}`}
+                    className="font-semibold text-link underline underline-offset-4"
+                  >
+                    {SUPPORT_CONTACT_EMAIL}
+                  </a>{" "}
+                  and include your registered phone number.
+                </p>
+              </div>
+              <Button asChild variant="outline" size="lg" className="shrink-0">
+                <Link href="/contact?topic=verification_appeal">Appeal a decision</Link>
+              </Button>
+            </section>
+          </div>
         </div>
       </main>
 

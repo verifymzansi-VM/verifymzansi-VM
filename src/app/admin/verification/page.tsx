@@ -54,10 +54,16 @@ export default async function AdminVerificationPage() {
       error: error instanceof Error ? error.message : "unknown",
     });
     return (
-      <p role="alert">
-        The verification queue could not be loaded. Refresh to try again. This does not mean the
-        queue is empty.
-      </p>
+      <div className="space-y-6">
+        <PageHeader
+          title="Verify accounts"
+          breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Verify accounts" }]}
+        />
+        <p role="alert" className="rounded-xl border p-4 text-sm">
+          The verification queue could not be loaded. Refresh to try again. This does not mean the
+          queue is empty.
+        </p>
+      </div>
     );
   }
   const [pendingGroups, totalPending, evidenceDeskEnabled, myClaims] = loaded;
@@ -77,7 +83,7 @@ export default async function AdminVerificationPage() {
       <PageHeader
         title="Verify accounts"
         description="Claim verification requests to review them. Highest risk comes first."
-        breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Verification" }]}
+        breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Verify accounts" }]}
       >
         <Badge variant="outline" className="gap-1">
           {/* Home and the menu count people; one person's check has an ID part and a selfie part. */}

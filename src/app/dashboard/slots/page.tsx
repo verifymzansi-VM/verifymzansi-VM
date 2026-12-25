@@ -102,7 +102,7 @@ export default async function MySlotsPage() {
       ) : (
         <p
           role="status"
-          className="rounded-2xl border border-border p-5 text-sm text-muted-foreground"
+          className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground"
         >
           Your slots cannot be shown right now. Please try again in a few minutes.
         </p>

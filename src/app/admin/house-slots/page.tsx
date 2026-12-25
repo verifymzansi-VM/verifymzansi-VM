@@ -7,7 +7,7 @@ import { readHouseSlots, type HouseSlotHolder } from "@/lib/foundation/house-slo
 import { FoundationStaffCommandError } from "@/lib/foundation/staff-command";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 import { createLogger } from "@/lib/utils/logger";
-import { formatSaShortDate } from "@/lib/utils/format";
+import { formatSaLongDate } from "@/lib/utils/format";
 
 export const metadata = {
   title: "House slots — Admin",
@@ -57,7 +57,7 @@ export default async function HouseSlotsPage() {
                   <tr key={`${h.holder}-${h.endsAt}`} className="border-t">
                     <td className="py-2">{h.holder}</td>
                     <td className="py-2">{h.slots}</td>
-                    <td className="py-2">{formatSaShortDate(h.endsAt)}</td>
+                    <td className="py-2">{formatSaLongDate(h.endsAt)}</td>
                   </tr>
                 ))}
               </tbody>

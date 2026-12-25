@@ -15,7 +15,7 @@ import { BankReferenceFields, ClearedOnField, southAfricanToday } from "./slot-o
 /**
  * Staff record a cleared bank transfer to an invoice (P2b): the database takes
  * the customer, slots and amount from the invoice. Another staff member then
- * confirms it under 'Waiting for a second staff member' on Payments & Refunds;
+ * confirms it under 'Waiting for a second staff member' on Payments & refunds;
  * only that pays the invoice and starts the slots. Audited.
  */
 export function InvoiceTransferForm({ invoiceNumber }: { invoiceNumber: string }) {
@@ -25,7 +25,7 @@ export function InvoiceTransferForm({ invoiceNumber }: { invoiceNumber: string }
   return (
     <AdminCard
       title="Record a bank transfer to this invoice"
-      description="Only after the money has cleared in the bank account. Another staff member then confirms it on Payments & Refunds; only then the invoice is paid and the slots start."
+      description="Only after the money has cleared in the bank account. Another staff member then confirms it on Payments & refunds; only then the invoice is paid and the slots start."
     >
       <ActionMessage message={message} />
       {!open ? (

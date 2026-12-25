@@ -446,7 +446,7 @@ describe("VerificationPage", () => {
       ).toBeGreaterThan(0);
     });
 
-    expect(screen.getByText(/4 of 4 steps submitted/i)).toBeInTheDocument();
+    expect(screen.getByText("Your 4 steps are submitted; review is next")).toBeInTheDocument();
     const phoneRows = screen
       .getAllByText(/^Phone$/i)
       .map((element) => element.closest("div"))
@@ -567,7 +567,7 @@ describe("VerificationPage", () => {
     });
 
     expect(screen.getAllByText(/Your account is verified/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/4 of 4 steps submitted/i)).toBeInTheDocument();
+    expect(screen.getByText("All steps are done")).toBeInTheDocument();
     expect(screen.getAllByText(/^Approved$/i).length).toBeGreaterThanOrEqual(4);
     expect(screen.queryByRole("heading", { name: /Step 2: ID details/i })).not.toBeInTheDocument();
     expect(

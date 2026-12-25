@@ -5,29 +5,58 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Gavel, AlertTriangle, Clock, Scale } from "lucide-react";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
+import { createLogger } from "@/lib/utils/logger";
+import { formatSaLongDate } from "@/lib/utils/format";
+import { governanceLabel } from "../labels";
 
 export const metadata = {
   title: "Escalations — Governance",
   description: "Review escalated decisions requiring governance approval.",
 };
 
+const LIST_SIZE = 50;
+
+function Header({ count }: { count?: string }) {
+  return (
+    <PageHeader
+      title="Escalations"
+      description="Decisions escalated from moderators requiring governance approval."
+      breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Escalations" }]}
+    >
+      {count && <Badge variant="outline">{count} pending</Badge>}
+    </PageHeader>
+  );
+}
+
 export default async function GovernanceEscalationsPage() {
   await requireStaff("decision:approve");
 
-  const pendingDecisions = await getPendingDecisions(50);
+  let pendingDecisions: Awaited<ReturnType<typeof getPendingDecisions>>;
+  try {
+    pendingDecisions = await getPendingDecisions(LIST_SIZE);
+  } catch (error) {
+    unstable_rethrow(error);
+    createLogger("GovernanceEscalations").error("Escalations read failed");
+    return (
+      <div className="space-y-6">
+        <Header />
+        <p role="alert">
+          Escalations could not be loaded. Refresh to try again. This does not mean nothing is
+          waiting.
+        </p>
+      </div>
+    );
+  }
+  // The read returns at most LIST_SIZE and no total, so a full list may have more.
+  const full = pendingDecisions.length >= LIST_SIZE;
 
   const escalated = pendingDecisions.filter((d) => d.status === "escalated");
   const pendingApproval = pendingDecisions.filter((d) => d.status === "pending_approval");
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Escalations"
-        description="Decisions escalated from moderators requiring governance approval."
-        breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Escalations" }]}
-      >
-        <Badge variant="outline">{pendingDecisions.length} pending</Badge>
-      </PageHeader>
+      <Header count={`${pendingDecisions.length}${full ? "+" : ""}`} />
 
       {/* Summary cards */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
@@ -51,7 +80,9 @@ export default async function GovernanceEscalationsPage() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total in queue</CardTitle>
+            <CardTitle className="text-sm font-medium">
+              {full ? "Listed" : "Total in queue"}
+            </CardTitle>
             <Clock className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -63,7 +94,7 @@ export default async function GovernanceEscalationsPage() {
       {/* Decision queue */}
       <Card>
         <CardHeader>
-          <CardTitle>Decision Queue</CardTitle>
+          <CardTitle>Decision queue</CardTitle>
         </CardHeader>
         <CardContent>
           {pendingDecisions.length === 0 ? (
@@ -76,32 +107,36 @@ export default async function GovernanceEscalationsPage() {
                 <Link
                   key={decision.id}
                   href={`/admin/governance/escalations/${decision.id}`}
-                  className="flex items-center justify-between rounded-lg border p-4 hover:bg-muted/50 transition-colors"
+                  className="flex items-center justify-between gap-3 rounded-lg border p-4 hover:bg-muted/50 transition-colors"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     {decision.status === "escalated" ? (
-                      <AlertTriangle className="h-4 w-4 text-meaning-warn" />
+                      <AlertTriangle className="h-4 w-4 shrink-0 text-meaning-warn" />
                     ) : (
-                      <Scale className="h-4 w-4 text-blue-500" />
+                      <Scale className="h-4 w-4 shrink-0 text-blue-500" />
                     )}
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-sm font-medium">
-                        {decision.action_category.replace(/_/g, " ")} — {decision.case_type}
+                        {governanceLabel(decision.action_category)} ·{" "}
+                        {governanceLabel(decision.case_type)}
                       </p>
-                      <p className="text-xs text-muted-foreground">
-                        Case: {decision.case_id} ·{" "}
-                        {new Date(decision.created_at).toLocaleDateString("en-ZA", {
-                          timeZone: "Africa/Johannesburg",
-                        })}
+                      <p className="break-all text-xs text-muted-foreground">
+                        Case: {decision.case_id} · {formatSaLongDate(decision.created_at)}
                       </p>
                     </div>
                   </div>
                   <Badge variant={decision.status === "escalated" ? "destructive" : "secondary"}>
-                    {decision.status.replace(/_/g, " ")}
+                    {governanceLabel(decision.status)}
                   </Badge>
                 </Link>
               ))}
             </div>
+          )}
+          {full && (
+            <p className="mt-3 text-xs text-muted-foreground">
+              Only the first {LIST_SIZE} are listed and counted here, newest first. Older ones
+              appear as these are decided.
+            </p>
           )}
         </CardContent>
       </Card>

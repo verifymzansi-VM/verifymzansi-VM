@@ -79,7 +79,7 @@ export function EvidenceMetadataPanel({
             {step.metadata && Object.keys(step.metadata).length > 0 && (
               <div className="pt-1">
                 <p className="mb-1 font-medium text-muted-foreground">Metadata</p>
-                <pre className="max-h-32 overflow-auto rounded bg-muted p-2 text-[10px] dark:bg-muted">
+                <pre className="max-h-32 overflow-auto rounded bg-muted p-2 text-xs dark:bg-muted">
                   {JSON.stringify(step.metadata, null, 2)}
                 </pre>
               </div>
@@ -138,7 +138,7 @@ export function EvidenceMetadataPanel({
                   <span className="font-medium">{pr.provider_name}</span>
                   <Badge
                     variant="outline"
-                    className={`text-[10px] ${
+                    className={`text-xs ${
                       pr.provider_status === "approved"
                         ? "border-brand-green/40 text-brand-green"
                         : pr.provider_status === "rejected"
@@ -226,9 +226,7 @@ function Row({
   return (
     <div className="flex items-start justify-between gap-4">
       <span className="shrink-0 text-muted-foreground">{label}</span>
-      <span className={`text-right break-all ${mono ? "font-mono text-[10px]" : ""}`}>
-        {content}
-      </span>
+      <span className={`text-right break-all ${mono ? "font-mono text-xs" : ""}`}>{content}</span>
     </div>
   );
 }

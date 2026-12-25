@@ -109,7 +109,8 @@ function NoticeBox({
       </>
     );
   } else {
-    tone = "border-brand-red-200 bg-brand-red-50 text-brand-red-900";
+    tone =
+      "border-brand-red-200 bg-brand-red-50 text-brand-red-900 dark:border-brand-red-500/40 dark:bg-brand-red-500/10 dark:text-foreground";
     icon = <AlertCircle className="h-4 w-4 text-destructive" />;
     body =
       notice.reason === "member_invitation_account_exists" ? (
@@ -279,7 +280,7 @@ export function MemberInvitationsClient({
                   key={row.email}
                   className={cn(
                     "flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5",
-                    highlight === row.email && "bg-brand-green-50"
+                    highlight === row.email && "bg-brand-green-50 dark:bg-brand-green-950/40"
                   )}
                 >
                   <div className="min-w-0 flex-1 basis-56">

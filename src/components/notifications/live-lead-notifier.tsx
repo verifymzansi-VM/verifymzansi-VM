@@ -22,11 +22,11 @@ export function LiveLeadNotifier({ userId }: LiveLeadNotifierProps) {
   useLiveNotificationListener({
     userId,
     matches: isLeadNotification,
-    fallbackTitle: "New lead received",
+    fallbackTitle: "New enquiry",
     fallbackDescription: "A buyer sent you a new enquiry.",
     fallbackHref: "/dashboard/leads",
     toastVariant: "success",
-    actionAltText: "Open leads inbox",
+    actionAltText: "Open enquiries",
     actionLabel: "View",
     afterToast: ({ notificationId, description, targetHref }) => {
       if (typeof window === "undefined" || !("Notification" in window)) {

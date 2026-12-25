@@ -357,9 +357,9 @@ describe("Dashboard listings page", () => {
     expect(screen.getByRole("button", { name: "Ended (1)" })).toBeInTheDocument();
     // Each post shows its view count.
     expect(screen.getByText("18")).toBeInTheDocument();
-    expect(screen.getByText("Expires 07 Mar 2026 (in 2d)")).toBeInTheDocument();
+    expect(screen.getByText("Expires 07 Mar 2026 (in 2 days)")).toBeInTheDocument();
     expect(screen.getByText("Nkambeni")).toBeInTheDocument();
-    expect(screen.getByText("Expires 08 Mar 2026 (in 3d)")).toBeInTheDocument();
+    expect(screen.getByText("Expires 08 Mar 2026 (in 3 days)")).toBeInTheDocument();
 
     expect(screen.getByText("Needs VIN photo")).toBeInTheDocument();
     expect(screen.getByText("Township Tutors")).toBeInTheDocument();
@@ -437,8 +437,8 @@ describe("Dashboard listings page", () => {
     expect(screen.getByText(/Will be deleted on/)).toBeInTheDocument();
     // The replaced copy is kept for the record: it is not sent for review again.
     expect(screen.queryByRole("button", { name: "Resubmit" })).toBeNull();
-    // A business card's Verify link; Market items say what the check gives.
-    expect(screen.getByRole("link", { name: "Verify" })).toBeInTheDocument();
+    // A business card's badges link; Market items say what the check gives.
+    expect(screen.getByRole("link", { name: "Get badges" })).toBeInTheDocument();
     expect(screen.queryByText("Book a viewing")).toBeNull();
   });
 });

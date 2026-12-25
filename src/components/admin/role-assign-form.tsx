@@ -44,6 +44,7 @@ export function RoleAssignForm({ mode }: { mode: "admin" | "governor" }) {
   const [newRole, setNewRole] = useState<string>("");
   const [reason, setReason] = useState("");
 
+  const roleLabel = ADMIN_ROLES.find((r) => r.value === newRole)?.label ?? newRole;
   const isValid = targetEmail.includes("@") && newRole !== "" && reason.trim().length >= 5;
 
   function handleSubmitClick() {
@@ -79,7 +80,7 @@ export function RoleAssignForm({ mode }: { mode: "admin" | "governor" }) {
         description:
           data.status === "proposed"
             ? "Another reviewer must approve this change before it takes effect."
-            : `Changed to ${newRole}.`,
+            : `Changed to ${roleLabel}.`,
       });
 
       setTargetEmail("");
@@ -153,7 +154,7 @@ export function RoleAssignForm({ mode }: { mode: "admin" | "governor" }) {
             <Label htmlFor="ra-reason">Reason</Label>
             <Textarea
               id="ra-reason"
-              placeholder="Briefly explain the role change (min 5 chars)"
+              placeholder="Briefly explain the role change (at least 5 characters)"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               disabled={busy}
@@ -172,13 +173,16 @@ export function RoleAssignForm({ mode }: { mode: "admin" | "governor" }) {
       <Dialog open={showConfirm} onOpenChange={setShowConfirm}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Confirm Role Change</DialogTitle>
+            <DialogTitle>Confirm role change</DialogTitle>
             <DialogDescription>
               You are about to change the role for{" "}
               <strong className="text-foreground">{targetEmail}</strong> to{" "}
-              <Badge variant="outline">{newRole}</Badge>.
+              <Badge variant="outline">{roleLabel}</Badge>.
               <br />
-              This action will be audited and cannot be undone automatically.
+              {mode === "admin"
+                ? "A promotion, or lowering an admin, takes effect only after another staff member approves it. Lowering a moderator or governor usually takes effect at once."
+                : "An admin must approve this before it takes effect."}{" "}
+              The change is recorded in the audit log.
             </DialogDescription>
           </DialogHeader>
           <div className="rounded-md bg-muted p-3 text-sm">
@@ -188,7 +192,7 @@ export function RoleAssignForm({ mode }: { mode: "admin" | "governor" }) {
             <Button variant="outline" onClick={() => setShowConfirm(false)}>
               Cancel
             </Button>
-            <Button onClick={handleConfirm}>Confirm Assignment</Button>
+            <Button onClick={handleConfirm}>Confirm role change</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

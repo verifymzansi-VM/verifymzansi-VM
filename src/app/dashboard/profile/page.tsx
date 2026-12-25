@@ -22,6 +22,7 @@ import {
   AlertCircle,
   ChevronRight,
 } from "lucide-react";
+import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -229,7 +230,8 @@ export default function ProfilePage() {
 
   const passwordRequirements = [
     { label: `${PASSWORD_MIN_LENGTH}+ characters`, met: newPassword.length >= PASSWORD_MIN_LENGTH },
-    { label: "Up to 128 characters", met: newPassword.length <= 128 },
+    // The upper limit is far away, so it only shows once it is passed.
+    ...(newPassword.length > 128 ? [{ label: "Up to 128 characters", met: false }] : []),
   ];
 
   // Once the page unmounts, no delayed redirect may still fire or be set. If
@@ -794,29 +796,34 @@ export default function ProfilePage() {
   function getVerificationBadge() {
     switch (verificationStatus) {
       case "verified":
-        return <Badge variant="verified">Verified</Badge>;
+        return <Badge variant="verified">ID reviewed</Badge>;
       case "pending_review":
         return <Badge variant="pending">In review</Badge>;
       case "rejected":
         return <Badge variant="rejected">Needs fixing</Badge>;
       default:
-        return <Badge variant="draft">Not verified</Badge>;
+        return <Badge variant="draft">ID not reviewed</Badge>;
     }
   }
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-8">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      <div
+        role="status"
+        className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground"
+      >
+        <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" />
+        Loading your profile
       </div>
     );
   }
 
   return (
     <div className="max-w-2xl space-y-5">
-      <h1 className="font-display text-[1.75rem] font-bold leading-tight tracking-tight sm:text-[2.25rem]">
-        My profile
-      </h1>
+      <PageHeader
+        title="My profile"
+        breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "My profile" }]}
+      />
 
       {/* Who you are: photo, name and the one verification mark, on every tab */}
       <Card>
@@ -922,7 +929,7 @@ export default function ProfilePage() {
                 <div className="space-y-1.5">
                   <Label htmlFor="displayName" className="flex items-center gap-1.5">
                     {/* A locked name cannot be edited, so it is not marked required. */}
-                    {isNameLocked ? "Display Name" : "Display Name *"}
+                    {isNameLocked ? "Display name" : "Display name *"}
                     {isNameLocked && (
                       <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-label="Locked" />
                     )}
@@ -1094,7 +1101,7 @@ export default function ProfilePage() {
                     ) : (
                       <KeyRound className="h-3.5 w-3.5" />
                     )}
-                    {isSendingPasswordSetup ? "Sending..." : "Set Password"}
+                    {isSendingPasswordSetup ? "Sending..." : "Set password"}
                   </Button>
                 )}
               </div>
@@ -1247,7 +1254,7 @@ export default function ProfilePage() {
                       </p>
                     </div>
                     <Button asChild variant="outline" size="sm" className="h-11">
-                      <Link href="/forgot-password">Reset Password</Link>
+                      <Link href="/forgot-password">Reset password</Link>
                     </Button>
                   </div>
                 </>

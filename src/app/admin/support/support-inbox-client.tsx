@@ -28,6 +28,7 @@ function formatDate(iso: string) {
   return new Date(iso).toLocaleString("en-ZA", {
     day: "numeric",
     month: "short",
+    year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
     timeZone: "Africa/Johannesburg",
@@ -86,10 +87,17 @@ export function SupportInboxClient({
         value={filter}
         onChange={setFilter}
         rows={submissions}
+        label="Filter this page by status"
       />
+      <p className="text-xs text-muted-foreground">
+        Search and the status filter cover only the requests on this page.
+      </p>
 
       {error && (
-        <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <p
+          role="alert"
+          className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
           {error}
         </p>
       )}

@@ -55,8 +55,8 @@ export function ListingGridHeader() {
 
   return (
     <div className="space-y-3 mb-5">
-      {/* Toolbar row */}
-      <div className="flex items-center justify-end gap-2">
+      {/* Toolbar row; below lg the filter tab sits on the right edge. */}
+      <div className="flex items-center justify-end gap-2 pr-8 sm:pr-6 md:pr-4 lg:pr-0">
         <div className="flex items-center gap-1.5 text-muted-foreground">
           {isHydrated ? (
             <DropdownMenu modal={false}>

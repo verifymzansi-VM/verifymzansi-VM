@@ -19,8 +19,8 @@ function currentGroups(slots: Slot[]) {
 
 /**
  * The member's current plan or credit at the top of Plans and billing:
- * "VerifyMzansi credit: 25 slots from VerifyMzansi (free), 10 in use, 15 empty,
- * until 24 May 2027". Nothing when no slot is running.
+ * "Free slots from VerifyMzansi: 25 slots, 10 in use, 15 empty, until 24 May
+ * 2027". Nothing when no slot is running.
  */
 export function CurrentSlotsSummary({ slots }: { slots: Slot[] }) {
   const groups = currentGroups(slots);
@@ -28,7 +28,7 @@ export function CurrentSlotsSummary({ slots }: { slots: Slot[] }) {
   return (
     <section
       aria-labelledby="current-slots-title"
-      className="mx-auto w-full max-w-5xl rounded-2xl border border-border/70 bg-card p-4 elev-xs sm:p-5"
+      className="mx-auto w-full max-w-6xl rounded-2xl border border-border/70 bg-card p-4 elev-xs sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2
@@ -52,7 +52,7 @@ export function CurrentSlotsSummary({ slots }: { slots: Slot[] }) {
               <span className="font-semibold text-foreground">{slotKindName(slot)}</span>
               <span className="text-muted-foreground">
                 {": "}
-                {slotGroupCount(slot.source, places, used)}, until {formatSaLongDate(slot.ends_at)}
+                {slotGroupCount(places, used)}, until {formatSaLongDate(slot.ends_at)}
               </span>
             </li>
           );

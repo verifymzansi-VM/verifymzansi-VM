@@ -8,7 +8,7 @@ export interface StatChip {
   href: string;
   icon: React.ElementType;
   toneClassName: string;
-  /** Highlight the chip (e.g. unread leads waiting) */
+  /** Highlight the chip (e.g. unread enquiries waiting) */
   notify?: boolean;
 }
 
@@ -30,7 +30,7 @@ const defaultChips = (counts: {
     toneClassName: "area-market-tile",
   },
   {
-    label: "New leads",
+    label: "New enquiries",
     value: counts.unreadLeads,
     href: "/dashboard/leads",
     icon: MessageSquare,

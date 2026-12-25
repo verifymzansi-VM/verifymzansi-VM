@@ -56,6 +56,16 @@ function words(code: string): string {
   return code.replace(/_/g, " ");
 }
 
+function Header() {
+  return (
+    <PageHeader
+      title="Operations health"
+      description="Work that did not finish, scheduled jobs that stopped, and incidents that need a person."
+      breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Operations health" }]}
+    />
+  );
+}
+
 export default async function OperationsHealthPage() {
   await requireStaff("audit:view");
 
@@ -65,22 +75,33 @@ export default async function OperationsHealthPage() {
     health = await readStaffOperationsHealth(api);
   } catch (error) {
     if (error instanceof FoundationStaffCommandError && error.mfaRequired)
-      redirect(staffVerifyHref("/staff/two-step", PATH));
+      redirect(staffVerifyHref("/staff/two-step?confirm=1", PATH));
     createLogger("OperationsHealth").error("Operations health read failed");
     return (
-      <p role="alert">
-        Operations health could not be loaded. Refresh to try again. This does not mean everything
-        is working.
-      </p>
+      <div className="space-y-6">
+        <Header />
+        <p role="alert">
+          Operations health could not be loaded. Refresh to try again. This does not mean everything
+          is working.
+        </p>
+      </div>
     );
   }
 
   const { emails, notices, payments, deletions, incidents } = health;
   const tiles = [
-    { label: "Stuck emails", value: emails.stuck },
-    { label: "Stuck notices", value: notices.stuck },
-    { label: "Payment problems", value: payments.problems },
-    { label: "Blocked deletions", value: deletions.accounts_blocked },
+    { label: "Stuck emails", value: emails.stuck, alert: emails.stuck > 0 },
+    { label: "Stuck notices", value: notices.stuck, alert: notices.stuck > 0 },
+    {
+      label: "Payment problems",
+      value: payments.problems,
+      alert: payments.problems > 0 || payments.not_activated > 0,
+    },
+    {
+      label: "Blocked deletions",
+      value: deletions.accounts_blocked,
+      alert: deletions.accounts_blocked > 0,
+    },
   ];
   const retentionTiles = [
     { label: "Evidence past its purge date", value: deletions.evidence_overdue, alert: true },
@@ -91,11 +112,7 @@ export default async function OperationsHealthPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Operations health"
-        description="Work that did not finish, scheduled jobs that stopped, and incidents that need a person."
-        breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Operations health" }]}
-      />
+      <Header />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {tiles.map((tile) => (
@@ -103,7 +120,9 @@ export default async function OperationsHealthPage() {
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium">{tile.label}</CardTitle>
             </CardHeader>
-            <CardContent className="text-2xl font-bold">{tile.value}</CardContent>
+            <CardContent className={`text-2xl font-bold ${tile.alert ? "text-destructive" : ""}`}>
+              {tile.value}
+            </CardContent>
           </Card>
         ))}
       </div>
@@ -220,7 +239,7 @@ export default async function OperationsHealthPage() {
           <p className="text-sm text-muted-foreground">
             Seen in the past 7 days. Work on them from{" "}
             <Link href="/admin/payments" className="font-medium underline">
-              Payments &amp; Refunds
+              Payments &amp; refunds
             </Link>
             .
           </p>

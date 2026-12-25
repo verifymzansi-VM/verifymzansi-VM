@@ -23,7 +23,9 @@ import {
   PendingPaymentActions,
   usePendingPayment,
 } from "@/components/billing/pending-payment-actions";
+import { CheckoutActions } from "@/components/billing/checkout-actions";
 import { CheckoutTermsLinks, NoVatCharged } from "@/components/billing/checkout-terms-links";
+import { cn } from "@/lib/utils";
 
 /** The running package as "Add slots" offers it (api.get_my_package_add_offer). */
 export interface PackageAddOffer {
@@ -154,6 +156,15 @@ export function PackageAddCheckout({
   const canPay = !blocked && quote.kind === "online" && consent && state === "idle";
   const canAskInvoice =
     !blocked && quote.kind === "invoice" && invoiceConsent && state === "idle" && !requested;
+  // The tick still missing before the main button works.
+  const missingConsentId =
+    blocked || state !== "idle"
+      ? null
+      : quote.kind === "online" && !consent
+        ? `${ids}-consent`
+        : quote.kind === "invoice" && !invoiceConsent && !requested
+          ? `${ids}-invoice-consent`
+          : null;
   const addHref = `/billing/package/add?slots=${slots ?? 1}`;
   const busyIcon = <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />;
   // The one main button: ask for an invoice, or pay online.
@@ -286,7 +297,14 @@ export function PackageAddCheckout({
 
   return (
     <CheckoutShell>
-      <div className="grid w-full max-w-md rounded-3xl border border-border/70 bg-card elev-md lg:max-w-4xl lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:grid-rows-[auto_1fr]">
+      <div
+        className={cn(
+          "flex w-full max-w-md flex-col rounded-3xl border border-border/70 bg-card elev-md",
+          // Without a package there is only one column to show.
+          offer &&
+            "lg:grid lg:max-w-4xl lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:grid-rows-[auto_1fr]"
+        )}
+      >
         <div className="p-5 pb-0 sm:p-7 sm:pb-0 lg:col-start-1 lg:row-start-1">
           <p className="inline-flex rounded-full bg-muted px-3 py-1 text-xs font-semibold text-foreground">
             {offer ? `Multi-listing · ${offer.places} slots` : "Multi-listing"}
@@ -411,122 +429,129 @@ export function PackageAddCheckout({
           </section>
         ) : null}
 
-        <div className="sticky bottom-0 flex flex-col gap-3 rounded-b-3xl border-t border-border/60 bg-card/95 px-5 pb-4 pt-3 backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:px-7 sm:pb-7 sm:pt-5 sm:backdrop-blur-none lg:col-start-1 lg:row-start-2 lg:pt-6">
-          {error ? (
-            <p
-              role="alert"
-              className="rounded-xl border border-destructive/30 bg-destructive/5 px-3.5 py-3 text-sm text-destructive"
-            >
-              {error}
-              {needsSignIn ? (
-                <>
-                  {" "}
-                  <Link
-                    href={`/login?returnUrl=${encodeURIComponent(addHref)}`}
-                    className="font-semibold underline underline-offset-2"
-                  >
-                    Sign in
-                  </Link>
-                </>
-              ) : null}
-            </p>
-          ) : null}
-          {block === "id_review" ? (
-            <div
-              role="status"
-              data-testid="package-add-block-id_review"
-              className="flex flex-col gap-3 rounded-xl border border-border/80 bg-muted/40 p-3.5 text-sm leading-6 text-foreground"
-            >
-              <p>
-                Your ID review must be accepted before you add slots, so you never pay for days you
-                cannot use.
-              </p>
-              <Button asChild variant="outline" className="h-11 rounded-full">
-                <Link href="/verification">Go to my ID review</Link>
-              </Button>
-            </div>
-          ) : block === "no_package" || offer === null ? (
-            <p
-              role="status"
-              data-testid="package-add-block-no_package"
-              className="rounded-xl border border-border/80 bg-muted/40 p-3.5 text-sm leading-6 text-foreground"
-            >
-              Slots are added to a running Multi-listing package. You have none now.
-            </p>
-          ) : offer.invoiceUnpaid && !requested ? (
-            <p
-              role="status"
-              data-testid="package-add-invoice-unpaid"
-              className="rounded-xl border border-border/80 bg-muted/40 p-3.5 text-sm leading-6 text-foreground"
-            >
-              {"Your package invoice is not paid yet. Pay it from "}
-              <Link
-                href="/billing/invoices"
-                className="font-medium text-link underline underline-offset-2"
-              >
-                Invoices
-              </Link>
-              {" before adding more slots."}
-            </p>
-          ) : quote.kind === "invoice" ? (
+        <CheckoutActions
+          notes={
             <>
-              <div
-                role="status"
-                data-testid="package-add-invoice"
-                className="flex items-start gap-3 rounded-xl border border-brand-gold-300/70 bg-brand-gold-50/70 p-3.5 text-sm leading-6 text-foreground dark:border-brand-gold-700/50 dark:bg-brand-gold-950/30"
-              >
-                <ReceiptText
-                  aria-hidden="true"
-                  className="mt-0.5 h-5 w-5 shrink-0 text-meaning-star"
-                />
-                <p>
-                  {requested ? (
-                    <>
-                      {`Invoice requested for ${requested.slots} ${requested.slots === 1 ? "slot" : "slots"} (${formatPlanPrice(requested.totalCents)}). We will let you know when it is ready; then pay it from `}
-                      <Link
-                        href="/billing/invoices"
-                        className="font-medium text-link underline underline-offset-2"
-                      >
-                        Invoices
-                      </Link>
-                      .
-                    </>
-                  ) : (
-                    `Above ${onlineMaxCents === null ? "the online limit" : formatPlanPrice(onlineMaxCents)} or ${PACKAGE_MAX_ONLINE_SLOTS} slots in all, we send an invoice. Pay it by bank transfer within 3 days.`
-                  )}
-                </p>
-              </div>
-              {requested ? null : (
-                <Consent
-                  id={`${ids}-invoice-consent`}
-                  checked={invoiceConsent}
-                  onChange={setInvoiceConsent}
+              {block === "id_review" ? (
+                <div
+                  role="status"
+                  data-testid="package-add-block-id_review"
+                  className="flex flex-col gap-3 rounded-xl border border-border/80 bg-muted/40 p-3.5 text-sm leading-6 text-foreground"
                 >
-                  {INVOICE_COOLING_OFF_CONSENT}
+                  <p>
+                    Your ID review must be accepted before you add slots, so you never pay for days
+                    you cannot use.
+                  </p>
+                  <Button asChild variant="outline" className="h-11 rounded-full">
+                    <Link href="/verification">Go to my ID review</Link>
+                  </Button>
+                </div>
+              ) : block === "no_package" || offer === null ? (
+                <p
+                  role="status"
+                  data-testid="package-add-block-no_package"
+                  className="rounded-xl border border-border/80 bg-muted/40 p-3.5 text-sm leading-6 text-foreground"
+                >
+                  Slots are added to a running Multi-listing package. You have none now.
+                </p>
+              ) : offer.invoiceUnpaid && !requested ? (
+                <p
+                  role="status"
+                  data-testid="package-add-invoice-unpaid"
+                  className="rounded-xl border border-border/80 bg-muted/40 p-3.5 text-sm leading-6 text-foreground"
+                >
+                  {"Your package invoice is not paid yet. Pay it from "}
+                  <Link
+                    href="/billing/invoices"
+                    className="font-medium text-link underline underline-offset-2"
+                  >
+                    Invoices
+                  </Link>
+                  {" before adding more slots."}
+                </p>
+              ) : quote.kind === "invoice" ? (
+                <>
+                  <div
+                    role="status"
+                    data-testid="package-add-invoice"
+                    className="flex items-start gap-3 rounded-xl border border-brand-gold-300/70 bg-brand-gold-50/70 p-3.5 text-sm leading-6 text-foreground dark:border-brand-gold-700/50 dark:bg-brand-gold-950/30"
+                  >
+                    <ReceiptText
+                      aria-hidden="true"
+                      className="mt-0.5 h-5 w-5 shrink-0 text-meaning-star"
+                    />
+                    <p>
+                      {requested ? (
+                        <>
+                          {`Invoice requested for ${requested.slots} ${requested.slots === 1 ? "slot" : "slots"} (${formatPlanPrice(requested.totalCents)}). We will let you know when it is ready; then pay it from `}
+                          <Link
+                            href="/billing/invoices"
+                            className="font-medium text-link underline underline-offset-2"
+                          >
+                            Invoices
+                          </Link>
+                          .
+                        </>
+                      ) : (
+                        `Above ${onlineMaxCents === null ? "the online limit" : formatPlanPrice(onlineMaxCents)} or ${PACKAGE_MAX_ONLINE_SLOTS} slots in all, we send an invoice. Pay it by bank transfer within 3 days.`
+                      )}
+                    </p>
+                  </div>
+                  {requested ? null : (
+                    <Consent
+                      id={`${ids}-invoice-consent`}
+                      checked={invoiceConsent}
+                      onChange={setInvoiceConsent}
+                    >
+                      {INVOICE_COOLING_OFF_CONSENT}
+                    </Consent>
+                  )}
+                </>
+              ) : quote.kind === "online" ? (
+                <Consent id={`${ids}-consent`} checked={consent} onChange={setConsent}>
+                  {PACKAGE_ADD_COOLING_OFF_CONSENT}
                 </Consent>
-              )}
+              ) : null}
+              {pendingPayment &&
+              typeof pendingPayment.slots === "number" &&
+              typeof pendingPayment.amountCents === "number" ? (
+                <p data-testid="unpaid-order" className="text-sm font-medium text-foreground">
+                  {`Unpaid package order: ${pendingPayment.slots} slots, ${formatPlanPrice(pendingPayment.amountCents)}`}
+                </p>
+              ) : null}
+              {pendingPayment ? (
+                <PendingPaymentActions
+                  pendingPayment={pendingPayment}
+                  cancelling={cancelling}
+                  onCancel={cancelPending}
+                />
+              ) : null}
             </>
-          ) : quote.kind === "online" ? (
-            <Consent id={`${ids}-consent`} checked={consent} onChange={setConsent}>
-              {PACKAGE_ADD_COOLING_OFF_CONSENT}
-            </Consent>
-          ) : null}
-          {pendingPayment &&
-          typeof pendingPayment.slots === "number" &&
-          typeof pendingPayment.amountCents === "number" ? (
-            <p data-testid="unpaid-order" className="text-sm font-medium text-foreground">
-              {`Unpaid package order: ${pendingPayment.slots} slots, ${formatPlanPrice(pendingPayment.amountCents)}`}
-            </p>
-          ) : null}
-          {pendingPayment ? (
-            <PendingPaymentActions
-              pendingPayment={pendingPayment}
-              cancelling={cancelling}
-              onCancel={cancelPending}
-            />
-          ) : null}
-          <div className="flex flex-col gap-1 sm:gap-2">
-            {mainAction ? (
+          }
+          error={
+            error ? (
+              <p
+                role="alert"
+                className="rounded-xl border border-destructive/30 bg-destructive/5 px-3.5 py-3 text-sm text-destructive"
+              >
+                {error}
+                {needsSignIn ? (
+                  <>
+                    {" "}
+                    <Link
+                      href={`/login?returnUrl=${encodeURIComponent(addHref)}`}
+                      className="font-semibold underline underline-offset-2"
+                    >
+                      Sign in
+                    </Link>
+                  </>
+                ) : null}
+              </p>
+            ) : null
+          }
+          missingConsentId={missingConsentId}
+          action={
+            mainAction ? (
               <Button
                 variant="trust-verified"
                 size="lg"
@@ -537,12 +562,13 @@ export function PackageAddCheckout({
                 {mainAction.icon}
                 {mainAction.label}
               </Button>
-            ) : null}
-            <Button asChild variant="ghost" className="h-11 rounded-full">
-              <Link href="/dashboard/slots">Back to My slots</Link>
-            </Button>
-          </div>
-        </div>
+            ) : null
+          }
+        >
+          <Button asChild variant="ghost" className="h-11 rounded-full">
+            <Link href="/dashboard/slots">Back to My slots</Link>
+          </Button>
+        </CheckoutActions>
       </div>
     </CheckoutShell>
   );

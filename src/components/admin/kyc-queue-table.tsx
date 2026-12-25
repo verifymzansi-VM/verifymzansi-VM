@@ -34,7 +34,7 @@ import { KycComparisonViewer } from "./kyc-comparison-viewer";
 import { KycPreviewLightbox } from "./kyc-preview-lightbox";
 import { KycInlinePreview } from "./kyc-inline-preview";
 import { getKycEvidenceErrorMessage } from "./kyc-evidence-errors";
-import { KYC_REVIEW_REASON_CODES } from "./kyc-review-constants";
+import { KYC_REVIEW_REASON_CODES, kycStatusLabel, kycStepLabel } from "./kyc-review-constants";
 import type { PendingVerificationGroup } from "@/lib/utils/admin-queries";
 import { OVERRIDE_REASON_CODES } from "@/lib/constants/verification";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
@@ -81,12 +81,6 @@ const STEP_ICONS: Record<string, React.ElementType> = {
   phone: Phone,
   id_doc: CreditCard,
   selfie: Camera,
-};
-
-const STEP_LABELS: Record<string, string> = {
-  phone: "Phone Verification",
-  id_doc: "ID Document",
-  selfie: "Selfie Verification",
 };
 
 const VIEWABLE_STEP_TYPES = new Set(["id_doc", "selfie"]);
@@ -270,12 +264,10 @@ export function KycQueueTable({
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-sm font-medium">{group.account_display_name}</span>
-                          <Badge variant="secondary" className="text-[10px]">
-                            {group.pending_step_count} pending
-                          </Badge>
+                          <Badge variant="secondary">{group.pending_step_count} pending</Badge>
                           {group.account_verification_status ? (
-                            <Badge variant="outline" className="text-[10px] capitalize">
-                              {group.account_verification_status.replace(/_/g, " ")}
+                            <Badge variant="outline">
+                              {kycStatusLabel(group.account_verification_status)}
                             </Badge>
                           ) : null}
                         </div>
@@ -354,12 +346,8 @@ export function KycQueueTable({
 
                     <div className="flex items-center gap-2 flex-wrap">
                       {group.steps.map((step) => (
-                        <Badge
-                          key={`${group.user_id}-${step.id}`}
-                          variant="outline"
-                          className="text-[10px]"
-                        >
-                          {STEP_LABELS[step.step_type] || step.step_type}
+                        <Badge key={`${group.user_id}-${step.id}`} variant="outline">
+                          {kycStepLabel(step.step_type)}
                         </Badge>
                       ))}
                     </div>
@@ -367,7 +355,7 @@ export function KycQueueTable({
                     <div className="space-y-2">
                       {group.steps.map((step) => {
                         const StepIcon = STEP_ICONS[step.step_type] || FileCheck;
-                        const stepLabel = STEP_LABELS[step.step_type] || step.step_type;
+                        const stepLabel = kycStepLabel(step.step_type);
                         const canViewStep = VIEWABLE_STEP_TYPES.has(step.step_type);
                         const isViewingStep = viewingStepId === step.id;
 
@@ -401,14 +389,13 @@ export function KycQueueTable({
                                   <span className="text-sm font-medium">{stepLabel}</span>
                                   <Badge
                                     variant={step.status === "pending" ? "default" : "secondary"}
-                                    className="text-[10px]"
                                   >
-                                    {step.status}
+                                    {kycStatusLabel(step.status)}
                                   </Badge>
                                   {step.reviewed_at && step.status === "pending" && (
                                     <Badge
                                       variant="outline"
-                                      className="text-[10px] border-meaning-warn text-meaning-warn"
+                                      className="border-meaning-warn text-meaning-warn"
                                     >
                                       Resubmission
                                     </Badge>
@@ -554,17 +541,15 @@ export function KycQueueTable({
           <DialogHeader>
             <DialogTitle>
               {decision === "approved"
-                ? "Approve Verification Step"
+                ? "Approve verification step"
                 : decision === "rejected"
-                  ? "Reject Verification Step"
-                  : "Request Resubmission"}
+                  ? "Reject verification step"
+                  : "Request resubmission"}
             </DialogTitle>
             <DialogDescription>
               {selectedStep && (
                 <>
-                  Reviewing{" "}
-                  <strong>{STEP_LABELS[selectedStep.step_type] || selectedStep.step_type}</strong>{" "}
-                  for{" "}
+                  Reviewing <strong>{kycStepLabel(selectedStep.step_type)}</strong> for{" "}
                   <strong>
                     {selectedStep.account_display_name || selectedStep.user_id.slice(0, 8) + "..."}
                   </strong>
@@ -594,7 +579,7 @@ export function KycQueueTable({
                   </div>
                   <div>
                     <Label htmlFor="override-reason-code" className="text-sm font-medium">
-                      Override Reason <span className="text-destructive">*</span>
+                      Override reason <span className="text-destructive">*</span>
                     </Label>
                     <select
                       id="override-reason-code"
@@ -655,7 +640,7 @@ export function KycQueueTable({
               )}
               <div>
                 <Label htmlFor="reason-code" className="text-sm font-medium">
-                  Reason Code <span className="text-destructive">*</span>
+                  Reason code <span className="text-destructive">*</span>
                 </Label>
                 <select
                   id="reason-code"
@@ -688,7 +673,11 @@ export function KycQueueTable({
             </div>
           )}
 
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
 
           <DialogFooter>
             <Button variant="outline" onClick={closeDialog} disabled={loading}>
@@ -701,10 +690,10 @@ export function KycQueueTable({
             >
               {loading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               {decision === "approved"
-                ? "Confirm Approve"
+                ? "Confirm approval"
                 : decision === "rejected"
-                  ? "Confirm Reject"
-                  : "Request Resubmission"}
+                  ? "Confirm rejection"
+                  : "Request resubmission"}
             </Button>
           </DialogFooter>
         </DialogContent>

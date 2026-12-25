@@ -57,7 +57,7 @@ import {
 //     password change (even with a wrong current password) and not by asking
 //     for a password setup link;
 //   - a Google member (no password) whose sign-in is over an hour old is
-//     asked to sign in again before "Set Password" sends anything;
+//     asked to sign in again before "Set password" sends anything;
 //   - a Google member (no password) sets a password from the profile page:
 //     the setup email's link opens the reset page, a known-breached password
 //     is refused there, the chosen one works for email sign-in, every session
@@ -88,7 +88,7 @@ import {
 // opening (/reset-password?link=...), so a form from an earlier link is told
 // apart from the latest one.
 //
-// "Set Password" sends only the member's email, no CAPTCHA token: the website
+// "Set password" sends only the member's email, no CAPTCHA token: the website
 // accepts it from a signed-in session with a recent sign-in instead, and asks
 // local Auth for the setup email with its server key.
 //
@@ -155,7 +155,7 @@ const SESSION_CHANGED = { error: "Your recovery session changed. Check the link 
 const BREACHED = {
   error: "This password has appeared in a known data breach. Choose a different password.",
 };
-/** "Set Password" without a recent sign-in (src/app/api/foundation/auth/_lib/password-setup.ts). */
+/** "Set password" without a recent sign-in (src/app/api/foundation/auth/_lib/password-setup.ts). */
 const SIGN_IN_AGAIN = {
   error: "For your security, sign out and sign in again before setting a password.",
   code: "reauthentication_required",
@@ -882,7 +882,7 @@ test.describe("account recovery and self-service", () => {
     expectNoProviderSince(mark);
   });
 
-  test("a Google member with an old sign-in is asked to sign in again before Set Password", async ({
+  test("a Google member with an old sign-in is asked to sign in again before Set password", async ({
     context,
     page,
   }) => {
@@ -903,7 +903,7 @@ test.describe("account recovery and self-service", () => {
     await expect(
       page.getByText("Set a password so you can also sign in with email.")
     ).toBeVisible();
-    await page.getByRole("button", { name: "Set Password" }).click();
+    await page.getByRole("button", { name: "Set password" }).click();
     await expect.poll(() => guarded.reply(RECOVERY_PATH).length, { timeout: 20_000 }).toBe(1);
     expect(guarded.sentTo(RECOVERY_PATH)[0].fields.join()).toBe("email");
     expect(guarded.reply(RECOVERY_PATH)[0]).toEqual({
@@ -934,7 +934,7 @@ test.describe("account recovery and self-service", () => {
       page.getByText("Set a password so you can also sign in with email.")
     ).toBeVisible();
     const requestedAfter = Date.now() - 1000;
-    await page.getByRole("button", { name: "Set Password" }).click();
+    await page.getByRole("button", { name: "Set password" }).click();
     await expect.poll(() => guarded.reply(RECOVERY_PATH).length, { timeout: 20_000 }).toBe(1);
     // The restored page sends only the email, no CAPTCHA token; the website
     // accepts it from this signed-in session with its recent sign-in.

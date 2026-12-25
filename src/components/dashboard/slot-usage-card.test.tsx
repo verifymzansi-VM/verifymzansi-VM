@@ -22,18 +22,26 @@ const entry: SlotUsageEntry = {
 };
 
 describe("SlotUsageCard", () => {
-  it("names free credits once, says they are never charged, with their end date", () => {
+  it("names free slots once, says they are never charged, with their end date", () => {
     render(<SlotUsageCard entries={[entry]} />);
-    expect(screen.getAllByText("Free credits from VerifyMzansi")).toHaveLength(1);
+    expect(screen.getAllByText("Free slots from VerifyMzansi")).toHaveLength(1);
     expect(screen.getByText("Never charged · All sections")).toBeInTheDocument();
     expect(screen.getByText(/1/, { selector: "strong" })).toBeInTheDocument();
     expect(screen.getByText("until 22 Dec 2026")).toBeInTheDocument();
     expect(screen.getByText("Does not renew automatically")).toBeInTheDocument();
   });
 
-  it("keeps other sources as before", () => {
-    render(<SlotUsageCard entries={[{ ...entry, source: "ADMIN_GRANT" }]} />);
-    expect(screen.getAllByText(/VerifyMzansi credit/)).toHaveLength(2);
+  it("calls slots given by staff the same, once, and keeps a paid plan's source", () => {
+    const { unmount } = render(<SlotUsageCard entries={[{ ...entry, source: "ADMIN_GRANT" }]} />);
+    expect(screen.getAllByText(/Free slots from VerifyMzansi/)).toHaveLength(1);
+    expect(screen.getByText("Never charged · All sections")).toBeInTheDocument();
+    unmount();
+
+    render(
+      <SlotUsageCard entries={[{ ...entry, source: "RETAIL_PAID", planName: "Market month" }]} />
+    );
+    expect(screen.getByText("Market month")).toBeInTheDocument();
+    expect(screen.getByText("Paid slot · All sections")).toBeInTheDocument();
   });
 
   it("shows 25 equal grants as one card, and grants ending on other days apart", () => {

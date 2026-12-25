@@ -48,6 +48,21 @@ describe("AdminAuditLogPage", () => {
     expect(staffGuard.requireStaff).toHaveBeenCalledWith("audit:view");
   });
 
+  it("offers the target types in words and explains the action codes", async () => {
+    render(await AdminAuditLogPage({ searchParams: Promise.resolve({ type: "organisation" }) }));
+    const type = screen.getByLabelText("Target type");
+    expect(type).toHaveValue("organisation");
+    expect(within(type).getByRole("option", { name: "Verification case" })).toHaveValue("case");
+    expect(screen.getByLabelText("Action starts with")).toHaveAccessibleDescription(
+      /searched by their code/
+    );
+  });
+
+  it("keeps a target type from an older link that is not in the list", async () => {
+    render(await AdminAuditLogPage({ searchParams: Promise.resolve({ type: "old_type" }) }));
+    expect(screen.getByLabelText("Target type")).toHaveValue("old_type");
+  });
+
   it("shows entries with the actor's name, and system events without crashing", async () => {
     readRestoredStaffAudit.mockResolvedValue({
       total: 2,

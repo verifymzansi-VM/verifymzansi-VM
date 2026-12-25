@@ -108,7 +108,7 @@ test.describe("partner programme", () => {
     answerPrompts(admin, "Synthetic partner programme check");
     await admin.goto("/admin/partners");
     await expect(
-      admin.getByRole("heading", { level: 1, name: "Partners & Commission" })
+      admin.getByRole("heading", { level: 1, name: "Partners & commission" })
     ).toBeVisible();
     await expect(admin.getByLabel(/rate/i)).toHaveCount(0);
     const account = admin.getByLabel("Partner account ID");

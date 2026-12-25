@@ -26,8 +26,10 @@ export default function RegisterInstitutionPage() {
           description="Chambers, professional bodies and business or tourism associations list their members for free; each business pays for its own posts."
           breadcrumbs={[{ label: "Business Sponsors", href: "/sponsors" }, { label: "Register" }]}
         />
-        <section className="container-page max-w-2xl py-10">
-          <RegisterInstitutionForm />
+        <section className="container-page py-10">
+          <div className="max-w-2xl">
+            <RegisterInstitutionForm />
+          </div>
         </section>
       </main>
       <Footer />

@@ -11,7 +11,7 @@ import {
 import { readRestoredOwnerPost, restoredOwnerPostRow } from "@/lib/foundation/restored-owner-posts";
 import { readHeldVideos, withHeldVideos } from "@/lib/foundation/held-videos";
 import { HELD_VIDEO_MESSAGES } from "@/lib/media/video-copies";
-import { formatZAR } from "@/lib/utils/format";
+import { formatZARShort } from "@/lib/utils/format";
 
 export const metadata = { title: "Post preview", robots: { index: false, follow: false } };
 
@@ -39,7 +39,7 @@ export default async function PostPreview({ params }: { params: Promise<{ id: st
         ? post.kind === "event"
           ? "Free entry"
           : "Free"
-        : formatZAR(item.price_cents);
+        : formatZARShort(item.price_cents);
   return (
     <article className="mx-auto max-w-3xl space-y-5">
       <Link className="link-arrow" href={`/dashboard/listings?area=${item.area}&tab=pending`}>

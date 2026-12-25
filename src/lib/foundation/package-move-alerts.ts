@@ -72,7 +72,7 @@ export const emailPackageMoveAlert: PackageMoveAlert = async (moves) => {
       ],
     })),
     closing:
-      "Staff see these under Needs attention on Payments & Refunds. See docs/RUNBOOK.md, Package moves.",
+      "Staff see these under Needs attention on Payments & refunds. See docs/RUNBOOK.md, Package moves.",
     reason: "You receive VerifyMzansi payment alerts.",
     tone: "warning",
   });

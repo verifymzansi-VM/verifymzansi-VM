@@ -63,7 +63,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ number
           />
         </div>
       </main>
-      <Footer />
+      <Footer showPostBand={false} />
     </div>
   );
 }

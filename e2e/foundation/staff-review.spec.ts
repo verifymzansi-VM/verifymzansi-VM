@@ -242,7 +242,7 @@ async function openSelfie(page: Page, card: Locator) {
       await card.getByRole("button", { name: "Preview selfie document" }).click();
     await expect(preview).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 30_000 });
-  await expect(preview.getByRole("img", { name: "Evidence: selfie" })).toBeVisible({
+  await expect(preview.getByRole("img", { name: "Evidence: Selfie verification" })).toBeVisible({
     timeout: 20_000,
   });
   return preview;
@@ -628,7 +628,7 @@ test.describe("staff review with an authenticator", () => {
     // challenge: the viewer says so (as browser-reported context) and shows no
     // "Liveness not verified" warning.
     await card.getByRole("button", { name: "Review", exact: true }).first().click();
-    const viewer = page.getByRole("dialog", { name: /^Identity Comparison/ });
+    const viewer = page.getByRole("dialog", { name: /^Identity comparison/ });
     await expect(viewer.getByText("Selfie: Browser liveness check completed")).toBeVisible({
       timeout: 20_000,
     });
@@ -637,10 +637,10 @@ test.describe("staff review with an authenticator", () => {
     await expect(viewer).toBeHidden();
     // The first step is the ID photo.
     await card.getByRole("button", { name: "Resubmit" }).first().click();
-    const dialog = page.getByRole("dialog", { name: "Request Resubmission" });
+    const dialog = page.getByRole("dialog", { name: "Request resubmission" });
     await dialog.getByRole("button", { name: "Glare or blur" }).click();
     await expect(dialog.getByLabel(/Note to the member/)).toHaveValue(RETAKE_NOTE);
-    await dialog.getByRole("button", { name: "Request Resubmission" }).click();
+    await dialog.getByRole("button", { name: "Request resubmission" }).click();
     await expect.poll(() => reply("/api/admin/verification/decide").length).toBe(1);
     expect(reply("/api/admin/verification/decide")[0]).toMatchObject({
       status: 200,
@@ -700,7 +700,9 @@ test.describe("staff review with an authenticator", () => {
       timeout: 20_000,
     });
     await expect(preview.getByRole("textbox")).toHaveValue("Half a sentence that must stay");
-    await expect(preview.getByRole("img", { name: "Evidence: selfie" })).toHaveCount(0);
+    await expect(preview.getByRole("img", { name: "Evidence: Selfie verification" })).toHaveCount(
+      0
+    );
     await expect(page).toHaveURL(`${APP_ORIGIN}/admin/verification`);
 
     // The queue opens with this code; its photos load by themselves and need a
@@ -773,7 +775,7 @@ test.describe("staff review with an authenticator", () => {
     await expect(card).toHaveCount(1);
     for (const step of ["ID", "selfie"] as const) {
       await card.getByRole("button", { name: "Review", exact: true }).first().click();
-      const viewer = page.getByRole("dialog", { name: /^Identity Comparison/ });
+      const viewer = page.getByRole("dialog", { name: /^Identity comparison/ });
       await expect(viewer).toBeVisible();
       // This member's selfie was taken for manual review: the viewer warns about it.
       await expect(viewer.getByText("Selfie: Liveness not verified")).toBeVisible({
@@ -781,16 +783,16 @@ test.describe("staff review with an authenticator", () => {
       });
       await expect(viewer.getByRole("button", { name: "Link zoom" })).toBeVisible();
       await viewer.getByRole("button", { name: "Link zoom" }).click();
-      await viewer.getByLabel("Zoom in ID Document").click();
+      await viewer.getByLabel("Zoom in ID document").click();
       await expect(viewer.getByText("125%", { exact: true })).toHaveCount(2);
-      await viewer.getByLabel("Reset zoom ID Document").click();
+      await viewer.getByLabel("Reset zoom ID document").click();
       await expect(viewer.getByText("100%", { exact: true })).toHaveCount(2);
       for (const check of REVIEW_CHECKS) await viewer.getByLabel(check).check();
       const approve = viewer.getByRole("button", { name: `Approve ${step}` });
       await expect(approve).toBeEnabled({ timeout: 20_000 });
       await approve.click();
-      const confirm = page.getByRole("dialog", { name: "Approve Verification Step" });
-      await confirm.getByRole("button", { name: "Confirm Approve" }).click();
+      const confirm = page.getByRole("dialog", { name: "Approve verification step" });
+      await confirm.getByRole("button", { name: "Confirm approval" }).click();
       await expect
         .poll(() => reply("/api/admin/verification/decide").length)
         .toBe(step === "ID" ? 1 : 2);
@@ -892,7 +894,7 @@ test.describe("staff review with an authenticator", () => {
         .filter({ has: staff.page.getByRole("button", { name: "Approve" }) })
         .last();
       await item.getByRole("button", { name: "Approve" }).click();
-      const dialog = staff.page.getByRole("dialog", { name: "Approve Content" });
+      const dialog = staff.page.getByRole("dialog", { name: "Approve content" });
       await dialog.getByRole("button", { name: "Publish" }).click();
       await expect.poll(() => staff.reply("/api/admin/content/decide").length).toBe(1);
       expect(staff.reply("/api/admin/content/decide")[0].status).toBe(200);
@@ -997,7 +999,9 @@ test.describe("staff review with an authenticator", () => {
       await act
         .getByPlaceholder("Reason for this enforcement action...")
         .fill("Copied photos confirmed against the original seller's profile.");
+      // Hiding asks once more before it is sent.
       await act.getByRole("button", { name: "Apply action" }).click();
+      await act.getByRole("button", { name: "Yes, hide this content" }).click();
       await expect.poll(() => admin.reply("/api/admin/flagging/action").length).toBe(1);
       expect(admin.reply("/api/admin/flagging/action")[0]).toMatchObject({
         status: 200,
@@ -1123,11 +1127,15 @@ test.describe("staff review with an authenticator", () => {
         .last();
       await card.getByRole("button", { name: "Verify identity" }).click();
       await admin.page
-        .getByRole("dialog", { name: "Verify Requester Identity" })
+        .getByRole("dialog", { name: "Verify requester identity" })
         .getByRole("button", { name: "I have verified the requester's identity" })
         .click();
       await expect.poll(() => admin.reply("/api/admin/dsar/decide").length).toBe(1);
       await card.getByRole("button", { name: "Approve request" }).click();
+      await admin.page
+        .getByRole("dialog", { name: "Approve this data request?" })
+        .getByRole("button", { name: "Approve and email" })
+        .click();
       await expect.poll(() => admin.reply("/api/admin/dsar/decide").length).toBe(2);
       // The requester is told of the approval by email (queued, not sent here)
       // and in the bell (20261118072601_staff_data_minimisation.sql).
@@ -1144,7 +1152,7 @@ test.describe("staff review with an authenticator", () => {
         )
       ).toBe("1");
       await card.getByRole("button", { name: "Complete request" }).click();
-      const complete = admin.page.getByRole("dialog", { name: "Complete Data Request" });
+      const complete = admin.page.getByRole("dialog", { name: "Complete data request" });
       await complete
         .getByLabel("Completion summary")
         .fill("Account data export sent to the verified address.");

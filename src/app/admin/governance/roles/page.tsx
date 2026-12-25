@@ -89,6 +89,16 @@ async function readNativeStaffRoles(actorId: string, page: number, filter?: Role
   };
 }
 
+function Header() {
+  return (
+    <PageHeader
+      title="Staff roles"
+      description="Promotions need an independent approver. Removing an admin needs another admin's approval."
+      breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Staff roles" }]}
+    />
+  );
+}
+
 export default async function GovernanceRolesPage({
   searchParams,
 }: {
@@ -108,13 +118,16 @@ export default async function GovernanceRolesPage({
     data = await readNativeStaffRoles(user.id, page, roleFilter);
   } catch (error) {
     if (error instanceof FoundationStaffCommandError && error.mfaRequired)
-      redirect(staffVerifyHref("/staff/two-step", "/admin/governance/roles"));
+      redirect(staffVerifyHref("/staff/two-step?confirm=1", "/admin/governance/roles"));
     createLogger("GovernanceRolesPage").error("Role management read failed");
     return (
-      <p role="alert">
-        Role management could not be loaded. Refresh to try again. This does not mean there are no
-        staff.
-      </p>
+      <div className="space-y-6">
+        <Header />
+        <p role="alert">
+          Role management could not be loaded. Refresh to try again. This does not mean there are no
+          staff.
+        </p>
+      </div>
     );
   }
   const { staff, staffTotal, pending, history, people } = data;
@@ -133,11 +146,7 @@ export default async function GovernanceRolesPage({
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Staff roles"
-        description="Promotions need an independent approver. Removing an admin needs another admin's approval."
-        breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Staff roles" }]}
-      />
+      <Header />
 
       <RoleAssignForm mode={canAssign ? "admin" : "governor"} />
 
@@ -174,6 +183,7 @@ export default async function GovernanceRolesPage({
                     <RoleChangeReviewActions
                       decisionId={p.id}
                       payloadVersion={p.payload_version}
+                      change={`${target.name}: ${ROLE_LABELS[p.from] ?? p.from} to ${ROLE_LABELS[p.to] ?? p.to}`}
                       canApprove={!isOwn && !isAboutMe && canReview(role, p.from, p.to)}
                       canWithdraw={isOwn}
                       blockedReason={

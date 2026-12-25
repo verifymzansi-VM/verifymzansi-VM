@@ -21,7 +21,7 @@ export type EmailHistoryDetail = {
 };
 
 const TITLES: Record<string, string> = {
-  business_check_update: "Business check update",
+  business_check_update: "Update about a business or badge review",
   post_expired: "Post ended",
   post_expiry_reminder: "Post ending soon",
   draft_deletion_warning: "Draft will be deleted",

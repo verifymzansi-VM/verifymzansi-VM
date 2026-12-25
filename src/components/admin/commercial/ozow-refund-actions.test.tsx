@@ -143,7 +143,7 @@ describe("refunds through Ozow", () => {
     expect(screen.getByRole("button", { name: "Record chargeback" })).toBeInTheDocument();
   });
 
-  it("says until when Ozow refunds a payment; the clock words it, never hides a way", () => {
+  it("says until when Ozow refunds a payment; after that, no refund through Ozow is offered", () => {
     const view = { api: true, retired: true, refundable: [payment.id], records: [] };
     const first = render(<PaymentsPanel canRefund payments={[payment]} ozow={view} />);
     // Paid 13 Nov 08:00 UTC: 13 days later is 26 Nov (South African time).
@@ -158,13 +158,152 @@ describe("refunds through Ozow", () => {
         /Ozow's 13 days for a refund ended 26 Nov 2026: pay it back by bank transfer/
       )
     ).toBeInTheDocument();
-    // The database decides (outside_refund_window), so both ways stay offered.
-    expect(screen.getByRole("button", { name: "Refund through Ozow" })).toBeInTheDocument();
+    // Ozow would refuse it: only the ways that still work stay offered.
+    expect(screen.queryByRole("button", { name: "Refund through Ozow" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Record chargeback" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Paid back by bank transfer" })).toBeInTheDocument();
     // A refund already made in the Ozow dashboard is still recorded.
     expect(
       screen.getByRole("button", { name: "Recorded in the Ozow dashboard" })
     ).toBeInTheDocument();
+  });
+
+  it("stops offering slot refunds through Ozow too, by the server's own date", () => {
+    const slot = (n: number) => ({
+      id: `3333333${n}-3333-4333-8333-333333333333`,
+      line_number: n,
+      amount_cents: 6900,
+      status: "open",
+      reversal_kind: null,
+    });
+    const left = (until: string) => [
+      {
+        payment_id: payment.id,
+        refunded_cents: 0,
+        left_cents: 13800,
+        ozow_refund_until: until,
+        first_purchase: false,
+        first_purchase_ask_until: null,
+        lines: [],
+      },
+    ];
+    const panel = (until: string) => (
+      <PaymentsPanel
+        canRefund
+        payments={[{ ...payment, amount_cents: 13800, lines: [slot(1), slot(2)] }]}
+        ozow={{ api: true, retired: true, refundable: [payment.id], records: [] }}
+        refundsLeft={left(until)}
+      />
+    );
+    const { rerender } = render(panel("2026-11-20T08:00:00Z"));
+    expect(screen.getAllByRole("button", { name: "Refund this slot through Ozow" })).toHaveLength(
+      2
+    );
+    rerender(panel("2026-11-17T08:00:00Z"));
+    expect(screen.getByText(/ended 17 Nov 2026/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Refund this slot through Ozow" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Refund through Ozow" })).toBeNull();
+    for (const name of [
+      "Slot recorded in the Ozow dashboard",
+      "Slot paid back by bank transfer",
+      "Slot chargeback",
+    ])
+      expect(screen.getAllByRole("button", { name })).toHaveLength(2);
+  });
+
+  describe("the outcome stays on screen", () => {
+    const view = { api: true, retired: false, refundable: [payment.id], records: [] };
+    const refund = () => {
+      fireEvent.click(screen.getByRole("button", { name: "Refund through Ozow" }));
+      const form = screen.getByRole("form", { name: /Refund through Ozow of/ });
+      fireEvent.change(within(form).getByRole("combobox"), { target: { value: "duplicate" } });
+      fireEvent.change(within(form).getByPlaceholderText("Why is this change being made?"), {
+        target: { value: "Paid twice by mistake" },
+      });
+      fireEvent.submit(form);
+    };
+    const row = () => document.getElementById(`payment-${payment.id}`)!;
+
+    it("beside the payment after the form closes and the page refreshes", async () => {
+      const { rerender } = render(<PaymentsPanel canRefund payments={[payment]} ozow={view} />);
+      refund();
+      expect(await within(row()).findByRole("status")).toHaveTextContent(
+        "Ozow accepted the refund"
+      );
+      await waitFor(() => expect(screen.queryByRole("form")).toBeNull());
+      expect(refresh).toHaveBeenCalled();
+      rerender(
+        <PaymentsPanel
+          canRefund
+          payments={[{ ...payment }]}
+          ozow={{ ...view, records: [record()] }}
+        />
+      );
+      expect(within(row()).getByRole("status")).toHaveTextContent("Ozow accepted the refund");
+      // The payment left the list: the outcome is still shown, with its id.
+      rerender(<PaymentsPanel canRefund payments={[]} ozow={view} />);
+      expect(screen.getByRole("status")).toHaveTextContent(
+        `Payment ${payment.id}: Ozow accepted the refund`
+      );
+    });
+
+    it("as an error when Ozow refused the refund", async () => {
+      fetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ data: { status: "failed", answered: true, sent: true } }),
+      });
+      render(<PaymentsPanel canRefund payments={[payment]} ozow={view} />);
+      refund();
+      expect(await within(row()).findByRole("alert")).toHaveTextContent(
+        "Ozow did not accept the refund"
+      );
+      await waitFor(() => expect(screen.queryByRole("form")).toBeNull());
+      expect(within(row()).getByRole("alert")).toBeInTheDocument();
+      expect(within(row()).queryByRole("status")).toBeNull();
+    });
+
+    it("after a refund is closed and leaves the list of refunds that need staff", async () => {
+      const waiting = record({ status: "approved", sent_at: null, send_attempts: 0 });
+      const { rerender } = render(<OzowRefundAttention records={[waiting]} />);
+      fireEvent.click(screen.getByRole("button", { name: "Close: never reached Ozow" }));
+      expect(await screen.findByRole("status")).toHaveTextContent("Closed. Nothing was refunded");
+      rerender(<OzowRefundAttention records={[]} />);
+      expect(screen.getByRole("status")).toHaveTextContent(
+        `Payment ${payment.id}: Closed. Nothing was refunded`
+      );
+    });
+  });
+
+  it("says the minimum when the reason for closing is too short, and sends nothing", () => {
+    vi.stubGlobal(
+      "prompt",
+      vi.fn(() => " no ")
+    );
+    const alert = vi.fn();
+    vi.stubGlobal("alert", alert);
+    render(
+      <OzowRefundAttention
+        records={[record({ status: "approved", sent_at: null, send_attempts: 0 })]}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Close: never reached Ozow" }));
+    expect(alert).toHaveBeenCalledWith(
+      "The reason must be at least 5 characters. Nothing was changed."
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("links a refund that needs staff to its payment only when it is on the page", () => {
+    const { rerender } = render(
+      <OzowRefundAttention records={[record()]} listedPayments={[payment.id]} />
+    );
+    expect(screen.getByRole("link", { name: payment.id })).toHaveAttribute(
+      "href",
+      `#payment-${payment.id}`
+    );
+    rerender(<OzowRefundAttention records={[record()]} listedPayments={[]} />);
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText(new RegExp(payment.id))).toBeInTheDocument();
   });
 
   it("offers the renewal reason through Ozow only on a renewal", () => {
@@ -213,7 +352,7 @@ describe("refunds through Ozow", () => {
       />
     );
     fireEvent.click(screen.getByRole("button", { name: "Approve and send to Ozow" }));
-    expect(await screen.findByText(/Nothing was sent to Ozow/)).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Nothing was sent to Ozow/);
     expect(screen.queryByText(/Ozow did not accept/)).toBeNull();
   });
 

@@ -1,13 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { eventTimeToIso } from "@/lib/forms/event-time";
 import {
   ActionMessage,
   AdminCard,
   ReasonField,
   SubmitButton,
+  askReason,
   optionalInt,
   readForm,
   useCommercialAction,
@@ -211,8 +214,8 @@ function ProfileFields({ org }: { org?: AdminOrganisation }) {
           <fieldset className="space-y-2 rounded-lg border p-3 text-sm sm:col-span-2">
             <legend className="px-1 font-medium">Business Sponsor placement</legend>
             <p className="text-xs text-muted-foreground">
-              Shown only while the programme is public, active, has recorded logo permission and has
-              the minimum number of live businesses (Commercial settings).
+              Shown only while the programme is public, active, has recorded logo permission and its
+              linked businesses have at least 5 live posts.
             </p>
             <label className="flex items-center gap-2">
               <input
@@ -373,6 +376,8 @@ export function OrganisationActionsForm({ org }: { org: AdminOrganisation }) {
   const [operation, setOperation] = useState(OPERATIONS[0]!.value);
   // One per invoice form: a repeated submission returns the first invoice.
   const [invoiceRequestId, setInvoiceRequestId] = useState(() => crypto.randomUUID());
+  const unpaidInvoices = (org.invoices ?? []).filter((row) => row.status === "issued");
+  const nothingToPay = operation === "mark_invoice_paid" && unpaidInvoices.length === 0;
 
   function values(form: Record<string, string>): Record<string, unknown> {
     switch (operation) {
@@ -383,7 +388,8 @@ export function OrganisationActionsForm({ org }: { org: AdminOrganisation }) {
       case "convert_paid":
         return {
           priceCents: form.price ? Math.round(Number(form.price) * 100) : 0,
-          endsAt: new Date(form.endsAt).toISOString(),
+          // The chosen day is the last one: it ends at 23:59, South African time.
+          endsAt: eventTimeToIso(form.endsAt, true),
           sponsoredCapacity: optionalInt(form.sponsoredCapacity),
           adminLimit: optionalInt(form.adminLimit),
           notes: form.notes || undefined,
@@ -416,7 +422,8 @@ export function OrganisationActionsForm({ org }: { org: AdminOrganisation }) {
           title: form.title,
           placement: form.placement,
           enabled: form.enabled === "on",
-          endsAt: new Date(form.endsAt).toISOString(),
+          // The chosen day is the last one: it ends at 23:59, South African time.
+          endsAt: eventTimeToIso(form.endsAt, true),
           maxCards: optionalInt(form.maxCards),
           province: form.province,
           city: form.city,
@@ -531,7 +538,11 @@ export function OrganisationActionsForm({ org }: { org: AdminOrganisation }) {
           ) : null}
           {operation === "add_admin" || operation === "remove_admin" ? (
             <label className="text-sm sm:col-span-2">
-              Administrator account ID (find it under Programmes &amp; Contracts → Find account)
+              Administrator account number (find it on the{" "}
+              <Link href="/admin/accounts" className="underline">
+                Accounts
+              </Link>{" "}
+              page)
               <input name="userId" required pattern="[0-9a-fA-F-]{36}" className={input} />
             </label>
           ) : null}
@@ -586,18 +597,21 @@ export function OrganisationActionsForm({ org }: { org: AdminOrganisation }) {
               </p>
             </>
           ) : null}
-          {operation === "mark_invoice_paid" ? (
+          {nothingToPay ? (
+            <p className="text-sm text-muted-foreground sm:col-span-2">
+              No unpaid invoices. Record an invoice first.
+            </p>
+          ) : null}
+          {operation === "mark_invoice_paid" && !nothingToPay ? (
             <>
               <label className="text-sm sm:col-span-2">
                 Invoice
                 <select name="invoiceId" required className={input}>
-                  {(org.invoices ?? [])
-                    .filter((row) => row.status === "issued")
-                    .map((row) => (
-                      <option key={row.id} value={row.id}>
-                        {row.invoice_number}
-                      </option>
-                    ))}
+                  {unpaidInvoices.map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {row.invoice_number}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label className="text-sm">
@@ -698,8 +712,12 @@ export function OrganisationActionsForm({ org }: { org: AdminOrganisation }) {
             </>
           ) : null}
         </div>
-        <ReasonField />
-        <SubmitButton busy={busy}>Apply</SubmitButton>
+        {nothingToPay ? null : (
+          <>
+            <ReasonField />
+            <SubmitButton busy={busy}>Apply</SubmitButton>
+          </>
+        )}
         <ActionMessage message={message} />
       </form>
     </AdminCard>
@@ -722,8 +740,8 @@ export function ShowcaseToggle({
         className="h-11"
         disabled={busy}
         onClick={() => {
-          const reason = window.prompt("Reason for this change (audited)") ?? "";
-          if (reason.trim().length < 5) return;
+          const reason = askReason();
+          if (!reason) return;
           void run({
             action: "organisation.manage",
             organisationId: orgId,

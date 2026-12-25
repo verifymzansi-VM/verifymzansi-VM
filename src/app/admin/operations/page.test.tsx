@@ -158,7 +158,7 @@ describe("OperationsHealthPage", () => {
     expect(screen.getByText("amount mismatch")).toBeVisible();
     expect(screen.getByText(/Payment abcdef12 · notice · seen 3 times/)).toBeVisible();
     expect(screen.getByText("Staff alerted")).toBeVisible();
-    expect(screen.getByRole("link", { name: "Payments & Refunds" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Payments & refunds" })).toHaveAttribute(
       "href",
       "/admin/payments"
     );
@@ -169,12 +169,27 @@ describe("OperationsHealthPage", () => {
     expect(screen.getByText("critical")).toBeVisible();
   });
 
+  it("turns a top tile red only when its own section has a problem", async () => {
+    const health = healthy();
+    health.payments = { problems: 0, not_activated: 2, items: [] };
+    readStaffOperationsHealth.mockResolvedValue(health);
+    render(await OperationsHealthPage());
+    const value = (label: string) =>
+      screen.getAllByRole("heading", { level: 3, name: label })[0].parentElement!
+        .nextElementSibling;
+    expect(value("Payment problems")).toHaveClass("text-destructive");
+    for (const label of ["Stuck emails", "Stuck notices", "Blocked deletions"])
+      expect(value(label)).not.toHaveClass("text-destructive");
+  });
+
   it("sends staff to verify their authenticator again, then back here", async () => {
     readStaffOperationsHealth.mockRejectedValue(
       new FoundationStaffCommandError(403, "Verify again", true)
     );
     await expect(OperationsHealthPage()).rejects.toThrow("NEXT_REDIRECT");
-    expect(redirectMock).toHaveBeenCalledWith("/staff/two-step?next=%2Fadmin%2Foperations");
+    expect(redirectMock).toHaveBeenCalledWith(
+      "/staff/two-step?confirm=1&next=%2Fadmin%2Foperations"
+    );
   });
 
   it("never claims all is well when the read fails", async () => {
@@ -184,5 +199,6 @@ describe("OperationsHealthPage", () => {
       "Operations health could not be loaded. Refresh to try again. This does not mean everything is working."
     );
     expect(screen.queryByText("None. Emails are going out.")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "Operations health" })).toBeVisible();
   });
 });

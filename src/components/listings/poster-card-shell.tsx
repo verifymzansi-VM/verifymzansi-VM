@@ -251,7 +251,7 @@ export function PosterCardShell({
         ) : (
           <div
             className={cn(
-              "flex items-center justify-center rounded-full bg-brand-blue/12 text-brand-blue/55",
+              "flex items-center justify-center rounded-full bg-brand-blue/12 text-brand-blue-700 dark:text-brand-blue-300",
               logoSizeClassName
             )}
           >

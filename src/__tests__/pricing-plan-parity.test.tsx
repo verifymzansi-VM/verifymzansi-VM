@@ -104,9 +104,7 @@ describe("Active-area pricing parity", () => {
     expect(screen.getByTestId("dashboard-shell")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Your current slots" })).toBeInTheDocument();
     expect(
-      screen.getByText(
-        /25 slots from VerifyMzansi \(free\), 10 in use, 15 empty, until 24 May 2027/
-      )
+      screen.getByText(/25 slots, 10 in use, 15 empty, until 24 May 2027/)
     ).toBeInTheDocument();
     // The free first post is no longer offered once it can't be used.
     expect(screen.queryByRole("heading", { name: "Your first post is free" })).toBeNull();

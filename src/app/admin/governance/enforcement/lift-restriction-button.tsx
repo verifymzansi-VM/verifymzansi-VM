@@ -39,7 +39,12 @@ export function LiftRestrictionButton({
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.status !== "lifted") {
         if (data.code === "mfa_required" || data.code === "step_up_required") {
-          router.push(staffVerifyHref("/staff/two-step", "/admin/governance/enforcement"));
+          router.push(
+            staffVerifyHref(
+              data.code === "step_up_required" ? "/staff/two-step?confirm=1" : "/staff/two-step",
+              "/admin/governance/enforcement"
+            )
+          );
           return;
         }
         setError(data.error ?? "The restriction could not be lifted. Reload before trying again.");

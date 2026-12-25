@@ -8,7 +8,7 @@ import { normalizeUserEnteredUrl } from "@/lib/utils/external-url";
 import { MAX_FILE_SIZE_BYTES } from "@/lib/validations/verification";
 
 const field =
-  "mt-1 block h-11 w-full rounded-xl border border-input bg-background px-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:text-sm";
+  "mt-1 block h-11 w-full rounded-xl border border-input bg-background px-3 text-base font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:text-sm";
 
 const TYPES: ReadonlyArray<[string, string]> = [
   ["chamber_of_commerce", "Chamber of commerce"],
@@ -68,20 +68,20 @@ export function RegisterInstitutionForm() {
 
   if (sent)
     return (
-      <p role="status" className="rounded-xl border p-4 text-sm">
+      <p role="status" className="rounded-2xl border border-border bg-card p-5 text-sm">
         Thank you. We phone your institution&apos;s switchboard before we approve it, and email you
         our decision.
       </p>
     );
 
   return (
-    <form className="space-y-4" onSubmit={submit}>
-      <label className="block text-sm">
-        Institution name
+    <form className="surface-card space-y-5 p-4 sm:p-6" onSubmit={submit}>
+      <label className="block text-sm font-medium">
+        Institution name (Required)
         <input name="name" required minLength={2} maxLength={160} className={field} />
       </label>
-      <label className="block text-sm">
-        Type
+      <label className="block text-sm font-medium">
+        Type (Required)
         <select name="type" required className={field} defaultValue="chamber_of_commerce">
           {TYPES.map(([value, label]) => (
             <option key={value} value={value}>
@@ -90,8 +90,8 @@ export function RegisterInstitutionForm() {
           ))}
         </select>
       </label>
-      <label className="block text-sm">
-        Website (optional)
+      <label className="block text-sm font-medium">
+        Website (Optional)
         <input
           name="website"
           type="text"
@@ -101,25 +101,25 @@ export function RegisterInstitutionForm() {
           className={field}
         />
       </label>
-      <label className="block text-sm">
-        Official email
+      <label className="block text-sm font-medium">
+        Official email (Required)
         <input name="officialEmail" type="email" required maxLength={254} className={field} />
       </label>
-      <label className="block text-sm">
-        Letter on letterhead (PDF, JPEG or PNG, up to 5 MB)
+      <label className="block text-sm font-medium">
+        Letter on letterhead (Required)
         <input
           name="letter"
           type="file"
           required
           accept="application/pdf,image/jpeg,image/png"
-          className="mt-1 block w-full text-sm"
+          className="mt-1 block w-full cursor-pointer rounded-xl border border-input bg-background p-1.5 text-sm font-normal text-muted-foreground file:mr-3 file:h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-muted file:px-4 file:text-sm file:font-semibold file:text-foreground hover:file:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         />
-        <span className="mt-1 block text-xs text-muted-foreground">
-          It names you as the institution&apos;s representative and gives written permission to show
-          its logo.
+        <span className="mt-1 block text-xs font-normal text-muted-foreground">
+          PDF, JPEG or PNG, up to 5 MB. It names you as the institution&apos;s representative and
+          gives written permission to show its logo.
         </span>
       </label>
-      <Button type="submit" className="h-11" disabled={busy}>
+      <Button type="submit" className="h-11 w-full rounded-full px-6 sm:w-auto" disabled={busy}>
         {busy ? "Sending…" : "Send for review"}
       </Button>
       {error ? (

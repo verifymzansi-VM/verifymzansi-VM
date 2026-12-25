@@ -3,23 +3,35 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 
 export function RoleChangeReviewActions({
   decisionId,
   payloadVersion,
+  change,
   canApprove,
   canWithdraw,
   blockedReason,
 }: {
   decisionId: string;
   payloadVersion: number;
+  /** The change in words, for the confirmation ("Thando D. · 1a2b3c4d…: Member to Moderator"). */
+  change: string;
   canApprove: boolean;
   canWithdraw: boolean;
   blockedReason: string | null;
 }) {
   const router = useRouter();
+  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,6 +57,7 @@ export function RoleChangeReviewActions({
         setError(data.error ?? "The change could not be saved. Reload and try again.");
         return;
       }
+      setConfirming(false);
       router.refresh();
     } catch {
       setError("The change could not be confirmed. Reload the roster before trying again.");
@@ -58,7 +71,14 @@ export function RoleChangeReviewActions({
       {blockedReason && <p className="text-xs text-muted-foreground">{blockedReason}</p>}
       <div className="flex flex-wrap gap-2">
         {canApprove && (
-          <Button size="sm" disabled={busy} onClick={() => send("approve")}>
+          <Button
+            size="sm"
+            disabled={busy}
+            onClick={() => {
+              setError(null);
+              setConfirming(true);
+            }}
+          >
             Approve change
           </Button>
         )}
@@ -68,11 +88,35 @@ export function RoleChangeReviewActions({
           </Button>
         )}
       </div>
-      {error && (
+      {error && !confirming && (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
+
+      <Dialog open={confirming} onOpenChange={(open) => !busy && setConfirming(open)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Approve this role change?</DialogTitle>
+            <DialogDescription>
+              {change}. It takes effect as soon as you approve it.
+            </DialogDescription>
+          </DialogHeader>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          <DialogFooter>
+            <Button variant="outline" disabled={busy} onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+            <Button disabled={busy} onClick={() => send("approve")}>
+              Yes, approve
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

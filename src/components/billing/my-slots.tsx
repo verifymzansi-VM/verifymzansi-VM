@@ -10,22 +10,19 @@ import type {
 } from "@/lib/foundation/billing-runtime";
 import { MySlotPackage } from "./my-slot-package";
 import { PackageTeamMemberships } from "./package-team-renewal";
-import { slotGroupCount, slotKindName } from "./slot-wording";
+import { freeSlotUsage, slotGroupCount, slotKindName } from "./slot-wording";
 
 type Slot = FoundationMySlots["slots"][number];
 type SlotPost = Slot["posts"][number];
 
-const SOURCE: Record<Slot["source"], { label: string; icon: typeof Layers }> = {
-  retail_paid: { label: "Paid slot", icon: Layers },
-  intro_trial: { label: "Free first post", icon: Gift },
-  staff_grant: { label: "Slot from VerifyMzansi", icon: BadgeCheck },
-  free_credit: { label: "Free credits from VerifyMzansi", icon: Gift },
-  contract: { label: "Contract slot", icon: BadgeCheck },
-  sponsorship: { label: "Sponsored place", icon: Building2 },
+const SOURCE_ICONS: Record<Slot["source"], typeof Layers> = {
+  retail_paid: Layers,
+  intro_trial: Gift,
+  staff_grant: Gift,
+  free_credit: Gift,
+  contract: BadgeCheck,
+  sponsorship: Building2,
 };
-
-// Free credits (20261122130744_free_credits.sql): "...: 1 post", "...: 3 posts".
-const slotName = slotKindName;
 
 /** The post's own page to manage it from (the edit flow for its kind). */
 function postHref(post: SlotPost) {
@@ -39,8 +36,8 @@ function postHref(post: SlotPost) {
 
 /**
  * Identical slots (same kind, sponsor, state and dates) show as one card with
- * counts, e.g. "25 slots from VerifyMzansi (free), 9 in use, 16 empty", instead of 25 look-alike cards. An
- * Individual slot is renewed on its own, so it always keeps its own card.
+ * counts, e.g. "25 slots, 9 in use, 16 empty", instead of 25 look-alike cards. An Individual
+ * slot is renewed on its own, so it always keeps its own card.
  */
 function groupSlots(slots: Slot[]): Slot[][] {
   const groups = new Map<string, Slot[]>();
@@ -63,7 +60,7 @@ function groupSlots(slots: Slot[]): Slot[][] {
 function groupCount(group: Slot[]) {
   const places = group.reduce((sum, each) => sum + each.places, 0);
   const used = group.reduce((sum, each) => sum + each.posts.length, 0);
-  return slotGroupCount(group[0]!.source, places, used);
+  return slotGroupCount(places, used);
 }
 
 function daysLeft(endsAt: string, now: Date) {
@@ -112,6 +109,7 @@ export function MySlots({
   const packageRoom =
     pkg && pkg.state === "active" ? Math.max(0, pkg.places - pkg.posts.length) : 0;
   const listed = slots.filter((slot) => !packageGrants.has(slot.id));
+  const free = freeSlotUsage(listed);
   const renewable =
     individual.verified && !closed
       ? listed.filter((slot) => slot.individual && slot.renewable)
@@ -131,11 +129,31 @@ export function MySlots({
         <h2 className="font-display text-lg font-bold text-foreground">Individual slots</h2>
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-muted/60 px-4 py-3.5">
-        <p className="text-sm text-muted-foreground">
-          <span className="font-display text-2xl font-bold text-foreground">{individual.held}</span>{" "}
-          of {individual.limit} Individual slots
-          {individual.limit_ends_at ? ` until ${formatSaLongDate(individual.limit_ends_at)}` : null}
-        </p>
+        {/* Two separate counts, never added up: the second one's limit is how
+            many Individual slots a member may hold, not slots they have. */}
+        <dl className="space-y-2 text-sm text-muted-foreground">
+          {free.total > 0 ? (
+            <div data-testid="free-slots">
+              <dt>Free slots</dt>
+              <dd>
+                <span className="font-display text-2xl font-bold text-foreground">{free.used}</span>{" "}
+                of {free.total} in use
+              </dd>
+            </div>
+          ) : null}
+          <div data-testid="paid-slots">
+            <dt>Paid individual slots</dt>
+            <dd>
+              <span className="font-display text-2xl font-bold text-foreground">
+                {individual.held}
+              </span>{" "}
+              held, up to {individual.limit} allowed
+              {individual.limit_ends_at
+                ? ` until ${formatSaLongDate(individual.limit_ends_at)}`
+                : null}
+            </dd>
+          </div>
+        </dl>
         <div className="flex flex-wrap gap-2">
           {renewable.length > 1 ? (
             <Button asChild variant="outline" className="h-11 rounded-full">
@@ -172,7 +190,7 @@ export function MySlots({
             const slot = group[0]!;
             const grouped = group.length > 1;
             const posts = group.flatMap((each) => each.posts);
-            const Icon = SOURCE[slot.source].icon;
+            const Icon = SOURCE_ICONS[slot.source];
             const ended = slot.state === "ended";
             const upcoming = slot.state === "upcoming";
             const empty = group.reduce(
@@ -202,7 +220,7 @@ export function MySlots({
                       <Icon aria-hidden="true" className="h-5 w-5" />
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate font-semibold text-foreground">{slotName(slot)}</p>
+                      <p className="truncate font-semibold text-foreground">{slotKindName(slot)}</p>
                       <p className="text-xs text-muted-foreground">
                         {ended
                           ? formatSaLongDate(slot.ends_at)

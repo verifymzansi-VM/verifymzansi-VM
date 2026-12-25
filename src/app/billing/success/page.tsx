@@ -5,7 +5,7 @@ import { readPackageConfirmation } from "@/lib/payments/package-confirmation";
 import PaymentStatusPanel from "./payment-status-panel";
 
 export const metadata = {
-  title: "Payment Status",
+  title: "Payment status",
   description: "Review your VerifyMzansi payment status.",
 };
 
@@ -36,7 +36,7 @@ export default async function BillingSuccessPage({
         />
       </main>
 
-      <Footer />
+      <Footer showPostBand={false} />
     </div>
   );
 }

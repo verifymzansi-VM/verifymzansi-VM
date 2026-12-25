@@ -35,6 +35,12 @@ export const metadata = {
 
 const SLA_HOURS = 24;
 
+/** "needs_info" -> "Needs info". */
+function statusLabel(status: string) {
+  const words = status.replace(/_/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 function waited(iso: string) {
   const hours = Math.floor((Date.now() - Date.parse(iso)) / 3_600_000);
   return {
@@ -67,10 +73,16 @@ export default async function AdminBusinessVerificationPage({
       error: error instanceof Error ? error.message : "unknown",
     });
     return (
-      <p role="alert">
-        The business verification queue could not be loaded. Refresh to try again. This does not
-        mean the queue is empty.
-      </p>
+      <div className="space-y-6">
+        <PageHeader
+          title="Verify businesses"
+          breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Verify businesses" }]}
+        />
+        <p role="alert" className="rounded-xl border p-4 text-sm">
+          The business verification queue could not be loaded. Refresh to try again. This does not
+          mean the queue is empty.
+        </p>
+      </div>
     );
   }
   if (tab === "visits") {
@@ -102,7 +114,7 @@ export default async function AdminBusinessVerificationPage({
             ? "Open a booking to confirm the time, make the call or review the report."
             : "Claim cases to review them. The longest waiting come first."
         }
-        breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Business verification" }]}
+        breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Verify businesses" }]}
       />
 
       {tab !== "visits" && (
@@ -231,7 +243,7 @@ export default async function AdminBusinessVerificationPage({
                           {wait.label}
                         </span>
                       ) : (
-                        <Badge variant="outline">{r.status}</Badge>
+                        <Badge variant="outline">{statusLabel(r.status)}</Badge>
                       )}
                       <ClaimBadge type="business_verification" id={r.id} />
                       <ChevronRight aria-hidden="true" className="h-4 w-4 text-muted-foreground" />

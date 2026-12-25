@@ -32,7 +32,7 @@ interface PostOption {
   area: string;
   title: string;
   action: string;
-  /** What the section is and who browses it. */
+  /** Who browses the section, and for what. */
   about: string;
   /** The kinds of posts the section is split into. */
   covers: string;
@@ -54,7 +54,7 @@ const POST_OPTIONS: readonly PostOption[] = [
     area: "Classifieds",
     title: "Mzansi Market",
     action: "Create a market listing",
-    about: "The classifieds. People browse it to buy, rent or find work.",
+    about: "People browse it to buy, rent or find work.",
     covers: "Property, vehicles and parts, electronics, home, clothing, farming, jobs",
     icon: ShoppingBag,
     tile: "area-market-tile",
@@ -68,7 +68,7 @@ const POST_OPTIONS: readonly PostOption[] = [
     area: "Business directory",
     title: "Mzansi Business",
     action: "Create a business profile",
-    about: "The local business directory. Customers search it to find and contact you.",
+    about: "Customers search it to find and contact you.",
     covers: "Shops, food, beauty, health, trades, cleaning, transport, professional services",
     icon: Building2,
     tile: "area-business-tile",
@@ -82,7 +82,7 @@ const POST_OPTIONS: readonly PostOption[] = [
     area: "Tourism & Events",
     title: "Tourism",
     action: "List a stay or experience",
-    about: "Where visitors look for a place to stay and things to do.",
+    about: "Visitors look here for a place to stay and things to do.",
     covers: "Hotels, guest houses, lodges, self-catering, campsites, tours, attractions",
     icon: TreePalm,
     tile: "area-tourism-tile",
@@ -96,7 +96,7 @@ const POST_OPTIONS: readonly PostOption[] = [
     area: "Tourism & Events",
     title: "Events",
     action: "Create an event",
-    about: "What's on near you. People browse it to find something to attend.",
+    about: "People browse it to find something to attend.",
     covers: "Festivals, concerts, workshops, markets, sport, church and community events",
     icon: CalendarDays,
     tile: "area-tourism-tile",

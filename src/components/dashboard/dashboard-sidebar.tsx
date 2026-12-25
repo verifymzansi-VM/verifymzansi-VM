@@ -36,7 +36,7 @@ export const DASHBOARD_MANAGE_NAV: DashboardNavItem[] = [
     alsoActiveFor: ["/dashboard/businesses", "/dashboard/tourism-events"],
   },
   { href: "/dashboard/slots", icon: Layers, label: "My slots" },
-  { href: "/dashboard/leads", icon: MessageSquare, label: "Leads" },
+  { href: "/dashboard/leads", icon: MessageSquare, label: "Enquiries" },
   { href: "/dashboard/metrics", icon: BarChart3, label: "Performance" },
 ];
 
@@ -88,7 +88,7 @@ export function getDashboardNavBadge(
 ): DashboardNavBadge | null {
   if (href === "/dashboard/leads" && (badges.unreadLeads ?? 0) > 0) {
     const count = badges.unreadLeads!;
-    return { count, tone: "alert", label: `${count} new lead${count === 1 ? "" : "s"}` };
+    return { count, tone: "alert", label: `${count} new ${count === 1 ? "enquiry" : "enquiries"}` };
   }
   if (href === "/dashboard/listings") {
     const rejected = badges.rejectedListings ?? 0;
@@ -115,7 +115,7 @@ export function DashboardNavCount({ badge }: { badge: DashboardNavBadge }) {
   return (
     <span
       className={cn(
-        "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums",
+        "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-bold tabular-nums",
         badge.tone === "alert"
           ? "bg-brand-red-600 text-white"
           : "bg-brand-gold-100 text-meaning-star dark:bg-brand-gold-400/20"

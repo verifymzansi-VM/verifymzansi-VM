@@ -84,7 +84,11 @@ describe("MySlots", () => {
     expect(screen.getByRole("link", { name: "Buy a slot" })).toHaveAttribute("href", buyHref);
     expect(screen.queryByRole("link", { name: /Renew/ })).toBeNull();
     expect(within(first).getByText("You can renew from 26 November 2026.")).toBeInTheDocument();
-    expect(screen.getByText(/of 4 Individual slots/)).toBeInTheDocument();
+    expect(screen.getByTestId("paid-slots")).toHaveTextContent(
+      "Paid individual slots2 held, up to 4 allowed"
+    );
+    // Nothing free here, so no line of zeros.
+    expect(screen.queryByTestId("free-slots")).toBeNull();
   });
 
   it("shows an ended slot's hidden post until it is deleted", () => {
@@ -137,7 +141,7 @@ describe("MySlots", () => {
     );
     expect(screen.getByText("Paid by Bay Chamber")).toBeInTheDocument();
     expect(screen.getByText("Free first post")).toBeInTheDocument();
-    expect(screen.getByText("Slot from VerifyMzansi")).toBeInTheDocument();
+    expect(screen.getByText("Free slots from VerifyMzansi")).toBeInTheDocument();
     expect(screen.getByText("3 places empty")).toBeInTheDocument();
   });
 
@@ -252,10 +256,12 @@ describe("MySlots", () => {
         slots={[]}
       />
     );
-    expect(screen.getByText(/of 25 Individual slots until 31 May 2027/)).toBeInTheDocument();
+    expect(screen.getByTestId("paid-slots")).toHaveTextContent(
+      "2 held, up to 25 allowed until 31 May 2027"
+    );
     expect(screen.queryByRole("link", { name: "Buy a slot" })).toBeNull();
   });
-  it("names free credits from VerifyMzansi with their posts and end date, never renewable", () => {
+  it("names free credits as free slots from VerifyMzansi with their end date, never renewable", () => {
     render(
       <MySlots
         now={now}
@@ -268,9 +274,9 @@ describe("MySlots", () => {
       />
     );
     const [one, three] = screen.getAllByTestId("my-slot");
-    expect(within(one).getByText("Free credits from VerifyMzansi: 1 post")).toBeInTheDocument();
+    expect(within(one).getByText("Free slots from VerifyMzansi")).toBeInTheDocument();
     expect(within(one).getByText("Ends 10 December 2026")).toBeInTheDocument();
-    expect(within(three).getByText("Free credits from VerifyMzansi: 3 posts")).toBeInTheDocument();
+    expect(within(three).getByText("Free slots from VerifyMzansi")).toBeInTheDocument();
     expect(within(three).getByText("3 places empty")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Renew/ })).toBeNull();
   });
@@ -299,13 +305,41 @@ describe("MySlots", () => {
     render(<MySlots now={now} buyHref={buyHref} individual={individual} slots={grants} />);
     const cards = screen.getAllByTestId("my-slot");
     expect(cards).toHaveLength(1);
-    expect(
-      within(cards[0]!).getByText("25 slots from VerifyMzansi (free), 9 in use, 16 empty")
-    ).toBeInTheDocument();
+    expect(within(cards[0]!).getByText("25 slots, 9 in use, 16 empty")).toBeInTheDocument();
     // A live event uses no slot: the page says so, so the counts don't look wrong.
     expect(screen.getByText(/Events are free and don.t need a slot/)).toBeInTheDocument();
     expect(within(cards[0]!).getByText("16 empty")).toBeInTheDocument();
     expect(within(cards[0]!).getAllByRole("link", { name: /^Post \d+$/ })).toHaveLength(9);
+  });
+
+  it("counts free slots on their own line, apart from the paid ones and their limit", () => {
+    const live = (id: number) => ({
+      id: uuid(id),
+      kind: "listing" as const,
+      area: "market" as const,
+      title: `Post ${id}`,
+      status: "live" as const,
+      deletes_at: null,
+    });
+    render(
+      <MySlots
+        now={now}
+        buyHref={buyHref}
+        individual={{ ...individual, held: 0 }}
+        slots={[
+          slot({ source: "staff_grant", individual: false, places: 3, posts: [live(20)] }),
+          slot({ id: uuid(2), source: "free_credit", individual: false, posts: [live(21)] }),
+          // Not running, or not free of charge from us: never in the free count.
+          slot({ id: uuid(3), source: "staff_grant", individual: false, state: "ended" }),
+          slot({ id: uuid(4), source: "sponsorship", individual: false, sponsor: "Bay Chamber" }),
+        ]}
+      />
+    );
+    const free = screen.getByTestId("free-slots");
+    const paid = screen.getByTestId("paid-slots");
+    expect(free).toHaveTextContent("Free slots2 of 4 in use");
+    expect(paid).toHaveTextContent("Paid individual slots0 held, up to 4 allowed");
+    expect(free.compareDocumentPosition(paid)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("keeps each Individual slot on its own card", () => {

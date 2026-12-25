@@ -41,11 +41,11 @@ describe("CommunicationHub preferences", () => {
 });
 
 describe("CommunicationHub activity and email history", () => {
-  it("disables Mark all read and Clear activity when there is nothing to act on", async () => {
+  it("hides Mark all read and Clear activity when there is nothing to act on", async () => {
     render(<CommunicationHub />);
     expect(await screen.findByText(/No updates yet/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Mark all read" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Clear activity" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Mark all read" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Clear activity" })).toBeNull();
   });
 
   it("names the business and what changed, with a link to the check", async () => {
@@ -89,6 +89,7 @@ describe("CommunicationHub activity and email history", () => {
     );
     render(<CommunicationHub />);
     expect(await screen.findByRole("button", { name: "Mark all read" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Clear activity" })).toBeEnabled();
     await userEvent.click(screen.getByRole("tab", { name: /Email history/i }));
     expect(await screen.findByText("CIPC check update")).toBeInTheDocument();
     expect(screen.getByText("Joe's Plumbing · Approved")).toBeInTheDocument();

@@ -21,7 +21,7 @@ const COLLAPSIBLE_GROUPS: Partial<Record<ListingCategory, { label: string; field
   {
     property: [
       {
-        label: "Security & Features",
+        label: "Security & features",
         fields: ["security_features", "pool", "garden", "domestic_quarters", "garage"],
       },
       {
@@ -31,11 +31,11 @@ const COLLAPSIBLE_GROUPS: Partial<Record<ListingCategory, { label: string; field
     ],
     vehicles: [
       {
-        label: "Extras & Features",
+        label: "Extras & features",
         fields: ["extras"],
       },
       {
-        label: "History & Ownership",
+        label: "History & ownership",
         fields: ["service_history", "number_of_owners", "accident_free"],
       },
     ],

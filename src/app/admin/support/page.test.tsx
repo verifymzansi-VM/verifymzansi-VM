@@ -55,6 +55,7 @@ describe("Support inbox", () => {
     readInbox.mockRejectedValue(new Error("Unavailable"));
     render(await Page({ searchParams: Promise.resolve({}) }));
     expect(screen.getByRole("alert")).toHaveTextContent("could not be loaded");
+    expect(screen.getByRole("heading", { level: 1, name: "Support inbox" })).toBeInTheDocument();
     expect(screen.queryByText("No support submissions yet.")).toBeNull();
   });
 
@@ -73,6 +74,36 @@ describe("Support inbox", () => {
     render(await Page({ searchParams: Promise.resolve({ page: "9", submission: id }) }));
     expect(readInbox).toHaveBeenCalledWith(api, "staff-1", 9, id);
     expect(screen.getByRole("link", { name: "View all support requests" })).toBeInTheDocument();
+  });
+
+  it("says a wrong link was not found instead of calling the inbox empty", async () => {
+    const id = "12bb6c4e-66e9-45e5-a479-fd6b2c0b0c27";
+    const { unmount } = render(await Page({ searchParams: Promise.resolve({ submission: id }) }));
+    expect(screen.getByRole("alert")).toHaveTextContent("That request was not found");
+    expect(screen.queryByText("No support submissions yet.")).toBeNull();
+    unmount();
+
+    readInbox.mockResolvedValue({ items: [submission], total: 1, can_update: true });
+    render(await Page({ searchParams: Promise.resolve({ submission: "not-an-id" }) }));
+    expect(screen.getByRole("alert")).toHaveTextContent("That request was not found");
+    expect(screen.getByText("Saved requests")).toBeInTheDocument();
+  });
+
+  it("points a page past the end back to the newest requests", async () => {
+    readInbox.mockResolvedValue({ items: [], total: 60, can_update: true });
+    render(await Page({ searchParams: Promise.resolve({ page: "9" }) }));
+    expect(screen.getByText("There are no requests on this page.")).toBeInTheDocument();
+    expect(screen.queryByText("No support submissions yet.")).toBeNull();
+    expect(screen.getByRole("link", { name: "Go to the newest requests" })).toHaveAttribute(
+      "href",
+      "/admin/support"
+    );
+  });
+
+  it("says there are no submissions when the inbox really is empty", async () => {
+    render(await Page({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByText("No support submissions yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("shows update controls only when the database allows them", async () => {

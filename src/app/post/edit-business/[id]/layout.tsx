@@ -1,5 +1,5 @@
 export const metadata = {
-  title: "Edit Business",
+  title: "Edit business",
   description: "Update your Mzansi Business profile, details, and media.",
 };
 

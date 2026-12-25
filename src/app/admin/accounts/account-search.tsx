@@ -9,7 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
-import { formatSaShortDate } from "@/lib/utils/format";
+import { formatSaLongDate } from "@/lib/utils/format";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 import type { StaffAccount } from "@/lib/foundation/staff-accounts";
 
@@ -21,9 +21,9 @@ const ID_CHECK: Record<StaffAccount["idCheck"], string> = {
 
 /** The account's state in a few words. */
 function accountState(account: StaffAccount): string {
-  if (account.erasedAt) return `Erased ${formatSaShortDate(account.erasedAt)}`;
+  if (account.erasedAt) return `Erased ${formatSaLongDate(account.erasedAt)}`;
   if (account.closedAt)
-    return `Closed ${formatSaShortDate(account.closedAt)}${account.eraseAfter ? `; erased from ${formatSaShortDate(account.eraseAfter)}` : ""}`;
+    return `Closed ${formatSaLongDate(account.closedAt)}${account.eraseAfter ? `; erased from ${formatSaLongDate(account.eraseAfter)}` : ""}`;
   return "Open";
 }
 
@@ -47,7 +47,7 @@ export function AccountSearch({ initialQuery = "" }: { initialQuery?: string }) 
       });
       const data = await response.json().catch(() => ({}));
       if (data.code === "step_up_required") {
-        router.push(staffVerifyHref("/staff/two-step", "/admin/accounts"));
+        router.push(staffVerifyHref("/staff/two-step?confirm=1", "/admin/accounts"));
         return;
       }
       if (!response.ok) {
@@ -105,7 +105,7 @@ export function AccountSearch({ initialQuery = "" }: { initialQuery?: string }) 
               <dt className="text-muted-foreground">Account number</dt>
               <dd className="font-mono text-xs break-all">{result.account.id}</dd>
               <dt className="text-muted-foreground">Joined</dt>
-              <dd>{formatSaShortDate(result.account.joinedAt)}</dd>
+              <dd>{formatSaLongDate(result.account.joinedAt)}</dd>
               <dt className="text-muted-foreground">State</dt>
               <dd>{accountState(result.account)}</dd>
               <dt className="text-muted-foreground">ID check</dt>

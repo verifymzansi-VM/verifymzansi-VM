@@ -17,12 +17,12 @@ export default async function PartnerDashboardPage() {
       <PageHeader
         title="Partner programme"
         description="Earn commission when businesses you introduce pay for VerifyMzansi plans."
-        breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Partner" }]}
+        breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Partner programme" }]}
       />
-      <section className="rounded-xl border p-5 text-sm">
+      <section className="rounded-xl border bg-card p-5 text-sm">
         <p>
-          You are not a VerifyMzansi partner yet. Partners earn a share of collected retail revenue
-          from the businesses they refer.
+          You are not a VerifyMzansi partner yet. Partners refer businesses and earn a share of what
+          those businesses pay us.
         </p>
         <div className="mt-2 flex flex-wrap gap-4">
           <Link className="underline" href="/partner-programme">

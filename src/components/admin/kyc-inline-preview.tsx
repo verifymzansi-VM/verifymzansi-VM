@@ -311,13 +311,11 @@ export function KycInlinePreview({
 
       {/* Error state */}
       {error && !loading && (
-        <div className="flex flex-col items-center justify-center h-full w-full p-2 text-center">
+        <div className="flex flex-col items-center justify-center h-full w-full p-1 text-center">
           {error === "No document uploaded" ? (
             <>
               <FileText className="h-5 w-5 text-muted-foreground" />
-              <span className="text-[9px] text-muted-foreground mt-1 leading-tight">
-                No document
-              </span>
+              <span className="text-xs text-muted-foreground mt-1 leading-tight">No document</span>
             </>
           ) : needsCode && allowedToLoad ? (
             <Button
@@ -335,7 +333,12 @@ export function KycInlinePreview({
           ) : (
             <>
               <AlertTriangle className="h-4 w-4 text-destructive" />
-              <span className="text-[9px] text-destructive mt-1 leading-tight">{error}</span>
+              <span
+                className="mt-1 line-clamp-3 text-xs leading-tight text-destructive"
+                title={error}
+              >
+                {error}
+              </span>
               <Button
                 type="button"
                 aria-label="Retry loading photo"
@@ -385,7 +388,7 @@ export function KycInlinePreview({
       {blobUrl && !loading && !error && !isImage && (
         <div className="flex flex-col items-center justify-center h-full w-full">
           <FileText className="h-8 w-8 text-brand-blue/60" />
-          <span className="text-[9px] text-muted-foreground mt-1">PDF</span>
+          <span className="text-xs text-muted-foreground mt-1">PDF</span>
           {/* Hover overlay */}
           <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
             <FileText className="h-5 w-5 text-white opacity-0 group-hover:opacity-100 transition-opacity drop-shadow" />

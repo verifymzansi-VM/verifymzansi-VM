@@ -1,4 +1,5 @@
 import { requireStaff } from "@/lib/auth/require-staff";
+import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 import { readFoundationServerSession } from "@/lib/foundation/server-session";
 import { readStaffModerationQueue } from "@/lib/foundation/staff-moderation-queue";
 import { FoundationStaffReadError } from "@/lib/foundation/staff-read";
@@ -16,7 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { ModerationQueueClient } from "@/components/admin/moderation/moderation-queue-client";
 
 export const metadata = {
-  title: "Content moderation — Admin",
+  title: "Posts to review — Admin",
   description: "Review and moderate flagged content, listings, and user reports.",
 };
 
@@ -56,7 +57,7 @@ export default async function AdminModerationPage() {
       };
     } catch (error) {
       if (error instanceof FoundationStaffReadError && error.status === 403)
-        redirect("/staff/two-step");
+        redirect(staffVerifyHref("/staff/two-step", "/admin/moderation"));
       throw error;
     }
   })();
@@ -66,9 +67,9 @@ export default async function AdminModerationPage() {
   return (
     <div className="min-w-0 w-full max-w-full space-y-6 overflow-x-hidden">
       <PageHeader
-        title="Content moderation"
+        title="Posts to review"
         description="Review and approve pending content."
-        breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Moderation" }]}
+        breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Posts to review" }]}
       >
         {!ownIdCheckNeeded && (
           <Badge variant="outline" className="gap-1">
@@ -80,7 +81,7 @@ export default async function AdminModerationPage() {
       {failedAreas.length > 0 && (
         <div
           role="alert"
-          className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
         >
           Some moderation items could not be loaded for: {failedAreas.join(", ")}.
         </div>
@@ -103,7 +104,7 @@ export default async function AdminModerationPage() {
       {ownIdCheckNeeded && (
         <section
           aria-labelledby="own-id-check-heading"
-          className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
         >
           <h2 id="own-id-check-heading" className="font-semibold">
             Finish your own ID check to review posts

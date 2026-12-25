@@ -30,10 +30,10 @@ export function DashboardOnboarding({
   const steps: OnboardingStep[] = [
     {
       label: isVerified
-        ? "ID check accepted"
+        ? "ID review accepted"
         : verificationSubmitted
-          ? "ID check in review"
-          : "Complete your ID check",
+          ? "ID review in progress"
+          : "Complete your ID review",
       href: "/verification",
       icon: BrandShield,
       // Done only once the ID is accepted; "in review" is still step 1.

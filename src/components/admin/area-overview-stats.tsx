@@ -16,7 +16,7 @@ interface AreaOverviewStatsProps {
 
 export function AreaOverviewStats({ stats }: AreaOverviewStatsProps) {
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+    <div className="grid grid-cols-2 gap-4 2xl:grid-cols-5 [&>:last-child:nth-child(odd)]:col-span-2 2xl:[&>:last-child:nth-child(odd)]:col-span-1">
       {stats.map((stat) => {
         const Icon = stat.icon;
         const card = (
@@ -35,8 +35,8 @@ export function AreaOverviewStats({ stats }: AreaOverviewStatsProps) {
                     <p className="text-xs text-muted-foreground">{stat.label}</p>
                     {stat.trend && (
                       <span
-                        className={`text-[10px] font-medium ${
-                          stat.trend.isPositive ? "text-green-600" : "text-destructive"
+                        className={`text-xs font-medium ${
+                          stat.trend.isPositive ? "text-meaning-ok" : "text-destructive"
                         }`}
                       >
                         {stat.trend.isPositive ? "+" : ""}

@@ -1,6 +1,8 @@
 import Link from "next/link";
 
-const linkClassName = "font-medium text-link underline underline-offset-2";
+// 24px high to tap; the line it sits in is that high already.
+const linkClassName =
+  "inline-flex min-h-6 items-center font-medium text-link underline underline-offset-2";
 
 /**
  * The Terms and Refunds links after a checkout's consent box (ECTA s43: the

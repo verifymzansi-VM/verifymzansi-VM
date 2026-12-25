@@ -92,7 +92,7 @@ export function ListingFilterSidebar() {
           value={filters.category || ""}
           onChange={(e) => setFilter("category", e.target.value || undefined)}
         >
-          <option value="">All Categories</option>
+          <option value="">All categories</option>
           {CATEGORIES.map((cat) => (
             <option key={cat.value} value={cat.value}>
               {cat.label}

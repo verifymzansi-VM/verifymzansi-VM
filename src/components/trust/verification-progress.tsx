@@ -162,7 +162,7 @@ export function VerificationProgress({
               <span className="sm:hidden">{STEP_SHORT_LABELS[stepType]}</span>
               <span className="hidden sm:inline">{STEP_LABELS[stepType]}</span>
             </span>
-            <span className={cn("text-[11px] font-medium leading-none", NODE_CAPTION[visual])}>
+            <span className={cn("text-xs font-medium leading-none", NODE_CAPTION[visual])}>
               {stepType === "location" && visual === "done" ? "Saved" : STEP_CAPTION[visual]}
             </span>
           </li>
@@ -199,7 +199,7 @@ export function VerificationProgress({
           </span>
           <span
             className={cn(
-              "text-[11px] font-medium leading-none",
+              "text-xs font-medium leading-none",
               NODE_CAPTION[REVIEW_VISUAL[reviewState]]
             )}
           >

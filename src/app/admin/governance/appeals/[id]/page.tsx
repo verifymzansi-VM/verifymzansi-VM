@@ -10,6 +10,7 @@ import { readFoundationServerSession } from "@/lib/foundation/server-session";
 import { readFrontendAppeals } from "@/lib/foundation/member-appeals";
 import { FoundationStaffCommandError } from "@/lib/foundation/staff-command";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
+import { governanceLabel, shortId } from "../../labels";
 import { z } from "zod";
 
 export const metadata = {
@@ -28,7 +29,7 @@ async function readNativeAppeal(id: string, userId: string) {
     item = result.items[0];
   } catch (error) {
     if (error instanceof FoundationStaffCommandError && error.mfaRequired)
-      redirect(staffVerifyHref("/staff/two-step", `/admin/governance/appeals/${id}`));
+      redirect(staffVerifyHref("/staff/two-step?confirm=1", `/admin/governance/appeals/${id}`));
     throw error;
   }
   if (!item) notFound();
@@ -102,10 +103,10 @@ export default async function AppealDetailPage({ params }: Props) {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <p className="text-sm text-muted-foreground">Status</p>
-              <Badge variant={statusColor(appeal.status)}>{appeal.status}</Badge>
+              <Badge variant={statusColor(appeal.status)}>{governanceLabel(appeal.status)}</Badge>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Submitted</p>
@@ -113,25 +114,27 @@ export default async function AppealDetailPage({ params }: Props) {
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Appellant</p>
-              <p className="font-mono text-sm">{appeal.appellant_id?.slice(0, 12)}…</p>
+              <p className="font-mono text-sm">{shortId(appeal.appellant_id, 12)}</p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Linked decision</p>
-              <p className="font-mono text-sm">{appeal.decision_id?.slice(0, 12)}…</p>
+              <p className="font-mono text-sm">{shortId(appeal.decision_id, 12)}</p>
             </div>
           </div>
 
           <div className="rounded-lg border p-4 bg-muted/30">
-            <p className="font-medium text-sm mb-1">Appeal Reason</p>
-            <p className="text-sm">{appeal.reason || "No reason provided."}</p>
+            <p className="font-medium text-sm mb-1">Appeal reason</p>
+            <p className="whitespace-pre-line break-words text-sm">
+              {appeal.reason || "No reason provided."}
+            </p>
           </div>
 
           {appeal.reviewer_rationale && (
             <div className="rounded-lg border p-4 bg-blue-50 dark:bg-blue-950/20">
               <p className="font-medium text-sm mb-1">Resolution</p>
-              <p className="text-sm">{appeal.reviewer_rationale}</p>
+              <p className="whitespace-pre-line break-words text-sm">{appeal.reviewer_rationale}</p>
               <p className="text-xs text-muted-foreground mt-1">
-                Resolved by {appeal.reviewer_id?.slice(0, 8)}… on{" "}
+                Resolved by {shortId(appeal.reviewer_id)} on{" "}
                 {appeal.resolved_at ? formatDateTime(appeal.resolved_at) : "—"}
               </p>
             </div>
@@ -174,19 +177,19 @@ export default async function AppealDetailPage({ params }: Props) {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <p className="text-sm text-muted-foreground">Category</p>
-                <p className="font-medium">{decision.action_category}</p>
+                <p className="font-medium">{governanceLabel(decision.action_category)}</p>
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Status</p>
-                <Badge variant="outline">{decision.status}</Badge>
+                <Badge variant="outline">{governanceLabel(decision.status)}</Badge>
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Case</p>
-                <p className="font-mono text-sm">
-                  {decision.case_type}:{decision.case_id}
+                <p className="break-all font-mono text-sm">
+                  {governanceLabel(decision.case_type)}: {decision.case_id}
                 </p>
               </div>
               <div>

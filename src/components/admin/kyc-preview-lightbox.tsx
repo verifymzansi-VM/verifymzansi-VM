@@ -55,7 +55,11 @@ import {
   type NativeEvidenceFields,
 } from "@/lib/admin/native-evidence-presentation";
 import { fetchWithRetry } from "@/lib/utils/fetch-retry";
-import { getKycZoomWidthClass, KYC_REVIEW_REASON_CODES } from "./kyc-review-constants";
+import {
+  getKycZoomWidthClass,
+  KYC_REVIEW_REASON_CODES,
+  kycStepLabel,
+} from "./kyc-review-constants";
 import { OVERRIDE_REASON_CODES } from "@/lib/constants/verification";
 import { formatDate } from "@/lib/utils/format";
 
@@ -104,13 +108,6 @@ interface KycPreviewLightboxProps {
 /* ------------------------------------------------------------------ */
 /*  Constants                                                          */
 /* ------------------------------------------------------------------ */
-
-const STEP_LABELS: Record<string, string> = {
-  phone: "Phone Verification",
-  id_doc: "ID Document",
-  selfie: "Selfie Verification",
-  location: "Location Proof",
-};
 
 // A KYC document is normally small and decrypted by the server before the
 // response begins. Never leave a reviewer on an indefinite loader if storage
@@ -495,9 +492,7 @@ export function KycPreviewLightbox({
               </DialogTitle>
               <DialogDescription className="flex flex-wrap items-center gap-2 mt-1 text-left">
                 <span className="font-medium">{displayName}</span>
-                <Badge variant="outline" className="text-[10px]">
-                  {STEP_LABELS[step.step_type] || step.step_type}
-                </Badge>
+                <Badge variant="outline">{kycStepLabel(step.step_type)}</Badge>
                 <span className="text-xs text-muted-foreground">
                   {formatBytes(inspectedArtifact.file_size_bytes)}
                 </span>
@@ -562,7 +557,9 @@ export function KycPreviewLightbox({
           {error && (
             <div className="flex flex-col items-center justify-center py-6">
               <AlertTriangle className="h-8 w-8 text-destructive" />
-              <p className="mt-2 text-sm text-destructive">{error}</p>
+              <p role="alert" className="mt-2 text-sm text-destructive">
+                {error}
+              </p>
               {needsCode && deciding && (
                 <p className="mt-1 text-sm">Anything typed here is not kept when you go.</p>
               )}
@@ -596,7 +593,7 @@ export function KycPreviewLightbox({
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={blobUrl}
-                        alt={`Evidence: ${step.step_type}`}
+                        alt={`Evidence: ${kycStepLabel(step.step_type)}`}
                         className="h-auto w-full max-w-none rounded object-contain select-none pointer-events-none"
                         draggable={false}
                       />
@@ -608,7 +605,7 @@ export function KycPreviewLightbox({
               {isPdf && (
                 <iframe
                   src={blobUrl}
-                  title={`Evidence: ${step.step_type}`}
+                  title={`Evidence: ${kycStepLabel(step.step_type)}`}
                   className="h-[60vh] w-full"
                 />
               )}
@@ -708,11 +705,10 @@ export function KycPreviewLightbox({
                   ? "Approve"
                   : decision === "rejected"
                     ? "Reject"
-                    : "Request Resubmission"}
+                    : "Request resubmission"}
               </Badge>
               <span className="text-xs text-muted-foreground">
-                {STEP_LABELS[step.step_type] || step.step_type} for{" "}
-                {displayName || step.user_id.slice(0, 8) + "..."}
+                {kycStepLabel(step.step_type)} for {displayName || step.user_id.slice(0, 8) + "..."}
               </span>
             </div>
 
@@ -728,7 +724,7 @@ export function KycPreviewLightbox({
                       approve.
                     </p>
                     <Label htmlFor="lb-override-reason-code" className="text-sm font-medium">
-                      Override Reason <span className="text-destructive">*</span>
+                      Override reason <span className="text-destructive">*</span>
                     </Label>
                     <select
                       id="lb-override-reason-code"
@@ -753,7 +749,7 @@ export function KycPreviewLightbox({
               <div className="space-y-3">
                 <div>
                   <Label htmlFor="lb-reason-code" className="text-xs font-medium">
-                    Reason Code <span className="text-destructive">*</span>
+                    Reason code <span className="text-destructive">*</span>
                   </Label>
                   <select
                     id="lb-reason-code"
@@ -786,7 +782,11 @@ export function KycPreviewLightbox({
               </div>
             )}
 
-            {decisionError && <p className="text-sm text-destructive">{decisionError}</p>}
+            {decisionError && (
+              <p role="alert" className="text-sm text-destructive">
+                {decisionError}
+              </p>
+            )}
 
             <div className="flex justify-end gap-2">
               <Button
@@ -812,10 +812,10 @@ export function KycPreviewLightbox({
               >
                 {submitting && <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />}
                 {decision === "approved"
-                  ? "Confirm Approve"
+                  ? "Confirm approval"
                   : decision === "rejected"
-                    ? "Confirm Reject"
-                    : "Request Resubmission"}
+                    ? "Confirm rejection"
+                    : "Request resubmission"}
               </Button>
             </div>
           </div>

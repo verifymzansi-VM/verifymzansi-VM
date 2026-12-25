@@ -11,7 +11,8 @@ import { PASSWORD_MIN_LENGTH } from "@/lib/validations/shared";
 export function getPasswordRequirements(password: string) {
   return [
     { label: `${PASSWORD_MIN_LENGTH}+ characters`, met: password.length >= PASSWORD_MIN_LENGTH },
-    { label: "Up to 128 characters", met: password.length <= 128 },
+    // Only worth saying once it is broken.
+    ...(password.length > 128 ? [{ label: "Up to 128 characters", met: false }] : []),
   ];
 }
 

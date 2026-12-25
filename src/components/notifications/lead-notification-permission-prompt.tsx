@@ -67,8 +67,8 @@ export function LeadNotificationPermissionPrompt({
 
       if (permission === "granted") {
         toast({
-          title: "Lead alerts enabled",
-          description: "You will now get browser alerts for new leads.",
+          title: "Enquiry alerts enabled",
+          description: "You will now get browser alerts for new enquiries.",
           variant: "success",
         });
         setDismissed(true);
@@ -77,7 +77,7 @@ export function LeadNotificationPermissionPrompt({
       }
 
       toast({
-        title: "Lead alerts not enabled",
+        title: "Enquiry alerts not enabled",
         description: "You can enable browser notifications anytime in site settings.",
         variant: "default",
       });
@@ -118,7 +118,7 @@ export function LeadNotificationPermissionPrompt({
             <Bell className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-semibold truncate">Enable lead alerts</p>
+            <p className="text-sm font-semibold truncate">Enable enquiry alerts</p>
             <p className="text-xs text-muted-foreground truncate">
               Get notified instantly when buyers message you.
             </p>

@@ -191,6 +191,12 @@ describe("PartnerOverview", () => {
     expect(rows[2]).toMatch(/^R45on R225 · .*Approved/);
   });
 
+  it("shows the partner's status in words", () => {
+    render(<PartnerOverview partner={partner()} appUrl="https://verifymzansi.com" now={NOW} />);
+    expect(screen.getByText("Active")).toBeVisible();
+    expect(screen.queryByText("active")).toBeNull();
+  });
+
   it("shows no customer names", () => {
     render(<PartnerOverview partner={partner()} appUrl="https://verifymzansi.com" now={NOW} />);
     expect(screen.queryByRole("heading", { name: "Customers" })).not.toBeInTheDocument();

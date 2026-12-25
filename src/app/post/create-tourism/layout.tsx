@@ -1,7 +1,7 @@
 import { requireVerifiedPostAccess } from "@/app/post/_lib/require-verified-post-access";
 
 export const metadata = {
-  title: "Create Tourism & Events Listing",
+  title: "Create a tourism or event post",
   description:
     "Post tourism accommodation, tours, experiences, venues, restaurants, or events on VerifyMzansi.",
 };

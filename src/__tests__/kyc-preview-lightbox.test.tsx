@@ -213,7 +213,7 @@ describe("KycPreviewLightbox", () => {
     await renderOpenLightbox();
 
     expect(screen.getByText("Test Account")).toBeDefined();
-    expect(screen.getByText("ID Document")).toBeDefined();
+    expect(screen.getByText("ID document")).toBeDefined();
   });
 
   it.each(["high", "critical"])(
@@ -232,14 +232,14 @@ describe("KycPreviewLightbox", () => {
       });
 
       fireEvent.click(screen.getByRole("button", { name: "Approve" }));
-      fireEvent.click(screen.getByRole("button", { name: "Confirm Approve" }));
+      fireEvent.click(screen.getByRole("button", { name: "Confirm approval" }));
       expect(screen.getByText(/override reason code is required/i)).toBeDefined();
       expect(mockFetch).toHaveBeenCalledTimes(1);
 
       fireEvent.change(screen.getByLabelText(/override reason/i), {
         target: { value: "supporting_evidence" },
       });
-      fireEvent.click(screen.getByRole("button", { name: "Confirm Approve" }));
+      fireEvent.click(screen.getByRole("button", { name: "Confirm approval" }));
       await waitFor(() => expect(onDecisionComplete).toHaveBeenCalledOnce());
       expect(mockFetch).toHaveBeenLastCalledWith(
         "/api/admin/verification/decide",
@@ -266,7 +266,7 @@ describe("KycPreviewLightbox", () => {
     expect(screen.queryByText("Approve")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Compare ID and selfie" }));
     expect(onCompare).toHaveBeenCalledOnce();
-    expect(screen.queryByText("Confirm Approve")).toBeNull();
+    expect(screen.queryByText("Confirm approval")).toBeNull();
   });
 
   it("displays Approve, Reject, and Resubmit buttons", async () => {
@@ -299,7 +299,7 @@ describe("KycPreviewLightbox", () => {
     fireEvent.click(screen.getByText("Approve"));
 
     await waitFor(() => {
-      expect(screen.getByText("Confirm Approve")).toBeDefined();
+      expect(screen.getByText("Confirm approval")).toBeDefined();
       expect(
         screen.getByText(/confirm that the id number and legal name match the submitted details/i)
       ).toBeDefined();
@@ -321,7 +321,7 @@ describe("KycPreviewLightbox", () => {
     fireEvent.click(screen.getByText("Reject"));
 
     await waitFor(() => {
-      expect(screen.getByText("Confirm Reject")).toBeDefined();
+      expect(screen.getByText("Confirm rejection")).toBeDefined();
       expect(screen.getByTitle("Reason code")).toBeDefined();
     });
   });
@@ -340,7 +340,7 @@ describe("KycPreviewLightbox", () => {
     fireEvent.change(await screen.findByTitle("Reason code"), {
       target: { value: "blurry_image" },
     });
-    fireEvent.click(screen.getByText("Confirm Reject"));
+    fireEvent.click(screen.getByText("Confirm rejection"));
 
     expect(
       await screen.findByText("Please write a note telling the member what to fix.")
@@ -350,7 +350,7 @@ describe("KycPreviewLightbox", () => {
     fireEvent.change(screen.getByLabelText(/Note to the member/), {
       target: { value: "Please retake the photo without glare." },
     });
-    fireEvent.click(screen.getByText("Confirm Reject"));
+    fireEvent.click(screen.getByText("Confirm rejection"));
     await waitFor(() =>
       expect(mockFetch).toHaveBeenCalledWith(
         "/api/admin/verification/decide",
@@ -388,10 +388,10 @@ describe("KycPreviewLightbox", () => {
     fireEvent.click(screen.getByText("Approve"));
 
     await waitFor(() => {
-      expect(screen.getByText("Confirm Approve")).toBeDefined();
+      expect(screen.getByText("Confirm approval")).toBeDefined();
     });
 
-    fireEvent.click(screen.getByText("Confirm Approve"));
+    fireEvent.click(screen.getByText("Confirm approval"));
 
     await waitFor(() => {
       // Decision endpoint called
@@ -508,7 +508,7 @@ describe("KycPreviewLightbox", () => {
       expect(mockCreateObjectURL).toHaveBeenCalledTimes(2);
     });
     expect(screen.queryByText(/decrypting and loading/i)).toBeNull();
-    expect(screen.getByAltText("Evidence: id_doc")).toBeDefined();
+    expect(screen.getByAltText("Evidence: ID document")).toBeDefined();
   });
 
   it("keeps a decision being written when the tab comes back and the document needs a newer code", async () => {
@@ -528,14 +528,14 @@ describe("KycPreviewLightbox", () => {
     );
     Object.defineProperty(document, "hidden", { configurable: true, value: true });
     fireEvent(document, new Event("visibilitychange"));
-    expect(screen.queryByAltText("Evidence: id_doc")).toBeNull();
+    expect(screen.queryByAltText("Evidence: ID document")).toBeNull();
     Object.defineProperty(document, "hidden", { configurable: true, value: false });
     fireEvent(document, new Event("visibilitychange"));
 
     const confirm = await screen.findByRole("button", { name: "Confirm to see this" });
     expect(isUnaskedRequest(mockFetch.mock.calls[1][1])).toBe(true);
     expect(screen.getByRole("textbox")).toHaveValue("The photo is too dark");
-    expect(screen.queryByAltText("Evidence: id_doc")).toBeNull();
+    expect(screen.queryByAltText("Evidence: ID document")).toBeNull();
 
     await act(async () => void fireEvent.click(confirm));
     await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(3));
@@ -583,7 +583,7 @@ describe("KycPreviewLightbox", () => {
       expect(screen.getByLabelText("Zoom in")).toBeDefined();
     });
 
-    const image = screen.getByAltText("Evidence: id_doc");
+    const image = screen.getByAltText("Evidence: ID document");
     const wrapper = image.parentElement;
     expect(wrapper).toBeTruthy();
     expect(wrapper?.className).toContain("w-full");
@@ -591,7 +591,7 @@ describe("KycPreviewLightbox", () => {
     fireEvent.click(screen.getByLabelText("Zoom in"));
 
     await waitFor(() => {
-      expect(screen.getByAltText("Evidence: id_doc").parentElement?.className).toContain(
+      expect(screen.getByAltText("Evidence: ID document").parentElement?.className).toContain(
         "w-[125%]"
       );
     });
@@ -599,7 +599,9 @@ describe("KycPreviewLightbox", () => {
     fireEvent.click(screen.getByLabelText("Reset zoom"));
 
     await waitFor(() => {
-      expect(screen.getByAltText("Evidence: id_doc").parentElement?.className).toContain("w-full");
+      expect(screen.getByAltText("Evidence: ID document").parentElement?.className).toContain(
+        "w-full"
+      );
     });
   });
 });

@@ -41,7 +41,7 @@ export function PastEventsAccordion({ events }: { events: PastEvent[] }) {
         className="flex items-center gap-2 w-full text-left group"
       >
         <Clock className="h-5 w-5 text-muted-foreground" />
-        <h2 className="text-xl font-display font-semibold text-muted-foreground">Past Events</h2>
+        <h2 className="text-xl font-display font-semibold text-muted-foreground">Past events</h2>
         <Badge variant="secondary" className="text-xs">
           {events.length}
         </Badge>

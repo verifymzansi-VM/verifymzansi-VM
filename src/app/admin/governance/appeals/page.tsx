@@ -8,6 +8,9 @@ import { redirect } from "next/navigation";
 import { readOpenAppeals } from "@/lib/foundation/staff-waiting-reads";
 import { FoundationStaffCommandError } from "@/lib/foundation/staff-command";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
+import { createLogger } from "@/lib/utils/logger";
+import { formatSaLongDate } from "@/lib/utils/format";
+import { governanceLabel } from "../labels";
 
 export const metadata = {
   title: "Appeals — Governance",
@@ -16,36 +19,48 @@ export const metadata = {
 
 type AppealRow = Awaited<ReturnType<typeof readOpenAppeals>>["items"][number];
 
+function Header({ total }: { total?: number }) {
+  return (
+    <PageHeader
+      title="Appeals"
+      description="Review appeals against finalised decisions."
+      breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Appeals" }]}
+    >
+      {total !== undefined && <Badge variant="outline">{total} pending</Badge>}
+    </PageHeader>
+  );
+}
+
 export default async function GovernanceAppealsPage() {
   const { user } = await requireStaff("appeal:decide");
 
   // Status as text: the list also handles the older "under_review" status.
-  const { items: appeals, total } = await (async (): Promise<{
-    items: Array<Omit<AppealRow, "status"> & { status: string }>;
-    total: number;
-  }> => {
-    try {
-      return await readOpenAppeals(user.id);
-    } catch (error) {
-      if (error instanceof FoundationStaffCommandError && error.mfaRequired)
-        redirect(staffVerifyHref("/staff/two-step", "/admin/governance/appeals"));
-      throw error;
-    }
-  })();
+  let data: { items: Array<Omit<AppealRow, "status"> & { status: string }>; total: number };
+  try {
+    data = await readOpenAppeals(user.id);
+  } catch (error) {
+    if (error instanceof FoundationStaffCommandError && error.mfaRequired)
+      redirect(staffVerifyHref("/staff/two-step?confirm=1", "/admin/governance/appeals"));
+    createLogger("GovernanceAppeals").error("Appeals read failed");
+    return (
+      <div className="space-y-6">
+        <Header />
+        <p role="alert">
+          Appeals could not be loaded. Refresh to try again. This does not mean there are no
+          appeals.
+        </p>
+      </div>
+    );
+  }
+  const { items: appeals, total } = data;
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Appeals"
-        description="Review appeals against finalized decisions."
-        breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Appeals" }]}
-      >
-        <Badge variant="outline">{total} pending</Badge>
-      </PageHeader>
+      <Header total={total} />
 
       <Card>
         <CardHeader>
-          <CardTitle>Appeals Queue</CardTitle>
+          <CardTitle>Appeals queue</CardTitle>
         </CardHeader>
         <CardContent>
           {appeals.length === 0 ? (
@@ -58,27 +73,30 @@ export default async function GovernanceAppealsPage() {
                 <Link
                   key={appeal.id}
                   href={`/admin/governance/appeals/${appeal.id}`}
-                  className="flex items-center justify-between rounded-lg border p-4 hover:bg-muted/50 transition-colors"
+                  className="flex items-center justify-between gap-3 rounded-lg border p-4 hover:bg-muted/50 transition-colors"
                 >
-                  <div className="flex items-center gap-3">
-                    <Scale className="h-4 w-4 text-purple-500" />
-                    <div>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Scale className="h-4 w-4 shrink-0 text-purple-500" />
+                    <div className="min-w-0">
                       <p className="text-sm font-medium">Appeal #{appeal.id.slice(0, 8)}</p>
                       <p className="text-xs text-muted-foreground">
-                        Submitted{" "}
-                        {new Date(appeal.created_at).toLocaleDateString("en-ZA", {
-                          timeZone: "Africa/Johannesburg",
-                        })}
+                        Submitted {formatSaLongDate(appeal.created_at)}
                       </p>
                       <p className="text-xs text-muted-foreground line-clamp-1">{appeal.reason}</p>
                     </div>
                   </div>
                   <Badge variant={appeal.status === "under_review" ? "secondary" : "outline"}>
-                    {appeal.status.replace(/_/g, " ")}
+                    {governanceLabel(appeal.status)}
                   </Badge>
                 </Link>
               ))}
             </div>
+          )}
+          {total > appeals.length && (
+            <p className="mt-3 text-xs text-muted-foreground">
+              Showing the oldest {appeals.length} of {total}. Newer ones appear as these are
+              decided.
+            </p>
           )}
         </CardContent>
       </Card>

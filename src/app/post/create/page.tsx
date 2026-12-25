@@ -48,7 +48,7 @@ async function readTemplates(session: Awaited<ReturnType<typeof readFoundationSe
 }
 
 export const metadata = {
-  title: "Create a Post",
+  title: "Create a post",
   description: "Post an item, a business profile, or a stay or event on VerifyMzansi.",
 };
 
@@ -77,7 +77,7 @@ export default async function PostCreatePage() {
           <div className="container-page flex flex-col gap-4 pb-7 pt-4 lg:flex-row lg:items-end lg:justify-between lg:gap-10 lg:pb-8">
             <div className="min-w-0">
               <Breadcrumbs
-                items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Create Post" }]}
+                items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Create a post" }]}
                 tone="inverse"
               />
               <h1

@@ -3,6 +3,7 @@ import { Layers } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { FREE_SLOTS_LABEL } from "@/components/billing/slot-wording";
 
 export interface SlotUsageEntry {
   id: string;
@@ -32,8 +33,8 @@ const SOURCE_LABELS: Record<string, string> = {
   FOUNDING_COMMERCIAL_PARTNER: "Launch access",
   FOUNDING_ORGANISATION: "Founding organisation",
   SPONSORED_ORGANISATION_MEMBER: "Sponsored by an organisation",
-  ADMIN_GRANT: "VerifyMzansi credit",
-  FREE_CREDIT: "Free credits from VerifyMzansi",
+  ADMIN_GRANT: FREE_SLOTS_LABEL,
+  FREE_CREDIT: FREE_SLOTS_LABEL,
 };
 
 const AREA_LABELS: Record<string, string> = {
@@ -50,6 +51,14 @@ const date = new Intl.DateTimeFormat("en-ZA", {
 });
 
 const saDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Johannesburg" });
+
+/** What sits under a card's name: where the slot comes from when the name does
+ * not say it already, or that free slots are never charged. */
+function sourceNote(name: string, source: string): string | null {
+  const label = SOURCE_LABELS[source];
+  if (label && label !== name) return label;
+  return label === FREE_SLOTS_LABEL ? "Never charged" : null;
+}
 
 /**
  * Slots with the same plan, section and end day show as one card (25 equal
@@ -114,19 +123,20 @@ export function SlotUsageCard({ entries }: { entries: SlotUsageEntry[] }) {
                 entry.activationLimitTotal !== null
                   ? entry.activationCount
                   : entry.periodActivations;
+              const name = entry.planName ?? SOURCE_LABELS[entry.source] ?? "Plan";
               return (
                 <li key={entry.id} className="rounded-xl border border-border/70 p-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-semibold">
-                      {entry.planName ?? SOURCE_LABELS[entry.source] ?? "Plan"}
-                    </p>
+                    <p className="text-sm font-semibold">{name}</p>
                     {entry.sponsored ? <Badge variant="secondary">Sponsored</Badge> : null}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {entry.source === "FREE_CREDIT"
-                      ? "Never charged"
-                      : (SOURCE_LABELS[entry.source] ?? entry.source)}{" "}
-                    · {entry.area ? AREA_LABELS[entry.area] : "All sections"}
+                    {[
+                      sourceNote(name, entry.source),
+                      entry.area ? AREA_LABELS[entry.area] : "All sections",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </p>
                   <div className="mt-2 flex items-baseline justify-between text-sm">
                     <span>

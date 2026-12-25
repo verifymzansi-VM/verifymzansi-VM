@@ -363,7 +363,7 @@ export default function RegisterPage() {
                 href="/terms"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-medium text-link underline underline-offset-2"
+                className="inline-flex min-h-6 items-center font-medium text-link underline underline-offset-2"
               >
                 Terms of Service
               </Link>{" "}
@@ -372,7 +372,7 @@ export default function RegisterPage() {
                 href="/privacy"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-medium text-link underline underline-offset-2"
+                className="inline-flex min-h-6 items-center font-medium text-link underline underline-offset-2"
               >
                 Privacy Policy
               </Link>

@@ -176,26 +176,28 @@ export default async function OrganisationInvitePage({
           }
           breadcrumbs={[{ label: "Programme invitation" }]}
         />
-        <section className="container-page max-w-2xl space-y-5 py-10">
-          {preview?.status === "open" ? (
-            <dl className="grid gap-3 rounded-2xl border p-4 text-sm sm:grid-cols-2">
-              {preview.email ? (
+        <section className="container-page py-10">
+          <div className="max-w-2xl space-y-5">
+            {preview?.status === "open" ? (
+              <dl className="grid gap-3 rounded-2xl border p-4 text-sm sm:grid-cols-2">
+                {preview.email ? (
+                  <div>
+                    <dt className="text-muted-foreground">Invitation sent to</dt>
+                    <dd className="break-all font-semibold">{preview.email}</dd>
+                  </div>
+                ) : null}
                 <div>
-                  <dt className="text-muted-foreground">Invitation sent to</dt>
-                  <dd className="break-all font-semibold">{preview.email}</dd>
+                  <dt className="text-muted-foreground">Link expires</dt>
+                  <dd className="font-semibold">{date.format(new Date(preview.expiresAt))} SAST</dd>
                 </div>
-              ) : null}
-              <div>
-                <dt className="text-muted-foreground">Link expires</dt>
-                <dd className="font-semibold">{date.format(new Date(preview.expiresAt))} SAST</dd>
-              </div>
-            </dl>
-          ) : null}
-          {body}
-          <p className="text-xs text-muted-foreground">
-            Administrators never see identity documents, selfies, phone numbers of individuals or
-            private messages.
-          </p>
+              </dl>
+            ) : null}
+            {body}
+            <p className="text-xs text-muted-foreground">
+              Administrators never see identity documents, selfies, phone numbers of individuals or
+              private messages.
+            </p>
+          </div>
         </section>
       </main>
       <Footer />

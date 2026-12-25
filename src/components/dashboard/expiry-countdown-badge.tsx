@@ -3,24 +3,18 @@
 import { useEffect, useState } from "react";
 import { Clock3 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { getExpiryCountdownLabel } from "@/lib/utils/expiry-countdown";
+import { getExpiryCountdownLabel, isExpiringSoon } from "@/lib/utils/expiry-countdown";
 
 interface ExpiryCountdownBadgeProps {
   expiresAt: string | null | undefined;
   className?: string;
-  iconClassName?: string;
-  showDate?: boolean;
 }
 
-export function ExpiryCountdownBadge({
-  expiresAt,
-  className,
-  iconClassName,
-  showDate = false,
-}: ExpiryCountdownBadgeProps) {
+/** When a post ends, e.g. "Expires 07 Mar 2026 (in 2 days)": amber only near the end. */
+export function ExpiryCountdownBadge({ expiresAt, className }: ExpiryCountdownBadgeProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const label = getExpiryCountdownLabel(expiresAt, nowMs);
-  const exactDate = showDate ? formatExpiryDate(expiresAt) : null;
+  const exactDate = formatExpiryDate(expiresAt);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 60_000);
@@ -30,8 +24,16 @@ export function ExpiryCountdownBadge({
   if (!label) return null;
 
   return (
-    <div className={cn("inline-flex items-center gap-1", className)}>
-      <Clock3 className={cn("h-3.5 w-3.5", iconClassName)} />
+    <div
+      className={cn(
+        "inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium ring-1 ring-inset",
+        isExpiringSoon(expiresAt, nowMs)
+          ? "bg-brand-gold-50 text-meaning-star ring-brand-gold-300/60 dark:bg-brand-gold-400/10 dark:ring-brand-gold-400/25"
+          : "bg-muted text-muted-foreground ring-border",
+        className
+      )}
+    >
+      <Clock3 aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
       <span suppressHydrationWarning>
         {exactDate ? formatExpiryLabel(label, exactDate) : label}
       </span>

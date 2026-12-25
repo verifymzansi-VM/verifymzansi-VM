@@ -24,7 +24,7 @@ describe("DashboardSidebar", () => {
     );
     unmount();
     render(<DashboardMobileNav />);
-    expect(screen.getByRole("link", { name: /Leads/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Enquiries/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Performance/i })).toHaveAttribute(
       "href",
       "/dashboard/metrics"
@@ -67,10 +67,10 @@ describe("DashboardSidebar", () => {
     );
   });
 
-  it("labels unread lead counts for screen readers", () => {
+  it("labels unread enquiry counts for screen readers", () => {
     render(<DashboardSidebar onSignOut={vi.fn()} badges={{ unreadLeads: 3 }} />);
 
-    expect(screen.getByRole("link", { name: /Leads.*3 new leads/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /Enquiries.*3 new enquiries/i })).toHaveAttribute(
       "href",
       "/dashboard/leads"
     );
@@ -84,7 +84,7 @@ describe("DashboardMobileNav", () => {
     const nav = screen.getByRole("navigation", { name: "Dashboard sections" });
     expect(nav).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /my posts/i })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: /^leads/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /^enquiries/i })).toHaveAttribute(
       "href",
       "/dashboard/leads"
     );

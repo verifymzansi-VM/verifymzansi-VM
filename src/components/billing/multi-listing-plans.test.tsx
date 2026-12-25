@@ -31,6 +31,13 @@ describe("MultiListingPlans (P4a rules)", () => {
     );
   });
 
+  it("names the live online limit, or Ozow's limit when it cannot be read", () => {
+    const { container, rerender } = render(<MultiListingPlans onlineMaxCents={130_000} />);
+    expect(container.textContent).toMatch(/pay up to R1.300 online in one payment\. Above that/);
+    rerender(<MultiListingPlans />);
+    expect(container.textContent).toMatch(/pay up to Ozow's single-payment limit online/);
+  });
+
   it("drops the old rules: no 'paid once, never renews', no named administrators", () => {
     const { container } = render(<MultiListingPlans />);
     expect(container.textContent).not.toMatch(/never renews|administrators|Request a quote/);

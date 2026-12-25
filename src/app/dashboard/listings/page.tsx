@@ -32,7 +32,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatRelativeTime, formatSaLongDate, formatZAR } from "@/lib/utils/format";
+import { formatRelativeTime, formatSaLongDate, formatZARShort } from "@/lib/utils/format";
 import { normalizeMediaUrl } from "@/lib/utils/media-url";
 import { ResubmitButton } from "@/components/listings/resubmit-button";
 import { DeletePostButton } from "@/components/listings/delete-post-button";
@@ -89,7 +89,7 @@ function getEditHref(item: DashboardItem) {
 /** The price, or null: the section is already on the card's section pill. */
 function getDisplayPrice(item: DashboardItem) {
   if (typeof item.price_cents === "number" && item.price_cents > 0) {
-    return formatZAR(item.price_cents);
+    return formatZARShort(item.price_cents);
   }
   return null;
 }
@@ -358,7 +358,7 @@ const AREA_PILL_CLASSES: Record<MarketplaceArea, string> = {
 function AreaPill({ area }: { area: MarketplaceArea }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${AREA_PILL_CLASSES[area]}`}
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${AREA_PILL_CLASSES[area]}`}
     >
       {AREA_LABELS[area]}
     </span>
@@ -402,7 +402,7 @@ function ItemMeta({ item }: { item: DashboardItem }) {
       {item.area === "PROMOTIONS_EVENTS" &&
         item.promotion_type &&
         PROMOTION_TYPE_LABELS[item.promotion_type as PromotionType] && (
-          <Badge variant="secondary" className="text-[11px]">
+          <Badge variant="secondary" className="text-xs">
             {PROMOTION_TYPE_LABELS[item.promotion_type as PromotionType]}
           </Badge>
         )}
@@ -484,11 +484,11 @@ function RejectedListingList({
                         {listing.title}
                       </h3>
                       {isReplaced ? (
-                        <Badge variant="secondary" className="shrink-0 text-[11px]">
+                        <Badge variant="secondary" className="shrink-0 text-xs">
                           Replaced
                         </Badge>
                       ) : (
-                        <Badge variant="rejected" className="shrink-0 text-[11px]">
+                        <Badge variant="rejected" className="shrink-0 text-xs">
                           Rejected
                         </Badge>
                       )}
@@ -592,7 +592,7 @@ function DraftList({
                       <h3 className="min-w-0 truncate text-sm font-semibold text-foreground sm:text-base">
                         {draft.title}
                       </h3>
-                      <Badge variant="draft" className="shrink-0 text-[11px]">
+                      <Badge variant="draft" className="shrink-0 text-xs">
                         Draft
                       </Badge>
                     </div>
@@ -702,8 +702,7 @@ function ListingList({
                     {shouldShowExpiryCountdown(listing) ? (
                       <ExpiryCountdownBadge
                         expiresAt={getPostExpiresAt(listing)}
-                        showDate
-                        className="mt-2 rounded-lg bg-brand-gold-50 px-2 py-1 text-xs font-medium text-meaning-star ring-1 ring-inset ring-brand-gold-300/60 dark:bg-brand-gold-400/10 dark:ring-brand-gold-400/25"
+                        className="mt-2"
                       />
                     ) : null}
                   </div>
@@ -745,7 +744,7 @@ function ListingList({
                         prefetch={false}
                       >
                         <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5" />
-                        {listing.source === "listing" ? "Get Viewed badge" : "Verify"}
+                        {listing.source === "listing" ? "Get Viewed badge" : "Get badges"}
                       </Link>
                     </Button>
                   )}
@@ -786,24 +785,24 @@ function StatusBadges({ item }: { item: DashboardItem }) {
   return (
     <>
       {isEvent ? (
-        <Badge variant="outline" className="text-[11px]">
+        <Badge variant="outline" className="text-xs">
           {EVENT_LIFECYCLE_LABELS[eventLifecycle(item)]}
         </Badge>
       ) : display === "PENDING_REVIEW" ? (
-        <Badge variant="pending" className="text-[11px]">
+        <Badge variant="pending" className="text-xs">
           In review
         </Badge>
       ) : display !== "ACTIVE" ? (
-        <Badge variant="draft" className="text-[11px]">
+        <Badge variant="draft" className="text-xs">
           {DISPLAY_STATUS_LABELS[display]}
         </Badge>
       ) : isLive ? (
-        <Badge variant="live" className="text-[11px]">
+        <Badge variant="live" className="text-xs">
           Live
         </Badge>
       ) : null}
       {item.sponsored ? (
-        <Badge variant="secondary" className="text-[11px]">
+        <Badge variant="secondary" className="text-xs">
           Sponsored
         </Badge>
       ) : null}

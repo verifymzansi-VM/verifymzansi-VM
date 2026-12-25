@@ -4,12 +4,13 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatRelativeTime, formatSaShortDate } from "@/lib/utils/format";
+import { formatRelativeTime, formatSaLongDate } from "@/lib/utils/format";
 import { maskEmail } from "@/lib/utils/mask";
 import { FileText, Plus } from "lucide-react";
 import { DsarActionButtons } from "./dsar-action-buttons";
 import { DsarCaseControls } from "./dsar-case-controls";
 import { DeletionCard } from "./deletion-card";
+import { RequestText } from "./request-text";
 import { createLogger } from "@/lib/utils/logger";
 import type { DsarStatus } from "@/types/enums";
 import { redirect } from "next/navigation";
@@ -69,6 +70,23 @@ async function readNativePrivacyQueue(userId: string, view: DsarView, page: numb
   };
 }
 
+function Header() {
+  return (
+    <PageHeader
+      title="Data requests"
+      description="POPIA data requests, most urgent deadline first."
+      breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Data requests" }]}
+    >
+      <Button asChild size="sm" className="gap-2">
+        <Link href="/admin/dsar/new">
+          <Plus className="h-4 w-4" />
+          Record a request
+        </Link>
+      </Button>
+    </PageHeader>
+  );
+}
+
 export default async function AdminDSARPage({
   searchParams,
 }: {
@@ -86,13 +104,18 @@ export default async function AdminDSARPage({
     data = await readNativePrivacyQueue(user.id, view, page);
   } catch (error) {
     if (error instanceof FoundationStaffCommandError && error.mfaRequired)
-      redirect(staffVerifyHref("/staff/two-step", `/admin/dsar?view=${view}&page=${page}`));
+      redirect(
+        staffVerifyHref("/staff/two-step?confirm=1", `/admin/dsar?view=${view}&page=${page}`)
+      );
     createLogger("AdminDSAR").error("DSAR read failed");
     return (
-      <p role="alert">
-        Data requests could not be loaded. Refresh to try again. This does not mean there are no
-        requests.
-      </p>
+      <div className="space-y-6">
+        <Header />
+        <p role="alert">
+          Data requests could not be loaded. Refresh to try again. This does not mean there are no
+          requests.
+        </p>
+      </div>
     );
   }
   const { requests, total, rules, assigneeNames } = data;
@@ -105,18 +128,7 @@ export default async function AdminDSARPage({
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Data requests"
-        description="POPIA data requests, most urgent deadline first."
-        breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Data requests" }]}
-      >
-        <Button asChild size="sm" className="gap-2">
-          <Link href="/admin/dsar/new">
-            <Plus className="h-4 w-4" />
-            Record a request
-          </Link>
-        </Button>
-      </PageHeader>
+      <Header />
 
       <nav aria-label="Data request views" className="flex flex-wrap gap-2">
         {VIEWS.map((v) => (
@@ -124,10 +136,7 @@ export default async function AdminDSARPage({
             <Link href={hrefFor(v)} aria-current={v === view ? "page" : undefined}>
               {VIEW_LABELS[v]}
               {typeof tabCounts[v] === "number" && tabCounts[v]! > 0 && (
-                <Badge
-                  variant={v === "overdue" ? "destructive" : "secondary"}
-                  className="ml-2 text-[10px]"
-                >
+                <Badge variant={v === "overdue" ? "destructive" : "secondary"} className="ml-2">
                   {tabCounts[v]}
                 </Badge>
               )}
@@ -163,9 +172,7 @@ export default async function AdminDSARPage({
                         <span className="font-mono text-xs">
                           DSAR-{req.id.slice(0, 8).toUpperCase()}
                         </span>
-                        <Badge variant="outline" className="text-[10px]">
-                          {req.type}
-                        </Badge>
+                        <Badge variant="outline">{req.type}</Badge>
                         <Badge
                           variant={
                             req.status === "submitted"
@@ -174,11 +181,10 @@ export default async function AdminDSARPage({
                                 ? "default"
                                 : "secondary"
                           }
-                          className="text-[10px]"
                         >
                           {req.status.replace("_", " ")}
                         </Badge>
-                        <Badge variant="outline" className="text-[10px]">
+                        <Badge variant="outline">
                           {req.identity_verified
                             ? "identity verified"
                             : req.identity_check === "manual"
@@ -187,11 +193,7 @@ export default async function AdminDSARPage({
                         </Badge>
                       </div>
                       <p className="text-sm">{maskEmail(req.requester_email)}</p>
-                      {req.description && (
-                        <p className="text-xs text-muted-foreground line-clamp-2 whitespace-pre-line">
-                          {req.description}
-                        </p>
-                      )}
+                      {req.description && <RequestText text={req.description} />}
                       <p className="text-xs text-muted-foreground">
                         Received {formatRelativeTime(req.received_at ?? req.created_at)}
                         {isOpen && (
@@ -206,7 +208,7 @@ export default async function AdminDSARPage({
                                     : undefined
                               }
                             >
-                              {days <= 0 ? "Overdue since" : "Due"} {formatSaShortDate(due)}
+                              {days <= 0 ? "Overdue since" : "Due"} {formatSaLongDate(due)}
                               {days > 0 && ` (${days} ${days === 1 ? "day" : "days"})`}
                             </span>
                             {req.extended_due_at && " · extended"}
@@ -216,13 +218,13 @@ export default async function AdminDSARPage({
                           ` · ${req.assigned_to ? `Assigned to ${req.assigned_to === user.id ? "you" : (assigneeNames.get(req.assigned_to) ?? "a staff member")}` : "Unassigned"}`}
                       </p>
                       {req.legal_basis && (
-                        <p className="text-[13px] text-muted-foreground">
+                        <p className="text-xs text-muted-foreground">
                           Deadline basis: {req.legal_basis}
                           {rule && !rule.statutory && " (internal target)"}
                         </p>
                       )}
                       {req.extension_reason && (
-                        <p className="text-[13px] text-muted-foreground">
+                        <p className="text-xs text-muted-foreground">
                           Extension reason: {req.extension_reason}
                           {!req.extension_notified_at && " · requester notice pending"}
                         </p>

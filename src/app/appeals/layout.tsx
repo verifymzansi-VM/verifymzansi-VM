@@ -14,7 +14,7 @@ export default function AppealsLayout({ children }: { children: React.ReactNode 
       <main id="main-content" className="flex-1 px-4 py-8 sm:py-12">
         <div className="mx-auto w-full max-w-2xl space-y-6">{children}</div>
       </main>
-      <Footer />
+      <Footer showPostBand={false} />
     </div>
   );
 }

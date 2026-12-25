@@ -51,7 +51,7 @@ export function ContentDecisionDialog({
         {warning && (
           <p
             role="alert"
-            className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+            className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
           >
             {warning}
           </p>
@@ -60,7 +60,7 @@ export function ContentDecisionDialog({
         {decision === "reject" && (
           <div>
             <Label htmlFor="reject-reason" className="text-sm font-medium">
-              Rejection Reason <span className="text-destructive">*</span>
+              Rejection reason <span className="text-destructive">*</span>
             </Label>
             <Textarea
               id="reject-reason"
@@ -73,7 +73,11 @@ export function ContentDecisionDialog({
           </div>
         )}
 
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>

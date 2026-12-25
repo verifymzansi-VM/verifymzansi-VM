@@ -1434,7 +1434,7 @@ function CreateListingForm() {
 
       <main id="main-content" className="flex-1">
         <div className="container-page py-6">
-          <PlanGate area="MZANSI_MARKET" onTrialSelected={setTrialDays}>
+          <PlanGate area="MZANSI_MARKET" title="Post an item" onTrialSelected={setTrialDays}>
             <form noValidate onSubmit={handleSubmit}>
               <PostFormScaffold
                 fullPreview={step === 2 ? renderPreview() : null}
@@ -1442,7 +1442,7 @@ function CreateListingForm() {
                 description="Required fields are marked."
                 breadcrumbs={[
                   { label: "Dashboard", href: "/dashboard" },
-                  { label: "Create Post", href: "/post/create" },
+                  { label: "Create a post", href: "/post/create" },
                   { label: "Mzansi Market" },
                 ]}
                 badgeLabel="Mzansi Market"
@@ -1693,7 +1693,7 @@ function CreateListingForm() {
                           }}
                           amountId="price"
                           amountLabel={
-                            isPropertyRentListing ? "Monthly Rent (ZAR)" : "Asking price (ZAR)"
+                            isPropertyRentListing ? "Monthly rent (ZAR)" : "Asking price (ZAR)"
                           }
                           error={fieldErrors.price_zar}
                         />

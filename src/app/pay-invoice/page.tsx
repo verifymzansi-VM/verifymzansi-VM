@@ -66,13 +66,15 @@ export default async function PayInvoicePage({
             />
           </div>
         ) : message ? (
-          <div className="container-page max-w-2xl space-y-3 py-10 sm:py-16">
-            <h1 className="font-display text-2xl font-semibold">{message.title}</h1>
-            <p className="text-muted-foreground">{message.text}</p>
+          <div className="container-page py-10 sm:py-16">
+            <div className="max-w-2xl space-y-3">
+              <h1 className="font-display text-2xl font-semibold">{message.title}</h1>
+              <p className="text-muted-foreground">{message.text}</p>
+            </div>
           </div>
         ) : null}
       </main>
-      <Footer />
+      <Footer showPostBand={false} />
     </div>
   );
 }

@@ -30,7 +30,7 @@ const log = createLogger("AdminPayments");
 
 const PAGE_SIZE = 50;
 
-export const metadata = { title: "Payments & Refunds" };
+export const metadata = { title: "Payments & refunds" };
 export const dynamic = "force-dynamic";
 
 export default async function PaymentsAdminPage({
@@ -106,7 +106,7 @@ export default async function PaymentsAdminPage({
       // the payments list still loads without them.
       readStaffPackageMoveFailures(api).catch((error: unknown) => {
         log.warn("Package moves unavailable", { error });
-        return [];
+        return null;
       }),
       // Sales and the VAT alert: the payments list still loads without them.
       readStaffSalesSummary(api).catch((error: unknown) => {
@@ -188,9 +188,9 @@ export default async function PaymentsAdminPage({
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Payments & Refunds"
+        title="Payments & refunds"
         description="Newest first. Refunds and chargebacks are for admins only."
-        breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Payments & Refunds" }]}
+        breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Payments & refunds" }]}
       />
       <SalesSummary summary={sales} />
       <form method="get" className="flex flex-wrap items-end gap-2 text-sm">
@@ -258,7 +258,13 @@ export default async function PaymentsAdminPage({
           expiredCount={expiredCount}
         />
       ) : null}
-      <PackageMoveAttention failures={packageMoves} />
+      {packageMoves ? (
+        <PackageMoveAttention failures={packageMoves} />
+      ) : (
+        <p role="alert" className="text-sm text-destructive">
+          Package moves could not be loaded. Reload the page.
+        </p>
+      )}
       {canRefund ? <LostDaysPanel /> : null}
       {packageRequests ? (
         <PackageInvoiceRequestPanel
@@ -267,7 +273,11 @@ export default async function PaymentsAdminPage({
           requests={packageRequests.items}
           approvalAboveCents={packageRequests.approval_above_cents}
         />
-      ) : null}
+      ) : (
+        <p role="alert" className="text-sm text-destructive">
+          Package invoice requests could not be loaded. Reload the page.
+        </p>
+      )}
       {invoices ? (
         <InvoicePanel canIssue={canRefund} invoices={invoices.items} unpaid={invoices.unpaid} />
       ) : (
@@ -275,7 +285,17 @@ export default async function PaymentsAdminPage({
           Invoices could not be loaded. Reload the page.
         </p>
       )}
-      {ozow ? <OzowRefundAttention records={ozow.attention} /> : null}
+      {ozow ? (
+        <OzowRefundAttention
+          records={ozow.attention}
+          listedPayments={rows.map((payment) => payment.id)}
+        />
+      ) : null}
+      {canRefund && !refundsLeft ? (
+        <p role="alert" className="text-sm text-destructive">
+          Refund amounts could not be loaded. Reload the page before refunding part of a payment.
+        </p>
+      ) : null}
       <PaymentsPanel
         payments={rows}
         canRefund={canRefund}

@@ -250,35 +250,21 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
                     <span className="text-sm font-medium truncate">
                       {item.title || `Item ${item.id.slice(0, 8)}`}
                     </span>
-                    <Badge variant="outline" className="text-[10px]">
-                      {item.itemType}
-                    </Badge>
-                    {item.isEditRequest && (
-                      <Badge variant="outline" className="text-[10px]">
-                        Edit review
-                      </Badge>
-                    )}
+                    <Badge variant="outline">{item.itemType}</Badge>
+                    {item.isEditRequest && <Badge variant="outline">Edit review</Badge>}
                     {item.isEditRequest &&
                       item.change_summary &&
                       item.change_summary.length > 0 && (
-                        <Badge variant="secondary" className="text-[10px]">
-                          {item.change_summary.length} changed
-                        </Badge>
+                        <Badge variant="secondary">{item.change_summary.length} changed</Badge>
                       )}
-                    <Badge variant="secondary" className="text-[10px]">
-                      {item.areaLabel}
-                    </Badge>
-                    {item.category && (
-                      <Badge variant="secondary" className="text-[10px]">
-                        {categoryName(item)}
-                      </Badge>
-                    )}
+                    <Badge variant="secondary">{item.areaLabel}</Badge>
+                    {item.category && <Badge variant="secondary">{categoryName(item)}</Badge>}
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     Submitted {formatRelativeTime(item.created_at)}
                   </p>
                   {item.isEditRequest && item.change_summary && item.change_summary.length > 0 && (
-                    <p className="mt-1 line-clamp-1 text-xs text-amber-700">
+                    <p className="mt-1 line-clamp-1 text-xs text-amber-700 dark:text-amber-300">
                       Updates: {item.change_summary.map((change) => change.label).join(", ")}
                     </p>
                   )}
@@ -412,7 +398,7 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="gap-1.5 border-amber-300 text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950"
+                      className="gap-1.5 border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300 dark:hover:bg-amber-950"
                       disabled={claim.blocked}
                       onClick={() => openWrongCategory(previewItem)}
                     >
@@ -450,7 +436,7 @@ export function ModerationQueueClient({ items }: ModerationQueueClientProps) {
         onOpenChange={(open) => !open && closeDialog()}
         onRejectReasonChange={setRejectReason}
         onConfirm={submitDecision}
-        title={decision === "approve" ? "Approve Content" : "Reject Content"}
+        title={decision === "approve" ? "Approve content" : "Reject content"}
         description={
           selectedItem
             ? decision === "approve"

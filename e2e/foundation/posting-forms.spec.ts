@@ -234,7 +234,7 @@ async function submitFor(page: Page, apiPath: string, method = "POST") {
 test("the first step refuses to move on while required fields are empty", async ({ page }) => {
   for (const [route, first] of [
     ["/post/create-listing", page.getByRole("button", { name: /Electronics\s*&\s*Tech/i })],
-    ["/post/create-business", page.getByLabel(/^Business Name/)],
+    ["/post/create-business", page.getByLabel(/^Business name/)],
   ] as const) {
     await page.goto(route);
     await enterPostingForm(page, first.first());
@@ -332,11 +332,11 @@ test("a market listing is submitted through its form, then edited", async ({ pag
 
 test("a business is submitted through its form", async ({ page }) => {
   const name = `Foundation Form Studio ${ref}`;
-  const nameField = page.getByLabel(/^Business Name/);
+  const nameField = page.getByLabel(/^Business name/);
   await openForm(page, "/post/create-business", nameField);
   await nameField.fill(name);
   await page
-    .getByLabel(/^About Your Business/)
+    .getByLabel(/^About your business/)
     .fill("A synthetic studio business with enough detail to satisfy validation rules.");
   await page.getByRole("button", { name: /^Clothing/ }).click();
   await page.getByRole("button", { name: "Next", exact: true }).click();

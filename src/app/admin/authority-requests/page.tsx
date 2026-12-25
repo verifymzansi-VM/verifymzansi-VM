@@ -66,7 +66,7 @@ export default async function AuthorityRequestsPage() {
           {left !== null && ago !== null ? (
             <>
               <strong className="font-semibold">
-                2-step check done{" "}
+                Two-step verification done{" "}
                 {ago < 1 ? "just now" : `${ago} minute${ago === 1 ? "" : "s"} ago`}.
               </strong>{" "}
               You can open a record for {left} more minute{left === 1 ? "" : "s"}, then you&apos;ll
@@ -74,8 +74,9 @@ export default async function AuthorityRequestsPage() {
             </>
           ) : (
             <>
-              <strong className="font-semibold">2-step check needed.</strong> Opening a record needs
-              a 2-step check from the last 15 minutes; you&apos;ll be asked again when it is older.
+              <strong className="font-semibold">Two-step verification needed.</strong> Opening a
+              record needs two-step verification from the last 15 minutes; you&apos;ll be asked
+              again when it is older.
             </>
           )}
         </p>

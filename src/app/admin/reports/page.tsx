@@ -24,9 +24,16 @@ export default async function AdminReportsPage() {
   } = await readReportsPage(user.id);
   if (error) {
     return (
-      <p role="alert">
-        Reports could not be loaded. Refresh to try again. This does not mean there are no reports.
-      </p>
+      <div className="space-y-6">
+        <PageHeader
+          title="Reports"
+          breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Reports" }]}
+        />
+        <p role="alert" className="rounded-xl border p-4 text-sm">
+          Reports could not be loaded. Refresh to try again. This does not mean there are no
+          reports.
+        </p>
+      </div>
     );
   }
 

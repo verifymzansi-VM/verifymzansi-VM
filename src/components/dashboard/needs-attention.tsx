@@ -86,7 +86,7 @@ export function NeedsAttention({
 
   if (unreadLeadCount > 0) {
     items.push({
-      label: `${unreadLeadCount} new lead${unreadLeadCount > 1 ? "s" : ""} waiting`,
+      label: `${unreadLeadCount} new ${unreadLeadCount > 1 ? "enquiries" : "enquiry"} waiting`,
       href: "/dashboard/leads",
       icon: MessageSquare,
       variant: "info",

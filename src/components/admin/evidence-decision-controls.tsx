@@ -215,7 +215,7 @@ export function EvidenceDecisionControls({
         {/* Override reason (for high-risk approvals) */}
         {needsOverride && (
           <div className="space-y-1.5">
-            <Label className="text-xs">Override Reason (required)</Label>
+            <Label className="text-xs">Override reason (required)</Label>
             <select
               title="Override reason code"
               aria-label="Override reason code"
@@ -247,7 +247,7 @@ export function EvidenceDecisionControls({
                   key={i}
                   type="button"
                   onClick={() => setReasonNote(template)}
-                  className="rounded-full border border-border bg-muted px-2 py-0.5 text-[10px] hover:bg-muted"
+                  className="rounded-full border border-border bg-muted px-2 py-0.5 text-xs hover:bg-muted"
                 >
                   {template.slice(0, 45)}…
                 </button>

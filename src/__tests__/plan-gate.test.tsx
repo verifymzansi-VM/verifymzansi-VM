@@ -202,6 +202,71 @@ describe("PlanGate", () => {
   });
 });
 
+describe("PlanGate on return to the tab", () => {
+  let authChanged: (event: string, session: { user: { id: string } } | null) => void;
+  const paid = () => allowance({ tier: "month", capacity: 1, used: 0, creation_remaining: 1 });
+  const returnToTab = () =>
+    act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    fetchPostingAllowance.mockReset();
+    fetchPostingAllowance.mockResolvedValue(paid());
+    onAuthStateChange.mockImplementation((callback) => {
+      authChanged = callback;
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+  });
+
+  function renderForm() {
+    render(
+      <PlanGate area="MZANSI_MARKET">
+        <input aria-label="Name" />
+      </PlanGate>
+    );
+    return screen.findByLabelText("Name");
+  }
+
+  it("keeps the form and what was typed when the re-read fails", async () => {
+    const field = await renderForm();
+    fireEvent.change(field, { target: { value: "Bakkie" } });
+    fetchPostingAllowance.mockRejectedValue(new Error("failed"));
+    await returnToTab();
+
+    expect(fetchPostingAllowance).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("We couldn't load your plan")).toBeNull();
+    // The same field, never unmounted.
+    expect(screen.getByLabelText("Name")).toBe(field);
+    expect(field).toHaveValue("Bakkie");
+  });
+
+  it("still asks a member who signed out to sign in", async () => {
+    await renderForm();
+    fetchPostingAllowance.mockRejectedValue(new Error("not_authenticated"));
+    await returnToTab();
+    expect(screen.getByText("Sign in to post")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Name")).toBeNull();
+  });
+
+  it("does not keep one account's form when another account's plan cannot be read", async () => {
+    await renderForm();
+    fetchPostingAllowance.mockRejectedValue(new Error("failed"));
+    await act(async () => authChanged("SIGNED_IN", { user: { id: "another-account" } }));
+    expect(await screen.findByText("We couldn't load your plan")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Name")).toBeNull();
+  });
+
+  it("shows the form's heading, but no form, while the plan is checked", async () => {
+    fetchPostingAllowance.mockReturnValue(new Promise(() => {}));
+    renderGate({ title: "Post an item" });
+    expect(screen.getByRole("heading", { name: "Post an item" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Checking your plan");
+    expect(screen.queryByText("Protected Content")).toBeNull();
+  });
+});
+
 describe("usePlanMaxPhotos", () => {
   function MaxPhotos() {
     return <p>{usePlanMaxPhotos("MZANSI_MARKET")} photos</p>;

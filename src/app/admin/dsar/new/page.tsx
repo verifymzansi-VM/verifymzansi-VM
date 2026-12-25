@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { DsarIntakeForm } from "./dsar-intake-form";
 
 export const metadata = {
-  title: "Record a Data Request — Admin",
+  title: "Record a data request — Admin",
   description: "Record a POPIA data request received by email, post or phone.",
 };
 

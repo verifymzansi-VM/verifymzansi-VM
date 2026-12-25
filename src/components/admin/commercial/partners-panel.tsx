@@ -12,8 +12,11 @@ import {
   AdminCard,
   ReasonField,
   SubmitButton,
+  askReason,
+  askText,
   readForm,
   useCommercialAction,
+  type ActionOutcome,
 } from "./commercial-action";
 import {
   REFUND_REASON_LABELS,
@@ -26,6 +29,7 @@ import {
   OzowRefundForm,
   OzowRefundRecords,
   ozowRefundWindowEnds,
+  paymentRowId,
   type OzowRefundTarget,
   type OzowRefundsView,
 } from "./ozow-refund-actions";
@@ -65,10 +69,15 @@ const date = new Intl.DateTimeFormat("en-ZA", {
 });
 const input = "mt-1 block w-full rounded-md border border-input bg-muted p-2 text-foreground";
 
-function askReason(): string | null {
-  const reason = window.prompt("Reason (audited, 5–500 characters)") ?? "";
-  return reason.trim().length >= 5 ? reason.trim() : null;
-}
+/** Plain words for a commission's state. */
+const COMMISSION_STATUS_WORDS: Record<string, string> = {
+  PENDING: "waiting",
+  APPROVED: "approved",
+  PAID: "paid",
+  REVERSED: "reversed",
+};
+/** A payment's state in the words the payments list uses. */
+const paymentStatusWords = (status: string) => (status === "complete" ? "paid" : status);
 
 export function PartnersPanel({
   partners,
@@ -81,6 +90,8 @@ export function PartnersPanel({
 }) {
   const create = useCommercialAction();
   const rowAction = useCommercialAction();
+  const commissionAction = useCommercialAction();
+  const rowBusy = rowAction.busy || commissionAction.busy;
   // One request id per partner's payout, kept until it is recorded: trying
   // again after a lost answer returns the first payout instead of a second.
   const payoutIds = useRef(new Map<string, string>());
@@ -93,10 +104,12 @@ export function PartnersPanel({
   };
   async function recordPayout(partner: AdminPartner) {
     const amount = formatPlanPrice(partner.dueCents);
-    const reference = (
-      window.prompt(`Bank transfer reference for ${amount} to ${partner.code}`) ?? ""
-    ).trim();
-    if (reference.length < 3) return;
+    const reference = askText(
+      `Bank transfer reference for ${amount} to ${partner.code} (at least 3 characters)`,
+      3,
+      "reference"
+    );
+    if (!reference) return;
     const reason = askReason();
     if (!reason) return;
     const recorded = await rowAction.run(
@@ -194,7 +207,7 @@ export function PartnersPanel({
                   size="sm"
                   variant="outline"
                   className="h-10"
-                  disabled={rowAction.busy}
+                  disabled={rowBusy}
                   onClick={() => {
                     const reason = askReason();
                     if (reason)
@@ -213,7 +226,7 @@ export function PartnersPanel({
                   <Button
                     size="sm"
                     className="h-10"
-                    disabled={rowAction.busy}
+                    disabled={rowBusy}
                     onClick={() => void recordPayout(partner)}
                   >
                     Record payout
@@ -222,6 +235,9 @@ export function PartnersPanel({
               </span>
             </li>
           ))}
+          {partners.length === 0 ? (
+            <li className="text-sm text-muted-foreground">No partners yet.</li>
+          ) : null}
         </ul>
       </AdminCard>
 
@@ -229,6 +245,7 @@ export function PartnersPanel({
         title="Commissions"
         description="Each commission waits 30 days and is then approved automatically if the payment is still collected. Approved commission is paid by a monthly payout from R100 (see each partner above)."
       >
+        <ActionMessage message={commissionAction.message} />
         <ul className="space-y-2">
           {commissions.map((c) => (
             <li
@@ -239,9 +256,12 @@ export function PartnersPanel({
               <span className="font-semibold">{formatPlanPrice(c.amount_cents)}</span>
               <span className="text-muted-foreground">
                 of {formatPlanPrice(c.base_cents)} at {c.rate_bps / 100}% ·{" "}
-                {date.format(new Date(c.created_at))} · payment {c.paymentStatus ?? "?"}
+                {date.format(new Date(c.created_at))} · payment{" "}
+                {c.paymentStatus ? paymentStatusWords(c.paymentStatus) : "unknown"}
               </span>
-              <Badge variant={c.status === "REVERSED" ? "secondary" : "default"}>{c.status}</Badge>
+              <Badge variant={c.status === "REVERSED" ? "secondary" : "default"}>
+                {COMMISSION_STATUS_WORDS[c.status] ?? c.status.toLowerCase()}
+              </Badge>
               {c.requires_manual_approval ? (
                 <Badge variant="secondary">Manual approval</Badge>
               ) : null}
@@ -250,17 +270,20 @@ export function PartnersPanel({
                   <Button
                     size="sm"
                     className="h-10"
-                    disabled={rowAction.busy}
+                    disabled={rowBusy}
                     onClick={() => {
                       const reason = askReason();
                       if (reason)
-                        void rowAction.run({
-                          action: "commission.manage",
-                          commissionId: c.id,
-                          operation: "approve",
-                          values: {},
-                          reason,
-                        });
+                        void commissionAction.run(
+                          {
+                            action: "commission.manage",
+                            commissionId: c.id,
+                            operation: "approve",
+                            values: {},
+                            reason,
+                          },
+                          `Commission of ${formatPlanPrice(c.amount_cents)} for ${c.partnerCode} approved`
+                        );
                     }}
                   >
                     Approve
@@ -271,17 +294,20 @@ export function PartnersPanel({
                     size="sm"
                     variant="ghost"
                     className="h-10 text-destructive"
-                    disabled={rowAction.busy}
+                    disabled={rowBusy}
                     onClick={() => {
                       const reason = askReason();
                       if (reason)
-                        void rowAction.run({
-                          action: "commission.manage",
-                          commissionId: c.id,
-                          operation: "reverse",
-                          values: {},
-                          reason,
-                        });
+                        void commissionAction.run(
+                          {
+                            action: "commission.manage",
+                            commissionId: c.id,
+                            operation: "reverse",
+                            values: {},
+                            reason,
+                          },
+                          `Commission of ${formatPlanPrice(c.amount_cents)} for ${c.partnerCode} reversed`
+                        );
                     }}
                   >
                     Reverse
@@ -358,9 +384,19 @@ export function PaymentsPanel({
   const leftById = new Map((refundsLeft ?? []).map((item) => [item.payment_id, item]));
   const [form, setForm] = useState<RefundTarget | null>(null);
   const [ozowForm, setOzowForm] = useState<OzowRefundTarget | null>(null);
-  // When the page was opened, by this device's clock: only a hint for the
-  // line that says until when Ozow refunds a payment. Every refund way stays
-  // offered; the database decides and its refusal says what to do instead.
+  // The outcome of the last refund through Ozow, by payment: it stays on the
+  // payment's row after the form closes and the page refreshes.
+  const [ozowOutcomes, setOzowOutcomes] = useState<Record<string, ActionOutcome | null>>({});
+  const ozowOutcomeFor = (paymentId: string) => (outcome: ActionOutcome | null) =>
+    setOzowOutcomes((known) => ({ ...known, [paymentId]: outcome }));
+  // A payment that left the list on refresh (a filter, another page).
+  const unlistedOutcomes = Object.entries(ozowOutcomes).filter(
+    ([id]) => !payments.some((p) => p.id === id)
+  );
+  // When the page was opened, by this device's clock. Once Ozow's 13 days are
+  // over, sending a refund through Ozow is no longer offered; a refund made in
+  // the Ozow dashboard, a bank transfer and a chargeback stay. The database
+  // still decides (outside_refund_window).
   const [openedAt] = useState(() => Date.now());
   // One request id per refund form (payment or slot, and way), kept until the
   // refund is recorded: opening the form again after a lost answer sends the
@@ -393,6 +429,14 @@ export function PaymentsPanel({
       }
     >
       <ActionMessage message={message} />
+      {unlistedOutcomes.map(([id, outcome]) =>
+        outcome ? (
+          <ActionMessage
+            key={id}
+            message={{ ...outcome, text: `Payment ${id}: ${outcome.text}` }}
+          />
+        ) : null
+      )}
       <ul className="space-y-2">
         {payments.map((p) => {
           const lines = p.lines ?? [];
@@ -440,10 +484,12 @@ export function PaymentsPanel({
           // Ozow refunds only within 13 days of the payment; after that the
           // money is paid back by bank transfer and recorded with the bank
           // reference (refunds only; chargebacks keep Ozow's reference).
-          const ozowWindowEnds = ozowRefundWindowEnds(p.created_at);
+          const ozowWindowEnds = left?.ozow_refund_until
+            ? new Date(left.ozow_refund_until)
+            : ozowRefundWindowEnds(p.created_at);
           const ozowWindowDate = date.format(ozowWindowEnds);
           const ozowLate = openedAt >= ozowWindowEnds.getTime();
-          const sendThroughOzow = throughOzow && ozow?.api === true;
+          const sendThroughOzow = throughOzow && ozow?.api === true && !ozowLate;
           const renewal = isRenewalPayment(p.description);
           const choices: {
             kind: "refunded" | "chargeback";
@@ -512,12 +558,13 @@ export function PaymentsPanel({
           return (
             <li
               key={p.id}
-              className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm"
+              id={paymentRowId(p.id)}
+              className="flex scroll-mt-20 flex-wrap items-center gap-2 rounded-lg border p-3 text-sm target:ring-2 target:ring-ring"
             >
               <span className="font-semibold">{formatPlanPrice(p.amount_cents)}</span>
               <span>{p.description}</span>
               <Badge variant={p.status === "complete" ? "default" : "secondary"}>
-                {p.status === "complete" ? "paid" : p.status}
+                {paymentStatusWords(p.status)}
               </Badge>
               {paidNotDelivered ? (
                 <Badge variant="destructive">not delivered</Badge>
@@ -737,6 +784,7 @@ export function PaymentsPanel({
                           requestId={request.id}
                           amountCents={request.amount_cents}
                           disabled={busy || request.requested_by_me}
+                          onOutcome={ozowOutcomeFor(p.id)}
                         />
                       ) : (
                         <Button
@@ -802,7 +850,13 @@ export function PaymentsPanel({
                   onDone={() => setOzowForm(null)}
                   requestId={ozowRequestId}
                   onRecorded={() => requestIds.current.delete(ozowFormKey(ozowForm))}
+                  onOutcome={ozowOutcomeFor(p.id)}
                 />
+              ) : null}
+              {ozowOutcomes[p.id] ? (
+                <div className="w-full">
+                  <ActionMessage message={ozowOutcomes[p.id] ?? null} />
+                </div>
               ) : null}
               <OzowRefundRecords records={ozowRecords} />
             </li>

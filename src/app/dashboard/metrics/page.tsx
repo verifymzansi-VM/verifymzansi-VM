@@ -182,6 +182,12 @@ export default async function MetricsPage() {
 
   const engagementTotal = [...engagement.totals.values()].reduce((sum, n) => sum + n, 0);
 
+  // Counted views sit next to post opens, the figure they are compared with.
+  const lastThirtyDays = ENGAGEMENT_METRICS.flatMap(([key, label]) => [
+    { key, label, value: engagement.totals.get(key) ?? 0 },
+    ...(key === "detail_view" ? [{ key: "views", label: "Views", value: engagement.views }] : []),
+  ]);
+
   const stats = [
     {
       label: "Posts",
@@ -194,6 +200,7 @@ export default async function MetricsPage() {
       label: "Views, all time",
       value: totalViews.toLocaleString("en-ZA"),
       icon: Eye,
+      note: "One view per visitor a day for each post",
       description: `${engagedViews.toLocaleString("en-ZA")} stayed or interacted`,
       tone: "area-business-tile",
     },
@@ -240,10 +247,13 @@ export default async function MetricsPage() {
                 <span className="block font-display text-xl font-bold leading-none tabular-nums sm:text-2xl">
                   {stat.value}
                 </span>
-                <span className="mt-1 block truncate text-xs font-medium text-muted-foreground sm:text-sm">
+                <span className="mt-1 block text-xs font-medium text-muted-foreground sm:text-sm">
                   {stat.label}
                   <span className="hidden sm:inline"> ({stat.description.toLowerCase()})</span>
                 </span>
+                {stat.note ? (
+                  <span className="mt-0.5 block text-xs text-muted-foreground">{stat.note}</span>
+                ) : null}
               </span>
             </li>
           );
@@ -271,23 +281,17 @@ export default async function MetricsPage() {
           ) : (
             <div className="space-y-6">
               <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {ENGAGEMENT_METRICS.map(([key, label]) => (
+                {lastThirtyDays.map(({ key, label, value }) => (
                   <div
                     key={key}
                     className="rounded-xl border border-border/70 bg-background/50 p-3"
                   >
                     <dt className="text-xs text-muted-foreground">{label}</dt>
                     <dd className="font-display text-xl font-semibold tabular-nums">
-                      {(engagement.totals.get(key) ?? 0).toLocaleString("en-ZA")}
+                      {value.toLocaleString("en-ZA")}
                     </dd>
                   </div>
                 ))}
-                <div className="rounded-xl border border-border/70 bg-background/50 p-3">
-                  <dt className="text-xs text-muted-foreground">Views</dt>
-                  <dd className="font-display text-xl font-semibold tabular-nums">
-                    {engagement.views.toLocaleString("en-ZA")}
-                  </dd>
-                </div>
               </dl>
               <p className="text-xs text-muted-foreground">
                 Views count each visitor once a day per post: on the post&apos;s page, in

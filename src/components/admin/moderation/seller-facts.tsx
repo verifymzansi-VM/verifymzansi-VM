@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCanFreeClaims } from "@/components/admin/queue-claims";
-import { formatSaShortDate } from "@/lib/utils/format";
+import { formatSaLongDate } from "@/lib/utils/format";
 import type { ModerationItem } from "./moderation-preview-panel";
 
 const ID_CHECK = {
@@ -19,7 +19,7 @@ export function SellerFacts({ item }: { item: ModerationItem }) {
   if (!facts) return null;
   const rows: Array<[string, string, boolean?]> = [
     ["ID check", ID_CHECK[facts.id_check], facts.id_check !== "accepted"],
-    ["Joined", formatSaShortDate(facts.joined_at)],
+    ["Joined", formatSaLongDate(facts.joined_at)],
     ["Live posts", String(facts.live_posts)],
     ["Times rejected", String(facts.rejections), facts.rejections > 0],
     [

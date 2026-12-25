@@ -17,6 +17,7 @@ import {
   LifeBuoy,
   Smartphone,
   Tag,
+  User,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
@@ -76,9 +77,11 @@ const HeaderAccountMenu = dynamic(
     loading: () => (
       <button
         type="button"
-        className="relative inline-flex h-9 w-9 items-center justify-center rounded-full"
+        className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border-2 border-brand-gold bg-brand-gold"
         aria-label="Account menu"
-      />
+      >
+        <User aria-hidden="true" className="h-4 w-4 text-amber-950" />
+      </button>
     ),
   }
 );
@@ -147,14 +150,17 @@ function HeaderInner({
     : auth.isLoading
       ? "" // The session hint can show the avatar before the name has loaded.
       : "U";
+  // The circle is never blank: a person shows until there are initials or a photo.
+  const showPersonIcon = !initials && !avatarUrl;
   const hasAdminAccess = auth.isStaff; // moderators, governors and admins
   const activeTheme = theme === "system" ? resolvedTheme : theme;
   const isDarkMode = activeTheme === "dark";
   const nextTheme = isDarkMode ? "light" : "dark";
 
-  // Get verified shows with the rest of the bar, never after the session has
-  // loaded. Someone already ID reviewed sees their badge straight away instead,
-  // from a note this device keeps once the session has said so.
+  // Visitors see Get verified with the rest of the bar. Signed in, its place is
+  // kept empty until the session says whether the ID is reviewed. Someone already
+  // ID reviewed sees their badge straight away, from a note this device keeps
+  // once the session has said so.
   const idReviewedHint = useSyncExternalStore(noSubscribe, readIdReviewedHint, () => false);
   const sessionKnown = Boolean(trustLevelProp) || !auth.isLoading;
   const sessionIdReviewed = (trustLevelProp || auth.trustLevel) >= ID_REVIEWED_TRUST_LEVEL;
@@ -384,8 +390,17 @@ function HeaderInner({
                 >
                   <TrustPatch kind="id" interactive={false} label="ID reviewed: your badges" />
                 </a>
-              ) : (
+              ) : sessionKnown ? (
                 renderVerifyLink()
+              ) : (
+                <span
+                  inert
+                  aria-hidden="true"
+                  className="invisible"
+                  data-testid={loadingFrame ? undefined : "verify-slot"}
+                >
+                  {renderVerifyLink()}
+                </span>
               )}
               <Button
                 asChild
@@ -399,15 +414,24 @@ function HeaderInner({
               </Button>
 
               {/* User avatar dropdown */}
-              <HeaderAccountMenu
-                avatarUrl={avatarUrl}
-                initials={initials}
-                finalDisplayName={finalDisplayName}
-                email={email}
-                hasAdminAccess={hasAdminAccess}
-                signingOut={signingOut}
-                onSignOut={handleSignOut}
-              />
+              <span className="relative inline-flex">
+                <HeaderAccountMenu
+                  avatarUrl={avatarUrl}
+                  initials={initials}
+                  finalDisplayName={finalDisplayName}
+                  email={email}
+                  hasAdminAccess={hasAdminAccess}
+                  signingOut={signingOut}
+                  onSignOut={handleSignOut}
+                />
+                {showPersonIcon ? (
+                  <User
+                    aria-hidden="true"
+                    data-testid={loadingFrame ? undefined : "account-person-icon"}
+                    className="pointer-events-none absolute inset-0 m-auto h-4 w-4 text-amber-950"
+                  />
+                ) : null}
+              </span>
             </>
           ) : (
             <>
@@ -492,6 +516,8 @@ function HeaderInner({
                         alt=""
                         className="absolute inset-0 aspect-square h-full w-full"
                       />
+                    ) : showPersonIcon ? (
+                      <User aria-hidden="true" className="h-4 w-4" />
                     ) : (
                       initials
                     )}

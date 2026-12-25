@@ -230,7 +230,7 @@ function Markers({
 }) {
   if (items.length < 2) return null;
   return (
-    <div className="mb-2 flex gap-1" role="group" aria-label="Choose a post">
+    <div className="-mt-1 mb-1 flex gap-1" role="group" aria-label="Choose a post">
       {items.map((entry, i) => (
         <button
           key={entry.id}
@@ -242,7 +242,7 @@ function Markers({
           }}
           aria-label={`Show post ${i + 1} of ${items.length}: ${entry.title}`}
           aria-current={i === index ? "true" : undefined}
-          className="group flex h-4 flex-1 items-center focus-visible:outline-none"
+          className="group flex h-6 flex-1 items-center focus-visible:outline-none"
         >
           <span
             className={cn(

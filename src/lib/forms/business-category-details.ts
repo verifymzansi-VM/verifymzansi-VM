@@ -364,10 +364,10 @@ const CATEGORY_DETAIL_FIELDS: Partial<Record<BusinessCategory, BusinessDetailsFi
       label: "Child policy",
       kind: "select",
       options: [
-        { value: "children_welcome", label: "Children Welcome" },
-        { value: "children_over_6", label: "Children Over 6" },
-        { value: "children_over_12", label: "Children Over 12" },
-        { value: "adults_only", label: "Adults Only" },
+        { value: "children_welcome", label: "Children welcome" },
+        { value: "children_over_6", label: "Children over 6" },
+        { value: "children_over_12", label: "Children over 12" },
+        { value: "adults_only", label: "Adults only" },
       ],
     },
     {

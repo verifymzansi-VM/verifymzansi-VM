@@ -449,7 +449,7 @@ function ComparisonSession({
 
   const getStepLabel = (type: string) => {
     const labels: Record<string, string> = {
-      id_doc: "ID Document",
+      id_doc: "ID document",
       selfie: "Selfie",
     };
     return labels[type] || type;
@@ -673,7 +673,7 @@ function ComparisonSession({
               )}
             </div>
           ) : (
-            <div className="flex min-h-[24rem] items-center justify-center rounded-lg bg-gray-100">
+            <div className="flex min-h-[24rem] items-center justify-center rounded-lg bg-muted">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             </div>
           )}
@@ -726,7 +726,7 @@ function ComparisonSession({
           <div className="flex w-full items-center justify-between gap-4">
             <div className="flex-1 min-w-0">
               <DialogTitle className="break-words text-base font-semibold sm:text-lg">
-                Identity Comparison: {reviewSubjectLabel}
+                Identity comparison: {reviewSubjectLabel}
               </DialogTitle>
               <DialogDescription className="text-sm text-muted-foreground">
                 Compare the ID portrait with the selfie. Drag to pan and select the percentage to
@@ -745,7 +745,10 @@ function ComparisonSession({
           )}
 
           {error && (
-            <Card className="border-red-200 bg-red-50">
+            <Card
+              role="alert"
+              className="border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-950/40"
+            >
               <CardContent className="flex items-center gap-3 p-4">
                 <AlertTriangle className="h-5 w-5 text-destructive shrink-0" />
                 <div className="flex-1">

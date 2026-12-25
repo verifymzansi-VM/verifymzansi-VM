@@ -12,7 +12,7 @@ import { paymentExceptionCopy } from "@/lib/payments/exception-copy";
 import { SUPPORT_CONTACT_EMAIL } from "@/lib/contact-email";
 
 export const metadata = {
-  title: "Payment Status",
+  title: "Payment status",
   description: "Review the current status of your VerifyMzansi payment.",
 };
 
@@ -113,7 +113,7 @@ export default async function BillingCancelPage({
         </PaymentStatusResult>
       </main>
 
-      <Footer />
+      <Footer showPostBand={false} />
     </div>
   );
 }

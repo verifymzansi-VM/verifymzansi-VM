@@ -412,7 +412,7 @@ function PackageSection({
 }
 
 const STEPS = [
-  { title: "Get verified", body: "Phone, ID and selfie, checked by our team or Didit. Once." },
+  { title: "Get verified", body: "Phone, ID and selfie, reviewed by our team or Didit. Once." },
   { title: "Create your post", body: "Photos and a short video." },
   {
     title: "Pick a plan",
@@ -795,14 +795,14 @@ export default function AdvertisePage() {
           </div>
         </section>
 
-        {/* 6 ── What we check, and what we don't ─────────────── */}
+        {/* 6 ── What we review, and what we don't ─────────────── */}
         <section aria-labelledby="advertise-checks-title" className="container-page py-12 sm:py-16">
           <h2 id="advertise-checks-title" className="section-title">
-            What we check — and what we don&rsquo;t
+            What we review — and what we don&rsquo;t
           </h2>
           <div className="mt-7 grid gap-4 md:grid-cols-2">
             <div className="rounded-2xl border border-brand-green/30 bg-brand-green/[0.05] p-5">
-              <h3 className="font-semibold text-foreground">We check</h3>
+              <h3 className="font-semibold text-foreground">We review</h3>
               <ul className="mt-3 space-y-2 text-sm">
                 {CHECKS.yes.map((text) => (
                   <li key={text} className="flex gap-2">

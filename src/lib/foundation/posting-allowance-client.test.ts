@@ -63,3 +63,44 @@ it("does not reuse another caller's cached allowance or fabricate success on fai
   fetcher.mockResolvedValueOnce(new Response("Unavailable", { status: 503 }));
   await expect(fetchPostingAllowance("MZANSI_MARKET")).rejects.toThrow("failed");
 });
+it("shares one running read per account and area, and keeps nothing once it settles", async () => {
+  let answer!: (response: Response) => void;
+  fetcher.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+  const first = fetchPostingAllowance("MZANSI_MARKET");
+  await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+  // Another area is its own read; the same area joins the one running.
+  await fetchPostingAllowance("MZANSI_BUSINESS");
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  const second = fetchPostingAllowance("MZANSI_MARKET");
+  await vi.waitFor(() => expect(getUser).toHaveBeenCalledTimes(4));
+  answer(Response.json(body()));
+  expect(await second).toBe(await first);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  await fetchPostingAllowance("MZANSI_MARKET");
+  expect(fetcher).toHaveBeenCalledTimes(3);
+});
+it("never shares a running read with another account", async () => {
+  let answerFirst!: (response: Response) => void;
+  fetcher.mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)));
+  const first = fetchPostingAllowance("MZANSI_MARKET");
+  const firstResult = expect(first).rejects.toThrow("not_authenticated");
+  await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+  getUser.mockResolvedValue(account(other));
+  fetcher.mockImplementationOnce(async () => Response.json(body(other)));
+  expect((await fetchPostingAllowance("MZANSI_MARKET")).account_id).toBe(other);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  answerFirst(Response.json(body()));
+  await firstResult;
+});
+it("calls a dropped connection a failure, not a sign-out", async () => {
+  getUser.mockResolvedValueOnce({
+    data: { user: null },
+    error: { name: "AuthRetryableFetchError" },
+  });
+  await expect(fetchPostingAllowance("MZANSI_MARKET")).rejects.toThrow("failed");
+  getUser.mockResolvedValueOnce({
+    data: { user: null },
+    error: { name: "AuthSessionMissingError" },
+  });
+  await expect(fetchPostingAllowance("MZANSI_MARKET")).rejects.toThrow("not_authenticated");
+});

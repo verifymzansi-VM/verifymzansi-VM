@@ -5,6 +5,17 @@ import { useRouter } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { ToggleLeft } from "lucide-react";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
@@ -33,16 +44,17 @@ interface FeatureFlagsClientProps {
 const MODE_LABELS: Record<FlagMode, string> = {
   off: "Off",
   on: "On (100%)",
-  percent: "Percent Rollout",
-  allowlist: "Role Allowlist",
+  percent: "Percent rollout",
+  allowlist: "Role allowlist",
 };
 
-const AVAILABLE_ROLES = ["admin", "moderator", "member", "buyer"];
+const AVAILABLE_ROLES = ["admin", "moderator", "governance_controller", "member", "buyer"];
 const ROLE_LABELS: Record<string, string> = {
-  admin: "admin",
-  moderator: "moderator",
-  member: "member",
-  buyer: "buyer",
+  admin: "Admin",
+  moderator: "Moderator",
+  governance_controller: "Governor",
+  member: "Member",
+  buyer: "Buyer",
 };
 
 export function FeatureFlagsClient({ initialFlags }: FeatureFlagsClientProps) {
@@ -53,14 +65,14 @@ export function FeatureFlagsClient({ initialFlags }: FeatureFlagsClientProps) {
   const sending = useRef(new Set<string>());
 
   type Change =
-    | { enabled: boolean }
+    | { enabled: boolean; reason: string }
     | { mode: FlagMode; percent?: number; allowlist_roles?: string[]; reason: string };
   async function saveFlagChange(
     key: string,
     change: Change,
     success: { title: string; description: string }
-  ) {
-    if (sending.current.has(key)) return;
+  ): Promise<boolean> {
+    if (sending.current.has(key)) return false;
     sending.current.add(key);
     setToggling(key);
     const expectedRevision = flags.find((f) => f.key === key)?.revision;
@@ -80,12 +92,14 @@ export function FeatureFlagsClient({ initialFlags }: FeatureFlagsClientProps) {
       setFlags((previous) => previous.map((flag) => (flag.key === key ? nativeFlag : flag)));
       toast({ ...success, variant: "success" });
       router.refresh();
+      return true;
     } catch (error) {
       toast({
         title: "Error",
         description: error instanceof Error ? error.message : "Failed to update flag",
         variant: "destructive",
       });
+      return false;
     } finally {
       sending.current.delete(key);
       setToggling(null);
@@ -117,16 +131,15 @@ export function FeatureFlagsClient({ initialFlags }: FeatureFlagsClientProps) {
       { title: "Flag updated", description: '"' + key + '" set to ' + MODE_LABELS[mode] + "." }
     );
   };
-  const handleQuickToggle = async (key: string, enabled: boolean) => {
-    await saveFlagChange(
+  const handleQuickToggle = (key: string, enabled: boolean, reason: string) =>
+    saveFlagChange(
       key,
-      { enabled },
+      { enabled, reason },
       {
         title: enabled ? "Flag enabled" : "Flag disabled",
-        description: '"' + key + '" is now ' + (enabled ? "ON" : "OFF") + ".",
+        description: '"' + key + '" is now ' + (enabled ? "on" : "off") + ".",
       }
     );
-  };
 
   if (flags.length === 0) {
     return (
@@ -144,7 +157,8 @@ export function FeatureFlagsClient({ initialFlags }: FeatureFlagsClientProps) {
     <div className="space-y-4">
       {flags.map((flag) => (
         <FlagCard
-          key={flag.id}
+          // A saved change starts the card afresh, so Advanced shows the live mode.
+          key={`${flag.id}:${flag.revision}`}
           flag={flag}
           toggling={toggling === flag.key}
           onQuickToggle={handleQuickToggle}
@@ -163,7 +177,7 @@ function FlagCard({
 }: {
   flag: FeatureFlag;
   toggling: boolean;
-  onQuickToggle: (key: string, enabled: boolean) => void;
+  onQuickToggle: (key: string, enabled: boolean, reason: string) => Promise<boolean>;
   onModeChange: (
     key: string,
     mode: FlagMode,
@@ -178,10 +192,19 @@ function FlagCard({
   const [editRoles, setEditRoles] = useState<string[]>(flag.allowlist_roles ?? []);
   const [reason, setReason] = useState("");
   const [expanded, setExpanded] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const [switchTo, setSwitchTo] = useState(false);
+  const [switchReason, setSwitchReason] = useState("");
   const modeFieldId = `${flag.id}-rollout-mode`;
   const percentFieldId = `${flag.id}-rollout-percent`;
   const allowedRolesLabelId = `${flag.id}-allowed-roles-label`;
   const reasonFieldId = `${flag.id}-change-reason`;
+  const switchReasonFieldId = `${flag.id}-switch-reason`;
+
+  async function confirmSwitch() {
+    if (!switchReason.trim()) return;
+    if (await onQuickToggle(flag.key, switchTo, switchReason.trim())) setSwitching(false);
+  }
 
   const modeBadgeColor: Record<FlagMode, string> = {
     off: "secondary",
@@ -207,7 +230,11 @@ function FlagCard({
           </Badge>
           <Switch
             checked={flag.enabled || currentMode === "on"}
-            onCheckedChange={(checked) => onQuickToggle(flag.key, checked)}
+            onCheckedChange={(checked) => {
+              setSwitchTo(checked);
+              setSwitchReason("");
+              setSwitching(true);
+            }}
             disabled={toggling}
             aria-label={`Toggle ${flag.key}`}
           />
@@ -320,6 +347,7 @@ function FlagCard({
                 type="text"
                 placeholder="e.g. Internal testing rollout"
                 value={reason}
+                maxLength={500}
                 onChange={(e) => setReason(e.target.value)}
                 className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
               />
@@ -336,6 +364,39 @@ function FlagCard({
           </div>
         )}
       </CardContent>
+
+      <Dialog open={switching} onOpenChange={(open) => !toggling && setSwitching(open)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              Turn {flag.key} {switchTo ? "on" : "off"}?
+            </DialogTitle>
+            <DialogDescription>
+              {switchTo
+                ? "This turns it on for everyone at once."
+                : "This turns it off for everyone at once and clears any percent or role rollout."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor={switchReasonFieldId}>Reason for change (required)</Label>
+            <Input
+              id={switchReasonFieldId}
+              value={switchReason}
+              onChange={(e) => setSwitchReason(e.target.value)}
+              maxLength={500}
+              disabled={toggling}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" disabled={toggling} onClick={() => setSwitching(false)}>
+              Cancel
+            </Button>
+            <Button disabled={toggling || !switchReason.trim()} onClick={confirmSwitch}>
+              Turn {switchTo ? "on" : "off"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

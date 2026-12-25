@@ -23,6 +23,26 @@ export const metadata = {
 
 const PAGE_SIZE = 50;
 
+/** What each recent action was, in words. */
+const ACTION_LABELS: Record<string, string> = {
+  warn: "Warning",
+  hide: "Content hidden",
+  suspension: "Account suspended",
+  "emergency suspension": "Account suspended in an emergency",
+  ban: "Account banned",
+  lift: "Restriction lifted",
+};
+
+function Header() {
+  return (
+    <PageHeader
+      title="Restrictions"
+      description="Active suspensions and bans. Lifting one restores only the content it hid, once nothing else restricts the account."
+      breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Restrictions" }]}
+    />
+  );
+}
+
 export default async function GovernanceEnforcementPage() {
   const { user } = await requireStaff("enforcement:execute");
   let data;
@@ -39,24 +59,23 @@ export default async function GovernanceEnforcementPage() {
     ]);
   } catch (error) {
     if (error instanceof FoundationStaffCommandError && error.mfaRequired)
-      redirect(staffVerifyHref("/staff/two-step", "/admin/governance/enforcement"));
+      redirect(staffVerifyHref("/staff/two-step?confirm=1", "/admin/governance/enforcement"));
     createLogger("GovernanceEnforcement").error("Enforcement read failed");
     return (
-      <p role="alert">
-        Enforcement could not be loaded. Refresh to try again. This does not mean nobody is
-        restricted.
-      </p>
+      <div className="space-y-6">
+        <Header />
+        <p role="alert">
+          Enforcement could not be loaded. Refresh to try again. This does not mean nobody is
+          restricted.
+        </p>
+      </div>
     );
   }
   const restrictions = data.items;
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Restrictions"
-        description="Active suspensions and bans. Lifting one restores only the content it hid, once nothing else restricts the account."
-        breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Restrictions" }]}
-      />
+      <Header />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Card>
@@ -125,7 +144,7 @@ export default async function GovernanceEnforcementPage() {
                         Decision
                       </Link>
                     </p>
-                    <p className="line-clamp-2 text-xs text-muted-foreground">{r.reason}</p>
+                    <p className="break-words text-xs text-muted-foreground">{r.reason}</p>
                   </div>
                   {r.version === null ? (
                     <p className="text-xs text-muted-foreground">
@@ -162,21 +181,15 @@ export default async function GovernanceEnforcementPage() {
           ) : (
             <ul className="space-y-2">
               {data.recent.map((action) => (
-                <li
-                  key={action.id}
-                  className="flex items-center justify-between rounded-lg border p-4"
-                >
-                  <div>
-                    <p className="text-sm font-medium capitalize">{action.action}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {action.account_id ? `${action.account_id.slice(0, 8)}… · ` : ""}
-                      {formatSaLongDate(action.created_at)}
-                    </p>
-                    <p className="line-clamp-1 text-xs text-muted-foreground">{action.reason}</p>
-                  </div>
-                  <Badge variant={action.action === "ban" ? "destructive" : "secondary"}>
-                    {action.action}
-                  </Badge>
+                <li key={action.id} className="rounded-lg border p-4">
+                  <p className="text-sm font-medium">
+                    {ACTION_LABELS[action.action] ?? action.action}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {action.account_id ? `${action.account_id.slice(0, 8)}… · ` : ""}
+                    {formatSaLongDate(action.created_at)}
+                  </p>
+                  <p className="break-words text-xs text-muted-foreground">{action.reason}</p>
                 </li>
               ))}
             </ul>

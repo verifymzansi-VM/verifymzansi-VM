@@ -58,7 +58,7 @@ function NoticeBox({ notice, id }: { notice: Notice; id: string }) {
       className={cn(
         "flex gap-3 rounded-xl border p-3 text-sm",
         error
-          ? "border-brand-red-200 bg-brand-red-50 text-brand-red-900"
+          ? "border-brand-red-200 bg-brand-red-50 text-brand-red-900 dark:border-brand-red-500/40 dark:bg-brand-red-500/10 dark:text-foreground"
           : "border-brand-green-200 bg-brand-green-50 text-foreground dark:bg-muted dark:border-border"
       )}
     >
@@ -317,7 +317,7 @@ export function FreeCreditsClient({ gifts }: { gifts: FreeCredit[] }) {
                 key={gift.id}
                 className={cn(
                   "flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5",
-                  highlight === gift.id && "bg-brand-green-50"
+                  highlight === gift.id && "bg-brand-green-50 dark:bg-brand-green-950/40"
                 )}
               >
                 <div className="min-w-0 flex-1 basis-56">

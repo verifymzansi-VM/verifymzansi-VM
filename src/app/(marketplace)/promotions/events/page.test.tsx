@@ -39,7 +39,7 @@ vi.mock("@/components/listings/promotion-card", () => ({
 }));
 
 vi.mock("./past-events-accordion", () => ({
-  PastEventsAccordion: () => <div>Past Events</div>,
+  PastEventsAccordion: () => <div>Past events</div>,
 }));
 
 vi.mock("@/components/analytics/analytics-impressions", () => ({

@@ -35,7 +35,7 @@ const PILLARS = [
   {
     icon: ShieldCheck,
     title: "Real people behind every post",
-    body: "Before anyone can publish a post, we confirm their SA mobile number and review their South African Smart ID card or green ID book alongside a live selfie. Buyers see clearly what we checked.",
+    body: "Before anyone can publish a post, we confirm their SA mobile number and review their South African Smart ID card or green ID book alongside a live selfie. Buyers see clearly what we reviewed.",
   },
   {
     icon: MessageCircle,

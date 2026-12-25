@@ -52,7 +52,7 @@ export default async function SpreadsheetUploadPage() {
       ) : (
         <p
           role="status"
-          className="rounded-2xl border border-border p-5 text-sm text-muted-foreground"
+          className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground"
         >
           {allowed === null
             ? "This page cannot be shown right now. Please try again in a few minutes."

@@ -180,7 +180,7 @@ const TOURISM_STEPS: PostFormStep[] = [
   },
   { label: "Visitor details", icon: ClipboardList, description: "What guests should know" },
   {
-    label: "Location & Contact",
+    label: "Location & contact",
     icon: MapPin,
     description: "Address, contact and hours",
   },
@@ -2143,6 +2143,13 @@ function CreateTourismContent() {
   const activeUnit = rates.find((o) => o.value === priceUnit)?.value ?? rates[0]?.value;
   const weeklyHours = fieldGroup !== "A" && fieldGroup !== "E";
 
+  const formTitle =
+    listingType === "tourism_business"
+      ? subcategory
+        ? "Create a tourism profile"
+        : "List a stay or experience"
+      : "Create an event";
+
   if (submitSucceeded) {
     return (
       <div className="flex min-h-screen flex-col">
@@ -2168,6 +2175,7 @@ function CreateTourismContent() {
         <div className="container-page py-6">
           <PlanGate
             area="PROMOTIONS_EVENTS"
+            title={formTitle}
             onTrialSelected={setTrialDays}
             freePosting={listingType === "event"}
             onChooseFreeEvent={() => {
@@ -2219,17 +2227,11 @@ function CreateTourismContent() {
                     )}
                   </CardPreview>
                 }
-                title={
-                  listingType === "tourism_business"
-                    ? subcategory
-                      ? "Create a tourism profile"
-                      : "List a stay or experience"
-                    : "Create an event"
-                }
+                title={formTitle}
                 description="Required fields are marked."
                 breadcrumbs={[
                   { label: "Dashboard", href: "/dashboard" },
-                  { label: "Create Post", href: "/post/create" },
+                  { label: "Create a post", href: "/post/create" },
                   { label: "Tourism & Events" },
                 ]}
                 badgeLabel="Tourism & Events"
@@ -2618,7 +2620,7 @@ function CreateTourismContent() {
                                 <>
                                   {/* Number of rooms */}
                                   <div className="space-y-2">
-                                    <Label htmlFor="numberOfRooms">Number of Rooms / Units</Label>
+                                    <Label htmlFor="numberOfRooms">Number of rooms / units</Label>
                                     <p className="text-xs text-muted-foreground">
                                       Total available rooms or self-catering units.
                                     </p>
@@ -2741,7 +2743,7 @@ function CreateTourismContent() {
                               {/* ── Group B extra: Spa treatment types ── */}
                               {fieldGroup === "B" && (
                                 <fieldset className="space-y-2">
-                                  <legend className="text-sm font-medium">Treatment Types</legend>
+                                  <legend className="text-sm font-medium">Treatment types</legend>
                                   <p className="text-xs text-muted-foreground">
                                     Select the treatments your spa offers.
                                   </p>
@@ -2816,7 +2818,7 @@ function CreateTourismContent() {
 
                                   {/* Max group size */}
                                   <div className="space-y-2">
-                                    <Label htmlFor="maxGroupSize">Max Group Size</Label>
+                                    <Label htmlFor="maxGroupSize">Max group size</Label>
                                     <p className="text-xs text-muted-foreground">
                                       Maximum participants per group or booking.
                                     </p>
@@ -3041,7 +3043,7 @@ function CreateTourismContent() {
                                 <>
                                   {/* Vehicle types */}
                                   <fieldset className="space-y-2">
-                                    <legend className="text-sm font-medium">Vehicle Types</legend>
+                                    <legend className="text-sm font-medium">Vehicle types</legend>
                                     <p className="text-xs text-muted-foreground">
                                       Select all vehicle categories available for hire.
                                     </p>
@@ -3062,7 +3064,7 @@ function CreateTourismContent() {
 
                                   {/* Min driver age */}
                                   <div className="space-y-2">
-                                    <Label htmlFor="minDriverAge">Minimum Driver Age</Label>
+                                    <Label htmlFor="minDriverAge">Minimum driver age</Label>
                                     <p className="text-xs text-muted-foreground">
                                       Minimum age to rent a vehicle.
                                     </p>
@@ -3147,7 +3149,7 @@ function CreateTourismContent() {
 
                                   {/* Languages */}
                                   <div className="space-y-2">
-                                    <Label htmlFor="languagesSpoken">Languages Spoken</Label>
+                                    <Label htmlFor="languagesSpoken">Languages spoken</Label>
                                     <p className="text-xs text-muted-foreground">
                                       Comma-separated list of languages your staff speaks.
                                     </p>
@@ -3286,10 +3288,10 @@ function CreateTourismContent() {
                                           onChange={(e) => setChildPolicy(e.target.value)}
                                         >
                                           <option value="">Select…</option>
-                                          <option value="children_welcome">Children Welcome</option>
-                                          <option value="children_over_6">Children Over 6</option>
-                                          <option value="children_over_12">Children Over 12</option>
-                                          <option value="adults_only">Adults Only</option>
+                                          <option value="children_welcome">Children welcome</option>
+                                          <option value="children_over_6">Children over 6</option>
+                                          <option value="children_over_12">Children over 12</option>
+                                          <option value="adults_only">Adults only</option>
                                         </select>
                                       </div>
 
@@ -3358,7 +3360,7 @@ function CreateTourismContent() {
                         {/* Venue */}
                         <div className="grid grid-cols-2 gap-4">
                           <div className="space-y-2">
-                            <Label htmlFor="venueName">Venue Name</Label>
+                            <Label htmlFor="venueName">Venue name</Label>
                             <p className="text-xs text-muted-foreground">
                               Name of the venue or location hosting the event.
                             </p>
@@ -3371,7 +3373,7 @@ function CreateTourismContent() {
                             />
                           </div>
                           <div className="space-y-2">
-                            <Label htmlFor="venueCapacity">Venue Capacity</Label>
+                            <Label htmlFor="venueCapacity">Venue capacity</Label>
                             <p className="text-xs text-muted-foreground">
                               Maximum number of attendees the venue can hold.
                             </p>
@@ -3467,7 +3469,7 @@ function CreateTourismContent() {
                           <>
                             {/* Ticket tiers */}
                             <fieldset id="ticket-tiers" tabIndex={-1} className="space-y-3">
-                              <legend className="text-sm font-medium">Ticket Tiers</legend>
+                              <legend className="text-sm font-medium">Ticket tiers</legend>
                               <p className="text-xs text-muted-foreground">
                                 Add pricing tiers (e.g. General, VIP, Early Bird). Up to 10.
                               </p>
@@ -3693,7 +3695,7 @@ function CreateTourismContent() {
 
                         {/* What to bring */}
                         <div className="space-y-2">
-                          <Label htmlFor="bringYourOwn">What to Bring</Label>
+                          <Label htmlFor="bringYourOwn">What to bring</Label>
                           <p className="text-xs text-muted-foreground">
                             Items attendees should bring along.
                           </p>
@@ -3731,7 +3733,7 @@ function CreateTourismContent() {
                           <p className="text-sm font-medium">Event details</p>
                           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="space-y-1">
-                              <Label htmlFor="rainPolicy">Rain Policy</Label>
+                              <Label htmlFor="rainPolicy">Rain policy</Label>
                               <select
                                 id="rainPolicy"
                                 aria-label="Rain policy"
@@ -3743,7 +3745,7 @@ function CreateTourismContent() {
                                 <option value="outdoor_rain_or_shine">
                                   Outdoor — Rain or Shine
                                 </option>
-                                <option value="moved_indoors">Moved Indoors</option>
+                                <option value="moved_indoors">Moved indoors</option>
                                 <option value="postponed">Postponed</option>
                                 <option value="refunded">Refunded</option>
                               </select>
@@ -3752,7 +3754,7 @@ function CreateTourismContent() {
 
                           {Number(priceZar) > 0 && (
                             <div className="space-y-1">
-                              <Label htmlFor="earlyBirdDeadline">Early Bird Deadline</Label>
+                              <Label htmlFor="earlyBirdDeadline">Early bird deadline</Label>
                               <Input
                                 id="earlyBirdDeadline"
                                 value={earlyBirdDeadline}
@@ -3768,7 +3770,7 @@ function CreateTourismContent() {
                   </div>
                 )}
 
-                {/* ── Step 2: Location & Contact ── */}
+                {/* ── Step 2: Location & contact ── */}
                 {step === 2 && (
                   <div className="space-y-6">
                     <LocationSelector

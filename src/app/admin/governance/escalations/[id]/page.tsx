@@ -7,9 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { Clock, FileText, User } from "lucide-react";
 import { DecisionActionButtons } from "./decision-action-buttons";
 import { formatDateTime } from "@/lib/utils/format";
+import { governanceLabel, shortId, timelineLines } from "../../labels";
 
 export const metadata = {
-  title: "Decision Detail — Governance",
+  title: "Decision detail — Governance",
 };
 
 interface Props {
@@ -42,7 +43,7 @@ export default async function DecisionDetailPage({ params }: Props) {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`Decision: ${decision.action_category}`}
+        title={`Decision: ${governanceLabel(decision.action_category)}`}
         description={`Record ${decision.id.slice(0, 8)}…`}
         breadcrumbs={[
           { label: "Admin", href: "/admin" },
@@ -60,28 +61,26 @@ export default async function DecisionDetailPage({ params }: Props) {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <p className="text-sm text-muted-foreground">Status</p>
-              <Badge variant={statusColor(decision.status)}>{decision.status}</Badge>
+              <Badge variant={statusColor(decision.status)}>
+                {governanceLabel(decision.status)}
+              </Badge>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Category</p>
-              <p className="font-medium">{decision.action_category}</p>
+              <p className="font-medium">{governanceLabel(decision.action_category)}</p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Case</p>
-              <p className="font-mono text-sm">
-                {decision.case_type}:{decision.case_id}
+              <p className="break-all font-mono text-sm">
+                {governanceLabel(decision.case_type)}: {decision.case_id}
               </p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Recommender</p>
-              <p className="font-mono text-sm">{decision.recommender_id?.slice(0, 12) ?? "N/A"}…</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Correlation</p>
-              <p className="font-mono text-sm">{decision.correlation_id?.slice(0, 12) ?? "N/A"}…</p>
+              <p className="font-mono text-sm">{shortId(decision.recommender_id, 12)}</p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Created</p>
@@ -97,7 +96,7 @@ export default async function DecisionDetailPage({ params }: Props) {
             </div>
             <p className="text-sm">{decision.recommendation || "No recommendation provided."}</p>
             <p className="text-xs text-muted-foreground mt-1">
-              By {decision.recommender_id?.slice(0, 8)}… on{" "}
+              By {shortId(decision.recommender_id)} on{" "}
               {decision.created_at ? formatDateTime(decision.created_at) : "—"}
             </p>
           </div>
@@ -111,7 +110,7 @@ export default async function DecisionDetailPage({ params }: Props) {
               </div>
               <p className="text-sm">{decision.approval_rationale || "No reason provided."}</p>
               <p className="text-xs text-muted-foreground mt-1">
-                By {decision.approver_id?.slice(0, 8)}… on{" "}
+                By {shortId(decision.approver_id)} on{" "}
                 {decision.decided_at ? formatDateTime(decision.decided_at) : "—"}
               </p>
             </div>
@@ -181,13 +180,16 @@ export default async function DecisionDetailPage({ params }: Props) {
                   key={event.id as string}
                   className="flex items-start gap-3 border-l-2 pl-4 py-2"
                 >
-                  <div className="flex-1">
-                    <p className="text-sm font-medium">{event.event_type as string}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {typeof event.detail === "object" && event.detail !== null
-                        ? JSON.stringify(event.detail)
-                        : String(event.detail ?? "")}
-                    </p>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium">{governanceLabel(event.event_type)}</p>
+                    {timelineLines(event.detail).map((line) => (
+                      <p
+                        key={line}
+                        className="whitespace-pre-line break-words text-xs text-muted-foreground"
+                      >
+                        {line}
+                      </p>
+                    ))}
                   </div>
                   <time className="text-xs text-muted-foreground flex-shrink-0">
                     {formatDateTime(event.created_at as string)}

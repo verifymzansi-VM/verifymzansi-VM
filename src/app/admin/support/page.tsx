@@ -48,12 +48,20 @@ export default async function AdminSupportPage({
   } catch {
     createLogger("SupportInbox").error("Support inbox read failed");
     return (
-      <p role="alert">
-        The support inbox could not be loaded. Refresh to try again. This does not mean there are no
-        requests.
-      </p>
+      <div className="space-y-6">
+        <PageHeader
+          title="Support inbox"
+          breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Support inbox" }]}
+        />
+        <p role="alert" className="rounded-xl border p-4 text-sm">
+          The support inbox could not be loaded. Refresh to try again. This does not mean there are
+          no requests.
+        </p>
+      </div>
     );
   }
+  // A link to one request that leads nowhere is not an empty inbox.
+  const wrongLink = params.submission !== undefined && (!selected.success || rows.length === 0);
   const newCount = rows.filter((r) => r.status === "new").length;
 
   return (
@@ -61,10 +69,10 @@ export default async function AdminSupportPage({
       <PageHeader
         title="Support inbox"
         description="Requests submitted through the website appear here. Direct domain email and email replies stay in your mail provider's inbox."
-        breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Support" }]}
+        breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Support inbox" }]}
       >
         <Badge variant={newCount > 0 ? "destructive" : "outline"} className="gap-1">
-          {newCount} New on this page
+          {newCount} new on this page
         </Badge>
       </PageHeader>
       {!canRespond && (
@@ -80,23 +88,37 @@ export default async function AdminSupportPage({
       <p className="text-sm text-muted-foreground">
         {count ?? rows.length} requests{!selected.success && ` · Page ${page}`}
       </p>
+      {wrongLink && (
+        <p role="alert" className="rounded-xl border p-4 text-sm">
+          That request was not found. The link may be wrong or incomplete.
+        </p>
+      )}
       {selected.success && (
         <Link href="/admin/support" className="underline">
           View all support requests
         </Link>
       )}
 
-      {rows.length === 0 ? (
+      {rows.length === 0 && selected.success ? null : rows.length === 0 ? (
         <div className="text-center py-6 text-muted-foreground">
           <Inbox className="h-8 w-8 mx-auto mb-3" />
-          <p>No support submissions yet.</p>
+          {count > 0 || page > 1 ? (
+            <>
+              <p>There are no requests on this page.</p>
+              <Link href="/admin/support" className="mt-2 inline-block underline">
+                Go to the newest requests
+              </Link>
+            </>
+          ) : (
+            <p>No support submissions yet.</p>
+          )}
         </div>
       ) : (
         <SupportInboxClient submissions={rows} canRespond={canRespond} />
       )}
       {!selected.success && (
         <nav aria-label="Support inbox pages" className="flex gap-4">
-          {page > 1 && (
+          {page > 1 && rows.length > 0 && (
             <Link href={`/admin/support?page=${page - 1}`} className="underline">
               Newer requests
             </Link>

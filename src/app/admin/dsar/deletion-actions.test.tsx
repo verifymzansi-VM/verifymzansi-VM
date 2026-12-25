@@ -42,6 +42,30 @@ describe("DeletionActions", () => {
     expect(sent()).toEqual({ requestId, action: "erase", revision: 4, confirmation: "ERASE" });
   });
 
+  it("forgets ERASE when the dialog is cancelled", () => {
+    render(
+      <DeletionActions
+        requestId={requestId}
+        revision={4}
+        canErase
+        canDecide={false}
+        refunds={[]}
+        decidedRefundId={null}
+        suggestedCents={26970}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Erase account" }));
+    fireEvent.change(screen.getByLabelText("Type ERASE"), { target: { value: "ERASE" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Erase account" }));
+    expect(screen.getByLabelText("Type ERASE")).toHaveValue("");
+    fireEvent.change(screen.getByLabelText("Type ERASE"), { target: { value: "ERASE" } });
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Erase account" }));
+    expect(screen.getByLabelText("Type ERASE")).toHaveValue("");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("uses a recorded refund as the credit, or records no credit due with a reason", async () => {
     render(
       <DeletionActions

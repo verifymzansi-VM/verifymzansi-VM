@@ -3,6 +3,12 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
+/** "in_progress" -> "In progress". */
+function statusLabel(status: string) {
+  const words = status.replace(/_/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /**
  * A row of status filters for an admin list, each with its count. "all"
  * counts every row; any other value counts the rows in that status.
@@ -32,10 +38,9 @@ export function StatusFilterButtons<S extends string>({
             variant={value === status ? "default" : "outline"}
             aria-pressed={value === status}
             onClick={() => onChange(status)}
-            className="capitalize"
           >
-            {status.replace(/_/g, " ")}
-            <Badge variant="secondary" className="ml-1.5 text-[10px]">
+            {statusLabel(status)}
+            <Badge variant="secondary" className="ml-1.5">
               {count}
             </Badge>
           </Button>

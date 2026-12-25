@@ -893,7 +893,9 @@ test.describe("checkout to fulfilment", () => {
       await page.goto("/dashboard/slots");
       await expect(page.getByRole("heading", { name: "My slots" })).toBeVisible();
       await expect(page.getByTestId("my-slot")).toHaveCount(2);
-      await expect(page.getByText("2 of 4 Individual slots")).toBeVisible();
+      await expect(page.getByTestId("paid-slots")).toHaveText(
+        /Paid individual slots\s*2\s*held, up to 4 allowed/
+      );
       await expect(page.getByRole("link", { name: "Buy a slot" })).toBeVisible();
     }
     expect(failures).toEqual([]);
