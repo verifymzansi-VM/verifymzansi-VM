@@ -126,7 +126,7 @@ describe("AdminModerationPage", () => {
     readQueue.mockRejectedValue(new FoundationStaffReadError(403, true));
 
     await expect(AdminModerationPage()).rejects.toThrow("NEXT_REDIRECT");
-    expect(mockRedirect).toHaveBeenCalledWith("/staff/two-step");
+    expect(mockRedirect).toHaveBeenCalledWith("/staff/two-step?next=%2Fadmin%2Fmoderation");
   });
 
   it("refuses to read the queue for a different signed-in account", async () => {

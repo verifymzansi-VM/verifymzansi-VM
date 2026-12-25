@@ -123,7 +123,9 @@ export function LeadsFeed({ initialLeads, ownerColumn, ownerId }: LeadsFeedProps
         <span aria-hidden="true" className="empty-state-icon">
           <MessageSquare className="h-6 w-6" />
         </span>
-        <p className="mt-3 font-display text-base font-semibold text-foreground">No leads yet</p>
+        <p className="mt-3 font-display text-base font-semibold text-foreground">
+          No enquiries yet
+        </p>
         <p className="mx-auto mt-1 max-w-xs text-sm text-muted-foreground">
           Buyer enquiries on your posts show up here.
         </p>
@@ -139,7 +141,7 @@ export function LeadsFeed({ initialLeads, ownerColumn, ownerId }: LeadsFeedProps
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        {leads.length} lead{leads.length === 1 ? "" : "s"}
+        {leads.length} {leads.length === 1 ? "enquiry" : "enquiries"}
         {newCount > 0 ? `, ${newCount} new` : ""}
       </p>
       {statusError && (
@@ -185,7 +187,7 @@ export function LeadsFeed({ initialLeads, ownerColumn, ownerId }: LeadsFeedProps
                         </p>
                         <span
                           className={cn(
-                            "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                            "rounded-full px-2 py-0.5 text-xs font-semibold",
                             STATUS_TONES[lead.status] ?? STATUS_TONES.read
                           )}
                         >
@@ -281,7 +283,7 @@ export function LeadsFeed({ initialLeads, ownerColumn, ownerId }: LeadsFeedProps
                             void updateLeadStatus(lead.id, "closed");
                           }}
                         >
-                          Close lead
+                          Close enquiry
                         </Button>
                       )}
                     </div>

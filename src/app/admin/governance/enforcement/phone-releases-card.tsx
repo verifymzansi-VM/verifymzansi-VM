@@ -47,7 +47,12 @@ export function PhoneReleasesCard({ data }: { data: PhoneReleases | null }) {
       const body = await res.json().catch(() => ({}));
       if (!res.ok || body.status !== DONE[action]) {
         if (body.code === "mfa_required" || body.code === "step_up_required") {
-          router.push(staffVerifyHref("/staff/two-step", "/admin/governance/enforcement"));
+          router.push(
+            staffVerifyHref(
+              body.code === "step_up_required" ? "/staff/two-step?confirm=1" : "/staff/two-step",
+              "/admin/governance/enforcement"
+            )
+          );
           return;
         }
         setError(
@@ -86,7 +91,7 @@ export function PhoneReleasesCard({ data }: { data: PhoneReleases | null }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Blocked phone numbers</CardTitle>
+        <CardTitle className="text-lg">Blocked phone numbers</CardTitle>
         <CardDescription>
           Free one number a ban blocks, for example when the network gave it to someone else. The
           person&apos;s ID ban stays. A different staff member approves.
@@ -158,7 +163,7 @@ export function PhoneReleasesCard({ data }: { data: PhoneReleases | null }) {
                           {formatSaLongDate(item.proposed_at)} · expires{" "}
                           {formatSaLongDate(item.expires_at)}
                         </p>
-                        <p className="line-clamp-2 text-xs text-muted-foreground">{item.reason}</p>
+                        <p className="break-words text-xs text-muted-foreground">{item.reason}</p>
                       </div>
                       {item.conflicted ? (
                         <p className="text-xs text-muted-foreground">
@@ -224,7 +229,7 @@ export function PhoneReleasesCard({ data }: { data: PhoneReleases | null }) {
                         {item.proposed_by_name ?? "staff"}, approved by{" "}
                         {item.released_by_name ?? "staff"}
                       </p>
-                      <p className="line-clamp-2 text-xs text-muted-foreground">{item.reason}</p>
+                      <p className="break-words text-xs text-muted-foreground">{item.reason}</p>
                     </li>
                   ))}
                 </ul>

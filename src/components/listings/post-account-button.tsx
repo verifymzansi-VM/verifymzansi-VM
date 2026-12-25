@@ -50,21 +50,21 @@ export function PostAccountButton({
   const trigger = (
     <>
       <Megaphone aria-hidden="true" className="h-3.5 w-3.5" />
-      Post
+      New tourism post
     </>
   );
   const buttonProps = {
     variant: "ghost" as const,
     size: "sm" as const,
     className: "h-11 gap-1.5 px-3",
-    title: `Post from ${accountTitle}`,
+    title: `New tourism post from ${accountTitle}`,
   };
 
   // The owner has room already: go straight to the form, no packages.
   if (emptySlots > 0) {
     return (
       <Button asChild {...buttonProps}>
-        <Link href={postHref} prefetch={false} aria-label={`Post from ${accountTitle}`}>
+        <Link href={postHref} prefetch={false} aria-label={`New tourism post from ${accountTitle}`}>
           {trigger}
         </Link>
       </Button>
@@ -77,7 +77,7 @@ export function PostAccountButton({
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button {...buttonProps} aria-label={`Post from ${accountTitle}`}>
+        <Button {...buttonProps} aria-label={`New tourism post from ${accountTitle}`}>
           {trigger}
         </Button>
       </DialogTrigger>

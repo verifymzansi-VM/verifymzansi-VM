@@ -19,9 +19,9 @@ export function VerificationAlertBanner({ pendingCount }: VerificationAlertBanne
           <AlertTriangle className="h-5 w-5 text-meaning-warn" />
         </div>
         <div className="flex-1 min-w-0">
-          <h3 className="text-sm font-semibold text-amber-800 dark:text-amber-200">
+          <h2 className="text-sm font-semibold text-amber-800 dark:text-amber-200">
             Verification requests waiting
-          </h3>
+          </h2>
           <p className="text-sm text-amber-700 dark:text-amber-300 mt-0.5">
             {pendingCount} verification {pendingCount === 1 ? "request" : "requests"} awaiting
             review. Review promptly to maintain platform trust.

@@ -92,7 +92,7 @@ export function ClaimBadge({ type, id }: { type: ClaimItemType; id: string }) {
 
   return (
     <span className="inline-flex items-center gap-1.5">
-      <Badge variant={claim.mine ? "default" : "outline"} className="text-[10px]">
+      <Badge variant={claim.mine ? "default" : "outline"}>
         {claim.mine ? "Claimed by you" : `Claimed by ${claim.holderName}`}
       </Badge>
       {claim.mine && <ClaimCountdown expiresAt={claim.expiresAt} />}

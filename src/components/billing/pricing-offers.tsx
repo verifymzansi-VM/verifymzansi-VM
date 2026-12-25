@@ -91,7 +91,8 @@ function SectionsBullet() {
 
 /**
  * One offer card (the billing page's card look): title, big price, a small
- * sub-line, check-mark bullets and a button. The 90-day term is highlighted.
+ * sub-line, check-mark bullets and a button. No term stands out: the price per
+ * 30 days is the same for each.
  */
 function OfferCard({
   testId,
@@ -101,7 +102,6 @@ function OfferCard({
   subline,
   bullets,
   action,
-  highlighted = false,
   tone = "default",
 }: {
   testId: string;
@@ -111,7 +111,6 @@ function OfferCard({
   subline: ReactNode;
   bullets: ReactNode;
   action: ReactNode;
-  highlighted?: boolean;
   tone?: "default" | "events";
 }) {
   const events = tone === "events";
@@ -119,14 +118,10 @@ function OfferCard({
     <article
       data-testid={testId}
       className={cn(
-        // The highlighted card sits taller via margin, not a transform, so the
-        // hover lift doesn't fight a resting offset.
         "spotlight flex min-w-0 flex-col rounded-3xl border p-5 text-card-foreground sm:p-6",
-        highlighted
-          ? "border-brand-green-600/70 bg-card ring-4 ring-brand-green/10 elev-lg dark:border-border lg:-mt-2"
-          : events
-            ? "border-dashed border-teal-300/70 bg-teal-50/50 elev-xs dark:border-teal-800/70 dark:bg-teal-950/20"
-            : "border-border/70 bg-card elev-xs"
+        events
+          ? "border-dashed border-teal-300/70 bg-teal-50/50 elev-xs dark:border-teal-800/70 dark:bg-teal-950/20"
+          : "border-border/70 bg-card elev-xs"
       )}
     >
       <h3
@@ -180,7 +175,6 @@ function IndividualPanel({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
         {offers.map((offer) => {
           const term = `${offer.durationDays} days`;
-          const highlighted = offer.tier === "quarter";
           // An Individual slot works in every section, so every section's
           // plan id names the same plan; any one of them is the slot's link.
           const planId = offer.planIds.MZANSI_MARKET;
@@ -193,7 +187,6 @@ function IndividualPanel({
               title={term}
               price={formatPlanPrice(offer.priceCents)}
               subline={perThirtyDays ? `${perThirtyDays} per 30 days` : "Paid once"}
-              highlighted={highlighted}
               bullets={
                 <>
                   <Bullet>1 live post at a time</Bullet>
@@ -211,11 +204,7 @@ function IndividualPanel({
               action={
                 // Checkout always confirms dates, slots and renewal before payment.
                 onSale && planId ? (
-                  <Button
-                    asChild
-                    variant={highlighted ? "trust-verified" : "outline"}
-                    className={cardButtonClass}
-                  >
+                  <Button asChild variant="outline" className={cardButtonClass}>
                     <Link href={`/billing/checkout?plan=${planId}`}>Choose {term}</Link>
                   </Button>
                 ) : (
@@ -267,7 +256,6 @@ function MultiListingPanel() {
     <div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:gap-5">
         {PACKAGE_TERMS.map((days) => {
-          const highlighted = days === 90;
           const term = `${days} days`;
           return (
             <OfferCard
@@ -277,7 +265,6 @@ function MultiListingPanel() {
               pricePrefix="From"
               price={formatPlanPrice(packageTotalCents(PACKAGE_MIN_SLOTS, days))}
               subline={`${formatPlanPrice(PACKAGE_SLOT_PRICE_CENTS_PER_30_DAYS)} per slot per 30 days`}
-              highlighted={highlighted}
               bullets={
                 <>
                   <Bullet>{`${PACKAGE_MIN_SLOTS} to ${PACKAGE_MAX_SLOTS} slots, 1 live post each`}</Bullet>
@@ -291,11 +278,7 @@ function MultiListingPanel() {
                 </>
               }
               action={
-                <Button
-                  asChild
-                  variant={highlighted ? "trust-verified" : "outline"}
-                  className={cardButtonClass}
-                >
+                <Button asChild variant="outline" className={cardButtonClass}>
                   <Link href="/pricing/multi-listing">Choose {term}</Link>
                 </Button>
               }

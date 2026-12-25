@@ -68,7 +68,7 @@ export function BusinessProfileExtrasFields({
     <>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-1">
-          <Label htmlFor="yearEstablished">Year Established</Label>
+          <Label htmlFor="yearEstablished">Year established</Label>
           <Input
             id="yearEstablished"
             type="number"
@@ -81,7 +81,7 @@ export function BusinessProfileExtrasFields({
         </div>
 
         <div className="space-y-1">
-          <Label htmlFor="numberOfEmployees">Number of Employees</Label>
+          <Label htmlFor="numberOfEmployees">Number of employees</Label>
           <PostSelect
             id="numberOfEmployees"
             aria-label="Number of employees"
@@ -125,7 +125,7 @@ export function BusinessProfileExtrasFields({
         </div>
 
         <div className="space-y-1">
-          <Label htmlFor="languagesSpoken">Languages Spoken</Label>
+          <Label htmlFor="languagesSpoken">Languages spoken</Label>
           <Input
             id="languagesSpoken"
             value={values.languagesSpoken}

@@ -171,7 +171,7 @@ describe("PromotionDetailContent", () => {
     expect(container.querySelector('article[data-layout-mode="review"]')).toBeTruthy();
     expect(screen.queryByTestId("promotion-contact-actions")).not.toBeInTheDocument();
     expect(screen.getByText("Your preview — only you can see this")).toBeInTheDocument();
-    expect(screen.getByText("Upcoming Event")).toBeInTheDocument();
+    expect(screen.getByText("Upcoming event")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Add to Calendar/i })).toBeInTheDocument();
     expect(trackContentViewSpy).toHaveBeenCalledWith(
       "promotion-1",
@@ -183,7 +183,7 @@ describe("PromotionDetailContent", () => {
     fireEvent.click(screen.getByRole("button", { name: "Details" }));
 
     expect(screen.getByText("Saved contact methods")).toBeInTheDocument();
-    expect(screen.getByText("Phone Call")).toBeInTheDocument();
+    expect(screen.getByText("Phone call")).toBeInTheDocument();
   });
   it("shows the verified position and business stickers on the linked business", () => {
     const futureStart = "2099-03-10T00:00:00.000Z";

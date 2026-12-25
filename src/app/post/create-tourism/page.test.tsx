@@ -1440,7 +1440,7 @@ describe("CreateTourismPage type switch behavior", () => {
     expect(screen.queryByRole("option", { name: "per night" })).toBeNull();
     expect(screen.queryByLabelText(/Sleeps/)).toBeNull();
     fireEvent.change(screen.getByLabelText("Price (Optional)"), { target: { value: "450.50" } });
-    fireEvent.change(screen.getByLabelText(/Minimum Driver Age/), { target: { value: "23" } });
+    fireEvent.change(screen.getByLabelText(/Minimum driver age/), { target: { value: "23" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     finishTourismBusiness();
     await waitFor(() => expect(screen.getByText("Submitted")).toBeInTheDocument());
@@ -1640,7 +1640,7 @@ describe("CreateTourismPage type switch behavior", () => {
       screen.getByText("Ends at midnight? Choose the next day and 00:00.")
     ).toBeInTheDocument();
     // Removed inputs.
-    expect(screen.queryByLabelText(/Early Bird Deadline/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Early bird deadline/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Dress Code/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Recurring/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Group discounts/)).not.toBeInTheDocument();

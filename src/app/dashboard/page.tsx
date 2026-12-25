@@ -66,7 +66,7 @@ function settled<T>(result: PromiseSettledResult<T>, fallback: T): T {
 
 export const metadata = {
   title: "Dashboard",
-  description: "Your VerifyMzansi dashboard: manage posts, leads and businesses in one place.",
+  description: "Your VerifyMzansi dashboard: manage posts, enquiries and businesses in one place.",
 };
 
 export default async function DashboardPage({

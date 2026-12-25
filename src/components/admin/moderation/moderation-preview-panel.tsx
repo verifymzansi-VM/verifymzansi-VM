@@ -27,7 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { VideoWithPoster } from "@/components/ui/video-with-poster";
-import { formatZAR } from "@/lib/utils/format";
+import { formatZARShort } from "@/lib/utils/format";
 import { formatVideoLength, formatVideoLimit } from "@/lib/media/video-length";
 import { normalizeMediaUrl, normalizeVideoUrl } from "@/lib/utils/media-url";
 import { HELD_VIDEO_MESSAGES, type HeldVideoState } from "@/lib/media/video-copies";
@@ -262,36 +262,42 @@ function ContentEditChanges({ changes }: { changes: ContentEditChange[] }) {
   return (
     <div className="mt-3 space-y-2">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-amber-900">
+        <p className="text-xs font-semibold uppercase tracking-wide text-amber-900 dark:text-amber-200">
           Changed fields
         </p>
         <Badge
           variant="outline"
-          className="border-amber-300 bg-white/70 text-[10px] text-amber-950"
+          className="border-amber-300 bg-white/70 text-amber-950 dark:border-amber-800 dark:bg-black/20 dark:text-amber-200"
         >
           {changes.length} update{changes.length === 1 ? "" : "s"}
         </Badge>
       </div>
       {changes.length === 0 && (
-        <div className="rounded-md bg-white/80 p-2 text-xs text-amber-800">
+        <div className="rounded-md bg-white/80 p-2 text-xs text-amber-800 dark:bg-black/20 dark:text-amber-200">
           No field-level differences were detected between the current live version and the
           submitted edit. Review the full submitted post details below before approving.
         </div>
       )}
       <div className="space-y-2">
         {changes.map((change) => (
-          <div key={change.field} className="rounded-md bg-white/80 p-2">
-            <p className="text-xs font-semibold text-amber-950">{change.label}</p>
+          <div key={change.field} className="rounded-md bg-white/80 p-2 dark:bg-black/20">
+            <p className="text-xs font-semibold text-amber-950 dark:text-amber-100">
+              {change.label}
+            </p>
             <div className="mt-1 grid gap-2 sm:grid-cols-2">
               <div>
-                <p className="text-[10px] font-medium uppercase text-amber-700">Current</p>
-                <p className="mt-0.5 line-clamp-3 break-words text-xs text-amber-900">
+                <p className="text-xs font-medium uppercase text-amber-700 dark:text-amber-300">
+                  Current
+                </p>
+                <p className="mt-0.5 line-clamp-3 break-words text-xs text-amber-900 dark:text-amber-200">
                   {change.before}
                 </p>
               </div>
               <div>
-                <p className="text-[10px] font-medium uppercase text-amber-700">Submitted</p>
-                <p className="mt-0.5 line-clamp-3 break-words text-xs font-medium text-amber-950">
+                <p className="text-xs font-medium uppercase text-amber-700 dark:text-amber-300">
+                  Submitted
+                </p>
+                <p className="mt-0.5 line-clamp-3 break-words text-xs font-medium text-amber-950 dark:text-amber-100">
                   {change.after}
                 </p>
               </div>
@@ -390,7 +396,7 @@ function BusinessDetailsSection({ item }: { item: ModerationItem }) {
         if (typeof details.callout_fee_from === "number") {
           detailRows.push({
             label: "Callout fee from",
-            value: formatZAR(details.callout_fee_from * 100),
+            value: formatZARShort(details.callout_fee_from * 100),
           });
         }
         detailRows.push({
@@ -529,33 +535,39 @@ function BusinessModerationPreview({ item }: ModerationPreviewPanelProps) {
           </p>
         )}
         {item.isEditRequest && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
             <p className="font-medium">Edit review</p>
             <p className="mt-1">
               The live business profile stays public with its current approved details until this
               edit is approved.
             </p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              <div className="rounded-md bg-white/70 p-2">
-                <p className="text-xs font-medium text-amber-900">Current live version</p>
+              <div className="rounded-md bg-white/70 p-2 dark:bg-black/20">
+                <p className="text-xs font-medium text-amber-900 dark:text-amber-200">
+                  Current live version
+                </p>
                 <p className="mt-1 font-medium">
                   {typeof item.current_snapshot?.business_name === "string"
                     ? item.current_snapshot.business_name
                     : "Untitled business"}
                 </p>
                 {typeof item.current_snapshot?.description === "string" && (
-                  <p className="mt-1 line-clamp-3 text-xs text-amber-800">
+                  <p className="mt-1 line-clamp-3 text-xs text-amber-800 dark:text-amber-200">
                     {item.current_snapshot.description}
                   </p>
                 )}
               </div>
-              <div className="rounded-md bg-white/70 p-2">
-                <p className="text-xs font-medium text-amber-900">Proposed edit</p>
+              <div className="rounded-md bg-white/70 p-2 dark:bg-black/20">
+                <p className="text-xs font-medium text-amber-900 dark:text-amber-200">
+                  Proposed edit
+                </p>
                 <p className="mt-1 font-medium">
                   {item.business_name || item.title || "Untitled business"}
                 </p>
                 {item.description && (
-                  <p className="mt-1 line-clamp-3 text-xs text-amber-800">{item.description}</p>
+                  <p className="mt-1 line-clamp-3 text-xs text-amber-800 dark:text-amber-200">
+                    {item.description}
+                  </p>
                 )}
               </div>
             </div>
@@ -572,26 +584,14 @@ function BusinessModerationPreview({ item }: ModerationPreviewPanelProps) {
               </p>
             </div>
             <div className="flex flex-wrap justify-end gap-1.5">
-              {coverPhotoUrl && (
-                <Badge variant="secondary" className="text-[10px]">
-                  Cover photo
-                </Badge>
-              )}
-              {coverVideoUrl && (
-                <Badge variant="secondary" className="text-[10px]">
-                  Promo video
-                </Badge>
-              )}
+              {coverPhotoUrl && <Badge variant="secondary">Cover photo</Badge>}
+              {coverVideoUrl && <Badge variant="secondary">Promo video</Badge>}
               {galleryCount > 0 && (
-                <Badge variant="secondary" className="text-[10px]">
+                <Badge variant="secondary">
                   {galleryCount} gallery photo{galleryCount > 1 ? "s" : ""}
                 </Badge>
               )}
-              {logoUrl && (
-                <Badge variant="outline" className="text-[10px]">
-                  Logo
-                </Badge>
-              )}
+              {logoUrl && <Badge variant="outline">Logo</Badge>}
             </div>
           </div>
 
@@ -616,18 +616,10 @@ function BusinessModerationPreview({ item }: ModerationPreviewPanelProps) {
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Badge variant="outline" className="text-[10px]">
-                      No cover photo
-                    </Badge>
-                    <Badge variant="outline" className="text-[10px]">
-                      No promo video
-                    </Badge>
-                    <Badge variant="outline" className="text-[10px]">
-                      No gallery photos
-                    </Badge>
-                    <Badge variant="outline" className="text-[10px]">
-                      No logo
-                    </Badge>
+                    <Badge variant="outline">No cover photo</Badge>
+                    <Badge variant="outline">No promo video</Badge>
+                    <Badge variant="outline">No gallery photos</Badge>
+                    <Badge variant="outline">No logo</Badge>
                   </div>
                 </div>
               </div>
@@ -765,22 +757,10 @@ function BusinessModerationPreview({ item }: ModerationPreviewPanelProps) {
               {item.business_name || item.title || `Business ${item.id.slice(0, 8)}`}
             </h3>
             <div className="flex flex-wrap items-center gap-1.5">
-              <Badge variant="outline" className="text-[10px]">
-                {item.itemType}
-              </Badge>
-              <Badge variant="secondary" className="text-[10px]">
-                {item.areaLabel}
-              </Badge>
-              {businessTypeLabel && (
-                <Badge variant="outline" className="text-[10px]">
-                  {businessTypeLabel}
-                </Badge>
-              )}
-              {businessCategoryLabel && (
-                <Badge variant="secondary" className="text-[10px]">
-                  {businessCategoryLabel}
-                </Badge>
-              )}
+              <Badge variant="outline">{item.itemType}</Badge>
+              <Badge variant="secondary">{item.areaLabel}</Badge>
+              {businessTypeLabel && <Badge variant="outline">{businessTypeLabel}</Badge>}
+              {businessCategoryLabel && <Badge variant="secondary">{businessCategoryLabel}</Badge>}
             </div>
           </div>
 
@@ -984,13 +964,13 @@ function VisitorPreviewLink({ id }: { id: string }) {
 function QualitySummary({ score, issues }: ReturnType<typeof scoreListingQuality>) {
   const tone =
     score >= 80
-      ? "border-emerald-200 bg-emerald-50"
+      ? "border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/40"
       : score >= 50
-        ? "border-amber-200 bg-amber-50"
-        : "border-red-200 bg-red-50";
+        ? "border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40"
+        : "border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-950/40";
   return (
     <div
-      className={`rounded-lg border p-3 text-sm text-slate-900 ${tone}`}
+      className={`rounded-lg border p-3 text-sm text-foreground ${tone}`}
       data-testid="quality-summary"
     >
       <p className="font-medium">Listing quality {score} / 100</p>
@@ -1171,31 +1151,43 @@ export function ModerationPreviewPanel({ item }: ModerationPreviewPanelProps) {
         {item.foundation && <VisitorPreviewLink id={item.id} />}
         {item.copy_facts ? <CopyFactsNotice facts={item.copy_facts} /> : null}
         {item.isEditRequest && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
             <p className="font-medium">Edit review</p>
             <p className="mt-1">
               The live post stays public with its current approved details until this edit is
               approved.
             </p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              <div className="rounded-md bg-white/70 p-2">
-                <p className="text-xs font-medium text-amber-900">Current live version</p>
+              <div className="rounded-md bg-white/70 p-2 dark:bg-black/20">
+                <p className="text-xs font-medium text-amber-900 dark:text-amber-200">
+                  Current live version
+                </p>
                 <p className="mt-1 font-medium">{currentTitle || "Untitled post"}</p>
                 {currentPrice != null && (
-                  <p className="text-xs text-amber-800">{formatZAR(currentPrice)}</p>
+                  <p className="text-xs text-amber-800 dark:text-amber-200">
+                    {formatZARShort(currentPrice)}
+                  </p>
                 )}
                 {currentDescription && (
-                  <p className="mt-1 line-clamp-3 text-xs text-amber-800">{currentDescription}</p>
+                  <p className="mt-1 line-clamp-3 text-xs text-amber-800 dark:text-amber-200">
+                    {currentDescription}
+                  </p>
                 )}
               </div>
-              <div className="rounded-md bg-white/70 p-2">
-                <p className="text-xs font-medium text-amber-900">Proposed edit</p>
+              <div className="rounded-md bg-white/70 p-2 dark:bg-black/20">
+                <p className="text-xs font-medium text-amber-900 dark:text-amber-200">
+                  Proposed edit
+                </p>
                 <p className="mt-1 font-medium">{item.title || "Untitled post"}</p>
                 {item.price_cents != null && (
-                  <p className="text-xs text-amber-800">{formatZAR(item.price_cents)}</p>
+                  <p className="text-xs text-amber-800 dark:text-amber-200">
+                    {formatZARShort(item.price_cents)}
+                  </p>
                 )}
                 {item.description && (
-                  <p className="mt-1 line-clamp-3 text-xs text-amber-800">{item.description}</p>
+                  <p className="mt-1 line-clamp-3 text-xs text-amber-800 dark:text-amber-200">
+                    {item.description}
+                  </p>
                 )}
               </div>
             </div>
@@ -1309,22 +1301,14 @@ export function ModerationPreviewPanel({ item }: ModerationPreviewPanelProps) {
             {item.title || `Item ${item.id.slice(0, 8)}`}
           </h3>
           <div className="flex flex-wrap items-center gap-1.5">
-            <Badge variant="outline" className="text-[10px]">
-              {item.itemType}
-            </Badge>
-            <Badge variant="secondary" className="text-[10px]">
-              {item.areaLabel}
-            </Badge>
+            <Badge variant="outline">{item.itemType}</Badge>
+            <Badge variant="secondary">{item.areaLabel}</Badge>
             {plainCategoryName({ ...item, contentType: item.contentType ?? "listing" }) && (
-              <Badge variant="secondary" className="text-[10px]">
+              <Badge variant="secondary">
                 {plainCategoryName({ ...item, contentType: item.contentType ?? "listing" })}
               </Badge>
             )}
-            {condition && (
-              <Badge variant="outline" className="text-[10px]">
-                {condition}
-              </Badge>
-            )}
+            {condition && <Badge variant="outline">{condition}</Badge>}
           </div>
         </div>
 
@@ -1337,7 +1321,7 @@ export function ModerationPreviewPanel({ item }: ModerationPreviewPanelProps) {
           item.price_cents != null && (
             <div className="flex items-baseline gap-2">
               <p className="text-2xl font-bold font-display text-brand-green">
-                {formatZAR(item.price_cents)}
+                {formatZARShort(item.price_cents)}
               </p>
               {item.price_negotiable && (
                 <Badge className="bg-brand-green/10 text-brand-green text-xs">Negotiable</Badge>
@@ -1382,7 +1366,7 @@ export function ModerationPreviewPanel({ item }: ModerationPreviewPanelProps) {
           <div className="text-sm text-muted-foreground space-y-1">
             {item.owner_name && <p className="text-foreground">{item.owner_name}</p>}
             {item.buyer_verification_required && (
-              <p className="flex items-center gap-1 text-amber-600">
+              <p className="flex items-center gap-1 text-amber-700 dark:text-amber-300">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 Buyer verification required
               </p>

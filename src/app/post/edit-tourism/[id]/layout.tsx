@@ -1,5 +1,5 @@
 export const metadata = {
-  title: "Edit Tourism & Events Listing",
+  title: "Edit event",
   description: "Update your tourism or event listing details on VerifyMzansi.",
 };
 

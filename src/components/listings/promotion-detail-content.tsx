@@ -135,23 +135,23 @@ type PromotionMediaItem = {
 
 const EVENT_STATE_BADGE: Record<EventState, { label: string; className: string }> = {
   upcoming: {
-    label: "Upcoming Event",
+    label: "Upcoming event",
     className: "bg-brand-blue text-white",
   },
   ongoing: {
-    label: "Happening Now",
+    label: "Happening now",
     className: "bg-brand-green text-white",
   },
   ended: {
-    label: "Event Ended",
+    label: "Event ended",
     className: "bg-muted text-foreground",
   },
 };
 
 const CONTACT_METHOD_LABELS: Record<string, string> = {
-  call: "Phone Call",
+  call: "Phone call",
   whatsapp: "WhatsApp",
-  form: "Contact Form",
+  form: "Contact form",
 };
 
 /* ─── Countdown (isolated so the 1s tick doesn't re-render the whole page) ─── */
@@ -1070,7 +1070,7 @@ export function PromotionDetailContent({
                     </p>
                     {linkedStickers}
                   </div>
-                  <p className="text-[13px] text-link">View Business</p>
+                  <p className="text-[13px] text-link">View business</p>
                 </div>
               </Link>
             )}
@@ -1173,7 +1173,7 @@ export function PromotionDetailContent({
                     </p>
                     {linkedStickers}
                   </div>
-                  <p className="text-[13px] text-link">View Business</p>
+                  <p className="text-[13px] text-link">View business</p>
                 </div>
               </Link>
             </CardContent>

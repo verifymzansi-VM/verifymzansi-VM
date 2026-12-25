@@ -1,7 +1,7 @@
 import { requireVerifiedPostAccess } from "@/app/post/_lib/require-verified-post-access";
 
 export const metadata = {
-  title: "Register Business",
+  title: "Add your business",
   description: "Create a business profile on VerifyMzansi as an ID-reviewed representative.",
 };
 

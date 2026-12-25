@@ -342,7 +342,7 @@ describe("CreateListingPage", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
-    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i), {
+    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly rent) \(ZAR\)/i), {
       target: { value: "1500" },
     });
     fireEvent.change(await screen.findByLabelText("Province"), { target: { value: "Gauteng" } });
@@ -377,7 +377,7 @@ describe("CreateListingPage", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
-    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i), {
+    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly rent) \(ZAR\)/i), {
       target: { value: "1500" },
     });
     fireEvent.change(await screen.findByLabelText("Province"), { target: { value: "Gauteng" } });
@@ -429,7 +429,7 @@ describe("CreateListingPage", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
-    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i), {
+    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly rent) \(ZAR\)/i), {
       target: { value: "1500" },
     });
     fireEvent.change(await screen.findByLabelText("Province"), { target: { value: "Gauteng" } });
@@ -594,7 +594,7 @@ describe("CreateListingPage", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
-    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i), {
+    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly rent) \(ZAR\)/i), {
       target: { value: "1500" },
     });
     fireEvent.change(await screen.findByLabelText("Province"), { target: { value: "Gauteng" } });
@@ -655,7 +655,7 @@ describe("CreateListingPage", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
-    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i), {
+    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly rent) \(ZAR\)/i), {
       target: { value: "1500" },
     });
     fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
@@ -709,7 +709,7 @@ describe("CreateListingPage", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
-    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i), {
+    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly rent) \(ZAR\)/i), {
       target: { value: "1500" },
     });
     fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
@@ -767,7 +767,7 @@ describe("CreateListingPage", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
-    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i), {
+    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly rent) \(ZAR\)/i), {
       target: { value: "1500" },
     });
     fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
@@ -830,7 +830,7 @@ describe("CreateListingPage", () => {
       target: { value: "A clean listing description with enough detail to continue." },
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i), {
+    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly rent) \(ZAR\)/i), {
       target: { value: "1500" },
     });
     fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
@@ -899,7 +899,7 @@ describe("CreateListingPage", () => {
         target: { value: "A clean listing description with enough detail to continue." },
       });
       fireEvent.click(screen.getByRole("button", { name: "Next" }));
-      fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i), {
+      fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly rent) \(ZAR\)/i), {
         target: { value: "1500" },
       });
       fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
@@ -967,7 +967,7 @@ describe("CreateListingPage", () => {
       target: { value: "A clean listing description with enough detail to continue." },
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i), {
+    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly rent) \(ZAR\)/i), {
       target: { value: "1500" },
     });
     fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
@@ -995,7 +995,7 @@ describe("CreateListingPage", () => {
       target: { value: "A clean listing description with enough detail to continue." },
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i), {
+    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly rent) \(ZAR\)/i), {
       target: { value: "1500" },
     });
     fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
@@ -1060,7 +1060,7 @@ describe("CreateListingPage", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
-    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i), {
+    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly rent) \(ZAR\)/i), {
       target: { value: "1500" },
     });
     fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
@@ -1118,7 +1118,7 @@ describe("CreateListingPage", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
-    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i), {
+    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly rent) \(ZAR\)/i), {
       target: { value: "1500" },
     });
     fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
@@ -1169,7 +1169,7 @@ describe("CreateListingPage", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
-    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i), {
+    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly rent) \(ZAR\)/i), {
       target: { value: "1500" },
     });
     fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
@@ -1210,7 +1210,7 @@ describe("CreateListingPage", () => {
       target: { value: "A clean listing description with enough detail to continue." },
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i), {
+    fireEvent.change(screen.getByLabelText(/^(Asking price|Monthly rent) \(ZAR\)/i), {
       target: { value: "1500" },
     });
     fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
@@ -2037,7 +2037,7 @@ describe("CreateListingPage", () => {
     }
 
     function stepTwo() {
-      const amount = screen.queryByLabelText(/^(Asking price|Monthly Rent) \(ZAR\)/i);
+      const amount = screen.queryByLabelText(/^(Asking price|Monthly rent) \(ZAR\)/i);
       if (amount) fireEvent.change(amount, { target: { value: "1500" } });
       fireEvent.change(screen.getByLabelText("Province"), { target: { value: "Gauteng" } });
       fireEvent.change(screen.getByLabelText("City"), { target: { value: "Johannesburg" } });

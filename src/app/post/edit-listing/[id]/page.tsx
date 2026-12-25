@@ -744,9 +744,10 @@ export default function EditListingPage() {
           <div className="mx-auto max-w-6xl space-y-5">
             <PageHeader
               title="Edit listing"
+              description="Required fields are marked."
               breadcrumbs={[
                 { label: "Dashboard", href: "/dashboard" },
-                { label: "My Listings", href: "/dashboard/listings" },
+                { label: "My posts", href: "/dashboard/listings" },
                 { label: "Edit" },
               ]}
             />
@@ -904,7 +905,7 @@ export default function EditListingPage() {
                         amountId="price"
                         amountLabel={
                           category === "property" && categoryAttributes.listing_intent === "rent"
-                            ? "Monthly Rent (ZAR)"
+                            ? "Monthly rent (ZAR)"
                             : "Asking price (ZAR)"
                         }
                         error={fieldErrors.price_zar}

@@ -65,7 +65,7 @@ describe("ListingManagerMini", () => {
       />
     );
 
-    expect(screen.getByText("Expires in 2h")).toBeInTheDocument();
+    expect(screen.getByText("Expires 15 May 2026 (in 2 hours)")).toBeInTheDocument();
   });
 
   it("moves expired live posts into the expired tab before cleanup changes status", () => {

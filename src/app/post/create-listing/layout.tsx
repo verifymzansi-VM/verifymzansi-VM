@@ -1,7 +1,7 @@
 import { requireVerifiedPostAccess } from "@/app/post/_lib/require-verified-post-access";
 
 export const metadata = {
-  title: "Create Listing",
+  title: "Post an item",
   description: "Post a new listing on Mzansi Market for ID-reviewed members.",
 };
 

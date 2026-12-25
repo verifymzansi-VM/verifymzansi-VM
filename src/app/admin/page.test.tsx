@@ -3,13 +3,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { staffGuard } from "@/test/staff-guard";
 import type { StaffDashboard } from "@/lib/services/staff-dashboard";
 
-const { getStaffDashboard } = vi.hoisted(() => ({ getStaffDashboard: vi.fn() }));
+const { getStaffDashboard, readFoundationServerSession } = vi.hoisted(() => ({
+  getStaffDashboard: vi.fn(),
+  readFoundationServerSession: vi.fn(),
+}));
 
 vi.mock(
   "@/lib/auth/require-staff",
   async () => (await import("@/test/staff-guard")).staffGuardModule
 );
 vi.mock("@/lib/services/staff-dashboard", () => ({ getStaffDashboard }));
+vi.mock("@/lib/foundation/server-session", () => ({ readFoundationServerSession }));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn(),
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
@@ -102,6 +106,36 @@ describe("Admin home", () => {
   beforeEach(() => {
     staffGuard.reset();
     vi.clearAllMocks();
+    readFoundationServerSession.mockRejectedValue(new Error("No session in this test"));
+  });
+
+  it("greets staff by the name on their profile, tidied", async () => {
+    staffGuard.as("moderator", "mod-1");
+    getStaffDashboard.mockResolvedValue({ role: "moderator", generated_at: "", queues, shift });
+    readFoundationServerSession.mockResolvedValue({
+      account: {
+        profile: { display_name: null, legal_first_name: "THANDI", public_name: "Example Shop" },
+      },
+    });
+
+    render(await AdminHomePage());
+
+    expect(screen.getByText(/Thandi/)).toBeInTheDocument();
+  });
+
+  it("opens every data request when none is overdue", async () => {
+    staffGuard.as("governance_controller");
+    getStaffDashboard.mockResolvedValue({
+      role: "governance_controller",
+      generated_at: "",
+      queues,
+      ...decisionSections,
+      dsar: { ...decisionSections.dsar, overdue: 0 },
+    });
+
+    render(await AdminHomePage());
+
+    expect(card("Data requests overdue").closest("a")).toHaveAttribute("href", "/admin/dsar");
   });
 
   it("gives moderators their shift and the queues, and no decision data", async () => {

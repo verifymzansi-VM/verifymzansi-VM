@@ -523,15 +523,15 @@ test.describe("member signs up, gets verified, posts and publishes", () => {
 
     for (const step of ["ID", "selfie"] as const) {
       await card.getByRole("button", { name: "Review", exact: true }).first().click();
-      const viewer = page.getByRole("dialog", { name: /^Identity Comparison/ });
+      const viewer = page.getByRole("dialog", { name: /^Identity comparison/ });
       await expect(viewer).toBeVisible();
       // The reviewer confirms the three checks the viewer asks for.
       for (const check of REVIEW_CHECKS) await viewer.getByLabel(check).check();
       const approve = viewer.getByRole("button", { name: `Approve ${step}` });
       await expect(approve).toBeEnabled({ timeout: 20_000 });
       await approve.click();
-      const confirm = page.getByRole("dialog", { name: "Approve Verification Step" });
-      await confirm.getByRole("button", { name: "Confirm Approve" }).click();
+      const confirm = page.getByRole("dialog", { name: "Approve verification step" });
+      await confirm.getByRole("button", { name: "Confirm approval" }).click();
       await expect
         .poll(() => reply("/api/admin/verification/decide").length)
         .toBe(step === "ID" ? 1 : 2);
@@ -657,7 +657,7 @@ test.describe("member signs up, gets verified, posts and publishes", () => {
         .filter({ has: staffPage.getByRole("button", { name: "Approve" }) })
         .last();
       await item.getByRole("button", { name: "Approve" }).click();
-      const dialog = staffPage.getByRole("dialog", { name: "Approve Content" });
+      const dialog = staffPage.getByRole("dialog", { name: "Approve content" });
       await dialog.getByRole("button", { name: "Publish" }).click();
       await expect.poll(() => moderation.reply("/api/admin/content/decide").length).toBe(1);
       expect(moderation.reply("/api/admin/content/decide")[0].status).toBe(200);
@@ -783,7 +783,7 @@ test.describe("member signs up, gets verified, posts and publishes", () => {
         .filter({ has: staffPage.getByRole("button", { name: "Reject" }) })
         .last();
       await item.getByRole("button", { name: "Reject" }).click();
-      const dialog = staffPage.getByRole("dialog", { name: "Reject Content" });
+      const dialog = staffPage.getByRole("dialog", { name: "Reject content" });
       await dialog.getByRole("textbox").fill(reason);
       await dialog.getByRole("button", { name: "Reject" }).click();
       await expect.poll(() => moderation.reply("/api/admin/content/decide").length).toBe(1);

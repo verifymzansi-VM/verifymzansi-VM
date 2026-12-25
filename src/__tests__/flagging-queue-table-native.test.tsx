@@ -89,3 +89,72 @@ it("sends the viewed scope once and keeps a newer report selection after a late 
   });
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 });
+
+const post = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const report = {
+  id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+  target_id: post as string | null,
+  target_type: "business",
+  category: "misleading_info",
+  severity: "high" as const,
+  status: "in_progress",
+  description: "First line\nSecond line",
+  created_at: "2026-01-04T22:00:00Z",
+  foundation: { expectedRevision: 2, claimGeneration: "3", claimNonce: post },
+};
+
+it.each([
+  ["listing", `/listing/${post}`],
+  ["business", `/mzansi-business/${post}`],
+  ["promotion", `/tourism-events/${post}`],
+])("links a reported %s to its page in a new tab", (target_type, href) => {
+  render(<FlaggingQueueTable reports={[{ ...report, target_type }]} />);
+  const link = screen.getByRole("link", { name: /Open the reported/ });
+  expect(link).toHaveAttribute("href", href);
+  expect(link).toHaveAttribute("target", "_blank");
+});
+
+it("says so when the reported post is gone", () => {
+  render(<FlaggingQueueTable reports={[{ ...report, target_id: null, target_type: "content" }]} />);
+  expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  expect(screen.getByText("The reported post no longer exists.")).toBeInTheDocument();
+});
+
+it("shows no deadline on closed reports", () => {
+  const { rerender } = render(<FlaggingQueueTable reports={[report]} />);
+  expect(screen.getByText("Overdue")).toBeInTheDocument();
+  rerender(<FlaggingQueueTable reports={[{ ...report, status: "resolved" }]} readOnly />);
+  expect(screen.queryByText("Overdue")).not.toBeInTheDocument();
+  expect(screen.queryByText(/SLA/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Take action" })).not.toBeInTheDocument();
+});
+
+it("asks for a long enough reason, then a confirmation, before hiding", async () => {
+  fetcher.mockResolvedValue(Response.json({ success: true, status: "applied", message: "Done." }));
+  render(<FlaggingQueueTable reports={[report]} canEnforceDirectly />);
+  fireEvent.click(screen.getByRole("button", { name: "Take action" }));
+  const hide = screen.getByRole("button", { name: "Hide this content" });
+  expect(hide).toHaveAttribute("aria-pressed", "false");
+  fireEvent.click(hide);
+  expect(hide).toHaveAttribute("aria-pressed", "true");
+
+  const reason = screen.getByRole("textbox", { name: /Reason/ });
+  expect(reason).toBeRequired();
+  expect(reason).toHaveAccessibleDescription("Required. At least 10 characters.");
+  fireEvent.change(reason, { target: { value: "  short    " } });
+  fireEvent.click(screen.getByRole("button", { name: "Apply action" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("at least 10 characters");
+  expect(fetcher).not.toHaveBeenCalled();
+
+  fireEvent.change(reason, { target: { value: "Copied photos confirmed." } });
+  fireEvent.click(screen.getByRole("button", { name: "Apply action" }));
+  expect(screen.getByRole("heading", { name: "Hide this content?" })).toBeInTheDocument();
+  expect(fetcher).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: "Yes, hide this content" }));
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+  expect(JSON.parse(fetcher.mock.calls[0][1].body)).toMatchObject({
+    action: "hide",
+    reason: "Copied photos confirmed.",
+  });
+});

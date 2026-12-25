@@ -92,131 +92,133 @@ export default function BusinessVerificationHelpPage() {
           }
         />
 
-        <div className="container-page max-w-4xl space-y-14 py-10 sm:py-14">
-          <section aria-labelledby="patches-title">
-            <SectionHeading
-              id="patches-title"
-              title="What the badges mean"
-              lede="Each one is reviewed before it shows."
-            />
-            <ul className="mt-6 grid gap-3 sm:grid-cols-3">
-              {PATCHES.map((s) => (
-                <li key={s.name} className="surface-card space-y-2 p-5">
-                  <TrustPatchArt kind={s.kind} size="lg" />
-                  <h3 className="font-body text-base font-semibold">{s.name}</h3>
-                  <p className="text-sm leading-6 text-muted-foreground">{s.means}</p>
-                  <p className="text-[13px] text-muted-foreground">{s.not}</p>
+        <div className="container-page py-10 sm:py-14">
+          <div className="max-w-4xl space-y-14">
+            <section aria-labelledby="patches-title">
+              <SectionHeading
+                id="patches-title"
+                title="What the badges mean"
+                lede="Each one is reviewed before it shows."
+              />
+              <ul className="mt-6 grid gap-3 sm:grid-cols-3">
+                {PATCHES.map((s) => (
+                  <li key={s.name} className="surface-card space-y-2 p-5">
+                    <TrustPatchArt kind={s.kind} size="lg" />
+                    <h3 className="font-body text-base font-semibold">{s.name}</h3>
+                    <p className="text-sm leading-6 text-muted-foreground">{s.means}</p>
+                    <p className="text-[13px] text-muted-foreground">{s.not}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section aria-labelledby="documents-title" id="documents">
+              <SectionHeading
+                id="documents-title"
+                title="CIPC documents we accept"
+                lede="Send one original CIPC PDF and a fresh copy of your ID."
+              />
+              <ul className="mt-6 grid gap-3 sm:grid-cols-3">
+                {DOCUMENTS.map((d) => (
+                  <li key={d.name} className="surface-card p-5">
+                    <h3 className="font-body text-base font-semibold">{d.name}</h3>
+                    <p className="mt-1 text-sm leading-6 text-muted-foreground">{d.how}</p>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-6">
+                <CipcDocumentGuide />
+              </div>
+            </section>
+
+            <section aria-labelledby="representative-title">
+              <SectionHeading
+                id="representative-title"
+                title="Not a director?"
+                lede="Managers and other staff can verify a company too."
+              />
+              <ol className="mt-6 list-decimal space-y-2 pl-5 text-sm leading-6">
+                <li>Verify your own ID.</li>
+                <li>
+                  Choose the representative option. Send your ID and the ID of a director or member
+                  on the CIPC document, with their permission.
                 </li>
-              ))}
-            </ul>
-          </section>
-
-          <section aria-labelledby="documents-title" id="documents">
-            <SectionHeading
-              id="documents-title"
-              title="CIPC documents we accept"
-              lede="Send one original CIPC PDF and a fresh copy of your ID."
-            />
-            <ul className="mt-6 grid gap-3 sm:grid-cols-3">
-              {DOCUMENTS.map((d) => (
-                <li key={d.name} className="surface-card p-5">
-                  <h3 className="font-body text-base font-semibold">{d.name}</h3>
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">{d.how}</p>
+                <li>We send a code to your work email on the company&apos;s own website domain.</li>
+                <li>
+                  We phone the company on a number we find ourselves — never one you give us — to
+                  confirm you work there and may represent it online.
                 </li>
-              ))}
-            </ul>
-            <div className="mt-6">
-              <CipcDocumentGuide />
-            </div>
-          </section>
+              </ol>
+            </section>
 
-          <section aria-labelledby="representative-title">
-            <SectionHeading
-              id="representative-title"
-              title="Not a director?"
-              lede="Managers and other staff can verify a company too."
-            />
-            <ol className="mt-6 list-decimal space-y-2 pl-5 text-sm leading-6">
-              <li>Verify your own ID.</li>
-              <li>
-                Choose the representative option. Send your ID and the ID of a director or member on
-                the CIPC document, with their permission.
-              </li>
-              <li>We send a code to your work email on the company&apos;s own website domain.</li>
-              <li>
-                We phone the company on a number we find ourselves — never one you give us — to
-                confirm you work there and may represent it online.
-              </li>
-            </ol>
-          </section>
+            <section aria-labelledby="seen-title">
+              <SectionHeading
+                id="seen-title"
+                title="Book a viewing"
+                lede="Choose one date and a one-hour slot for video or a visit to your saved address. If visits are unavailable, request an alert. We’ll confirm your hour or suggest another for you to accept."
+              />
+              <p className="mt-4 text-sm leading-6 text-muted-foreground">
+                Your booking confirmation shows the WhatsApp number we’ll call from. We call your
+                verified number and compare your face with your account selfie before you show the
+                business or item. You don’t need to show ID on video. If the faces don’t match, we
+                stop. Another reviewer checks the report before approval. We don’t record calls.
+              </p>
+              <p className="mt-4 text-sm leading-6 text-muted-foreground">
+                A business badge can return when you repost the same business with matching details
+                on the same account, until its original expiry. A Market badge is for one post only.
+                Changing the item or its photos needs a new check.
+              </p>
+              <p className="mt-4 text-sm leading-6 text-muted-foreground">
+                For an in-person visit, have your ID ready. Photos and screenshots are taken only
+                with your consent, stay private, and are deleted within 30 days of upload unless a
+                hold applies. Your profile shows only the city we visited.
+              </p>
+            </section>
 
-          <section aria-labelledby="seen-title">
-            <SectionHeading
-              id="seen-title"
-              title="Book a viewing"
-              lede="Choose one date and a one-hour slot for video or a visit to your saved address. If visits are unavailable, request an alert. We’ll confirm your hour or suggest another for you to accept."
-            />
-            <p className="mt-4 text-sm leading-6 text-muted-foreground">
-              Your booking confirmation shows the WhatsApp number we’ll call from. We call your
-              verified number and compare your face with your account selfie before you show the
-              business or item. You don’t need to show ID on video. If the faces don’t match, we
-              stop. Another reviewer checks the report before approval. We don’t record calls.
-            </p>
-            <p className="mt-4 text-sm leading-6 text-muted-foreground">
-              A business badge can return when you repost the same business with matching details on
-              the same account, until its original expiry. A Market badge is for one post only.
-              Changing the item or its photos needs a new check.
-            </p>
-            <p className="mt-4 text-sm leading-6 text-muted-foreground">
-              For an in-person visit, have your ID ready. Photos and screenshots are taken only with
-              your consent, stay private, and are deleted within 30 days of upload unless a hold
-              applies. Your profile shows only the city we visited.
-            </p>
-          </section>
+            <section aria-labelledby="needs-info-title">
+              <SectionHeading
+                id="needs-info-title"
+                title="If we ask for more"
+                lede="You'll get a message on your Verify page. Reply there or send a new document."
+              />
+              <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+                {NEEDS_INFO.map((n) => (
+                  <li key={n.title} className="surface-card p-5">
+                    <h3 className="font-body text-base font-semibold">{n.title}</h3>
+                    <p className="mt-1 text-sm leading-6 text-muted-foreground">{n.fix}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
 
-          <section aria-labelledby="needs-info-title">
-            <SectionHeading
-              id="needs-info-title"
-              title="If we ask for more"
-              lede="You'll get a message on your Verify page. Reply there or send a new document."
-            />
-            <ul className="mt-6 grid gap-3 sm:grid-cols-2">
-              {NEEDS_INFO.map((n) => (
-                <li key={n.title} className="surface-card p-5">
-                  <h3 className="font-body text-base font-semibold">{n.title}</h3>
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">{n.fix}</p>
+            <section aria-labelledby="privacy-title">
+              <SectionHeading
+                id="privacy-title"
+                title="Your privacy"
+                lede="We keep only what we need."
+              />
+              <ul className="mt-4 space-y-2 text-sm leading-6 text-muted-foreground">
+                <li>
+                  Documents are encrypted and seen only by our verification team; every view is
+                  logged.
                 </li>
-              ))}
-            </ul>
-          </section>
-
-          <section aria-labelledby="privacy-title">
-            <SectionHeading
-              id="privacy-title"
-              title="Your privacy"
-              lede="We keep only what we need."
-            />
-            <ul className="mt-4 space-y-2 text-sm leading-6 text-muted-foreground">
-              <li>
-                Documents are encrypted and seen only by our verification team; every view is
-                logged.
-              </li>
-              <li>
-                Business check files are encrypted and expire within 30 days of upload, including
-                undecided requests. Legal and fraud holds can delay deletion. Your verified company
-                stays on your account if you delete the profile. Choose its registration number to
-                request a link on another profile.
-              </li>
-              <li>
-                Your profile shows the suburb, city and province of your registered office. The
-                street address appears only if you choose to show it.
-              </li>
-              <li>
-                The CIPC and Viewed badges last 12 months. Send fresh documents to renew CIPC.
-                Renewing Viewed needs a new visit or video call.
-              </li>
-            </ul>
-          </section>
+                <li>
+                  Business check files are encrypted and expire within 30 days of upload, including
+                  undecided requests. Legal and fraud holds can delay deletion. Your verified
+                  company stays on your account if you delete the profile. Choose its registration
+                  number to request a link on another profile.
+                </li>
+                <li>
+                  Your profile shows the suburb, city and province of your registered office. The
+                  street address appears only if you choose to show it.
+                </li>
+                <li>
+                  The CIPC and Viewed badges last 12 months. Send fresh documents to renew CIPC.
+                  Renewing Viewed needs a new visit or video call.
+                </li>
+              </ul>
+            </section>
+          </div>
         </div>
       </main>
       <Footer />

@@ -56,11 +56,12 @@ export function Breadcrumbs({ items: rawItems, tone = "default" }: BreadcrumbsPr
               href={item.href}
               prefetch={false}
               className={cn(
-                "max-w-[180px] truncate rounded-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
+                // 44px high to tap; the text keeps its size.
+                "relative min-w-0 max-w-[180px] rounded-sm font-medium transition-colors after:absolute after:-inset-y-3 after:inset-x-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
                 linkTone
               )}
             >
-              {item.label}
+              <span className="block truncate">{item.label}</span>
             </Link>
           ) : (
             <span

@@ -38,7 +38,7 @@ describe("DashboardOnboarding", () => {
       />
     );
     const step = firstStep();
-    expect(step.textContent).toContain("ID check in review");
+    expect(step.textContent).toContain("ID review in progress");
     expect(step.textContent).not.toContain("(done)");
     expect(step.textContent).toContain("1");
   });
@@ -53,7 +53,7 @@ describe("DashboardOnboarding", () => {
       />
     );
     const step = firstStep();
-    expect(step.textContent).toContain("ID check accepted");
+    expect(step.textContent).toContain("ID review accepted");
     expect(step.textContent).toContain("(done)");
   });
 
@@ -66,7 +66,7 @@ describe("DashboardOnboarding", () => {
         hasBusinesses={false}
       />
     );
-    expect(firstStep().textContent).toContain("Complete your ID check");
+    expect(firstStep().textContent).toContain("Complete your ID review");
     expect(firstStep().textContent).not.toContain("(done)");
     const second = within(screen.getByRole("list", { name: "Getting started" })).getAllByRole(
       "listitem"

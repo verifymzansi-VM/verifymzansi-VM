@@ -2,7 +2,7 @@
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ActionMessage, useCommercialAction } from "./commercial-action";
+import { ActionMessage, askReason, askText, useCommercialAction } from "./commercial-action";
 import type { StaffOrganisationRegistration } from "@/lib/foundation/staff-organisations";
 
 const date = new Intl.DateTimeFormat("en-ZA", {
@@ -23,18 +23,21 @@ export function OrganisationRegistrations({
 }) {
   const { run, busy, message } = useCommercialAction();
   const decide = (row: StaffOrganisationRegistration, decision: "approve" | "refuse") => {
-    const reason = window.prompt(
+    const reason =
       decision === "approve"
-        ? "How was the switchboard call made? (recorded)"
-        : "Reason for refusing (at least 5 characters; the applicant sees it)"
-    );
-    if (!reason || reason.trim().length < 5) return;
+        ? askText(
+            "How was the switchboard call made? (recorded, at least 5 characters)",
+            5,
+            "answer"
+          )
+        : askReason("Reason for refusing (at least 5 characters; the applicant sees it)");
+    if (!reason) return;
     void run(
       {
         action: "organisation.registration_decide",
         registrationId: row.id,
         decision,
-        reason: reason.trim(),
+        reason,
       },
       decision === "approve" ? "Institution created" : "Registration refused"
     );

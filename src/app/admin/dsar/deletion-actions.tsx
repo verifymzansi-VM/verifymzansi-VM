@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
-import { formatZAR } from "@/lib/utils/format";
+import { formatZARShort } from "@/lib/utils/format";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 
 /**
@@ -53,6 +53,14 @@ export function DeletionActions({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /** Nothing typed for one action is left for the next one. */
+  function close() {
+    setDialog(null);
+    setTyped("");
+    setReason("");
+    setError(null);
+  }
+
   async function send(body: Record<string, unknown>) {
     setError(null);
     setBusy(true);
@@ -64,13 +72,11 @@ export function DeletionActions({
       });
       const data = await res.json().catch(() => ({}));
       if (data.code === "step_up_required") {
-        router.push(staffVerifyHref("/staff/two-step", "/admin/dsar"));
+        router.push(staffVerifyHref("/staff/two-step?confirm=1", "/admin/dsar"));
         return;
       }
       if (!res.ok) throw new Error(data.error || `Failed (${res.status})`);
-      setDialog(null);
-      setTyped("");
-      setReason("");
+      close();
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
@@ -103,7 +109,8 @@ export function DeletionActions({
         <ul className="space-y-1 text-xs">
           {refunds.map((refund) => (
             <li key={refund.id} className="flex flex-wrap items-center gap-2">
-              Section 14 refund {formatZAR(refund.amountCents)} ({refund.status.replace(/_/g, " ")})
+              Section 14 refund {formatZARShort(refund.amountCents)} (
+              {refund.status.replace(/_/g, " ")})
               {refund.id === decidedRefundId ? (
                 <span className="text-muted-foreground">· used as the credit</span>
               ) : (
@@ -134,10 +141,7 @@ export function DeletionActions({
         </p>
       )}
 
-      <Dialog
-        open={dialog === "erase"}
-        onOpenChange={(open) => !busy && setDialog(open ? "erase" : null)}
-      >
+      <Dialog open={dialog === "erase"} onOpenChange={(open) => !busy && !open && close()}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Erase account</DialogTitle>
@@ -161,7 +165,7 @@ export function DeletionActions({
             </p>
           )}
           <DialogFooter>
-            <Button variant="outline" disabled={busy} onClick={() => setDialog(null)}>
+            <Button variant="outline" disabled={busy} onClick={close}>
               Cancel
             </Button>
             <Button
@@ -178,7 +182,7 @@ export function DeletionActions({
 
       <Dialog
         open={dialog === "none_due" || dialog === "short_credit"}
-        onOpenChange={(open) => !busy && !open && setDialog(null)}
+        onOpenChange={(open) => !busy && !open && close()}
       >
         <DialogContent>
           <DialogHeader>
@@ -187,7 +191,7 @@ export function DeletionActions({
             </DialogTitle>
             <DialogDescription>
               {dialog === "short_credit"
-                ? `This refund is less than the suggested credit of ${formatZAR(suggestedCents)}. Say why.`
+                ? `This refund is less than the suggested credit of ${formatZARShort(suggestedCents)}. Say why.`
                 : "For a company, close corporation, trust, partnership or association, or when the credit is R0."}
             </DialogDescription>
           </DialogHeader>
@@ -207,7 +211,7 @@ export function DeletionActions({
             </p>
           )}
           <DialogFooter>
-            <Button variant="outline" disabled={busy} onClick={() => setDialog(null)}>
+            <Button variant="outline" disabled={busy} onClick={close}>
               Cancel
             </Button>
             <Button

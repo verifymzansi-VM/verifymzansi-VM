@@ -38,7 +38,7 @@ export function CopyFinalCheck({ sameTitle }: { sameTitle: boolean }) {
         </p>
       ) : null}
       <p className="text-xs text-muted-foreground">
-        Copies are checked like any new post and count towards your new posts allowance.
+        Copies are reviewed like any new post and count towards your new posts allowance.
       </p>
     </div>
   );

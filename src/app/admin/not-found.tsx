@@ -10,10 +10,9 @@ export default function AdminNotFound() {
         <ShieldAlert className="h-7 w-7 text-muted-foreground" />
       </div>
       <div className="max-w-md space-y-2">
-        <h1 className="text-lg sm:text-xl font-display font-bold">Admin Page Not Found</h1>
+        <h1 className="text-lg sm:text-xl font-display font-bold">Admin page not found</h1>
         <p className="text-sm text-muted-foreground">
-          This admin page doesn&apos;t exist or has been moved. Check the sidebar for available
-          pages.
+          This admin page doesn&apos;t exist or has been moved. Check the menu for available pages.
         </p>
       </div>
       <div className="flex flex-wrap justify-center gap-3">
@@ -21,7 +20,7 @@ export default function AdminNotFound() {
           <Link href="/">Go to homepage</Link>
         </Button>
         <Button asChild>
-          <Link href="/admin">Back to Admin Dashboard</Link>
+          <Link href="/admin">Back to admin home</Link>
         </Button>
       </div>
     </div>

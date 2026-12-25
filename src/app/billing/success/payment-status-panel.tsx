@@ -252,15 +252,11 @@ export default function PaymentStatusPanel({
           Refreshing payment status while confirmation completes.
         </p>
       ) : null}
-      <p className="text-xs leading-5 text-muted-foreground">
-        Status from our payment records.
-        {paymentId && status !== "missing" ? (
-          <>
-            {" "}
-            Reference: <span className="font-mono text-foreground">{paymentId}</span>
-          </>
-        ) : null}
-      </p>
+      {paymentId && status !== "missing" ? (
+        <p className="text-xs leading-5 text-muted-foreground">
+          Reference: <span className="font-mono text-foreground">{paymentId}</span>
+        </p>
+      ) : null}
     </PaymentStatusResult>
   );
 }

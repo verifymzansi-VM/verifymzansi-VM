@@ -65,7 +65,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <Link href="/admin" aria-label="Admin home" className="shrink-0">
               <BrandLogo size="sm" />
             </Link>
-            <span className="rounded-full border border-border px-2.5 py-1 text-[0.7rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            <span className="rounded-full border border-border px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
               {ROLE_LABELS[staff.role]}
             </span>
           </div>

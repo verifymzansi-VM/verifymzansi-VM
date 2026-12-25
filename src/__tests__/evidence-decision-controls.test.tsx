@@ -126,7 +126,7 @@ describe("EvidenceDecisionControls", () => {
   it("shows override reason field for high-risk approval", () => {
     render(<EvidenceDecisionControls step={highRiskStep} onComplete={onComplete} />);
     fireEvent.click(screen.getByText("Approve"));
-    expect(screen.getByText("Override Reason (required)")).toBeInTheDocument();
+    expect(screen.getByText("Override reason (required)")).toBeInTheDocument();
     expect(screen.getByText(/This step has/)).toHaveTextContent("high risk (score: 85)");
   });
 

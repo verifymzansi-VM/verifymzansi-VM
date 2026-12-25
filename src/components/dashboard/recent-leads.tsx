@@ -36,13 +36,13 @@ export function RecentLeads({ leads, hasPosts }: RecentLeadsProps) {
     >
       <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-4 sm:px-5">
         <h2 id="recent-leads-title" className="font-display text-base font-semibold">
-          Recent leads
+          Recent enquiries
         </h2>
         {leads.length > 0 ? (
           <Link
             href="/dashboard/leads"
             className="link-arrow min-h-11 px-1 text-sm"
-            aria-label="See all leads"
+            aria-label="See all enquiries"
           >
             See all
             <ChevronRight aria-hidden="true" className="h-4 w-4" />
@@ -55,7 +55,7 @@ export function RecentLeads({ leads, hasPosts }: RecentLeadsProps) {
           <span aria-hidden="true" className="empty-state-icon h-11 w-11 rounded-xl">
             <MessageSquare className="h-5 w-5" />
           </span>
-          <p className="mt-3 text-sm font-semibold text-foreground">No leads yet</p>
+          <p className="mt-3 text-sm font-semibold text-foreground">No enquiries yet</p>
           <p className="mx-auto mt-1 max-w-xs text-sm text-muted-foreground">
             {hasPosts
               ? "Enquiries on your posts show up here."
@@ -96,7 +96,7 @@ export function RecentLeads({ leads, hasPosts }: RecentLeadsProps) {
                         {lead.buyer_name || "A buyer"}
                       </span>
                       {isNew ? (
-                        <span className="shrink-0 rounded-full bg-brand-gold-100 px-2 py-0.5 text-[11px] font-semibold text-meaning-star dark:bg-brand-gold-400/15">
+                        <span className="shrink-0 rounded-full bg-brand-gold-100 px-2 py-0.5 text-xs font-semibold text-meaning-star dark:bg-brand-gold-400/15">
                           New
                         </span>
                       ) : null}

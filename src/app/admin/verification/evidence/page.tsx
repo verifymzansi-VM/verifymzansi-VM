@@ -34,7 +34,7 @@ export default async function EvidenceDeskPage({
         description="Review encrypted KYC evidence."
         breadcrumbs={[
           { label: "Admin", href: "/admin" },
-          { label: "Verification", href: "/admin/verification" },
+          { label: "Verify accounts", href: "/admin/verification" },
           { label: "Evidence desk" },
         ]}
       />

@@ -313,10 +313,10 @@ describe("ProfilePage", () => {
     expect(screen.getByText("Sipho")).toBeInTheDocument();
     expect(screen.getByText("Mokoena")).toBeInTheDocument();
 
-    const displayNameInput = screen.getByLabelText(/Display Name/i);
+    const displayNameInput = screen.getByLabelText(/Display name/);
     expect(displayNameInput).toBeDisabled();
     // A locked name cannot be edited, so it is not marked required.
-    expect(screen.queryByText(/Display Name \*/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Display name \*/)).not.toBeInTheDocument();
   });
 
   it("hides legal name block when legal names are missing", async () => {
@@ -387,7 +387,7 @@ describe("ProfilePage", () => {
       });
       expect(screen.getByRole("button", { name: "Change profile photo" })).toBeInTheDocument();
       // A verified member's badge is the only verification mark, with no next step to link to.
-      expect(screen.getByText("Verified")).toBeInTheDocument();
+      expect(screen.getByText("ID reviewed")).toBeInTheDocument();
       expect(
         screen.queryByRole("link", { name: /continue verification/i })
       ).not.toBeInTheDocument();
@@ -406,7 +406,7 @@ describe("ProfilePage", () => {
     render(<ProfilePage />);
     const link = await screen.findByRole("link", { name: /continue verification/i });
     expect(link).toHaveAttribute("href", "/verification");
-    expect(within(link).getByText("Not verified")).toBeInTheDocument();
+    expect(within(link).getByText("ID not reviewed")).toBeInTheDocument();
   });
 
   it("puts a new photo in the shared auth store so the top bar shows it at once (item 87)", async () => {
@@ -734,13 +734,13 @@ describe("ProfilePage", () => {
     render(<ProfilePage />);
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Set Password/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Set password/ })).toBeInTheDocument();
     });
 
     expect(screen.queryByLabelText("Current password")).not.toBeInTheDocument();
-    // No password to forget: Reset Password is not offered.
-    expect(screen.queryByRole("link", { name: "Reset Password" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Set Password/i }));
+    // No password to forget: Reset password is not offered.
+    expect(screen.queryByRole("link", { name: "Reset password" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Set password/ }));
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
@@ -754,10 +754,10 @@ describe("ProfilePage", () => {
     window.location.hash = "";
   });
 
-  it("offers Reset Password to an account that has a password", async () => {
+  it("offers Reset password to an account that has a password", async () => {
     window.location.hash = "#security";
     render(<ProfilePage />);
-    expect(await screen.findByRole("link", { name: "Reset Password" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "Reset password" })).toHaveAttribute(
       "href",
       "/forgot-password"
     );
@@ -780,6 +780,30 @@ describe("ProfilePage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Update password" }));
     window.location.hash = "";
   }
+
+  it("says it is loading, then shows the way back to the dashboard", async () => {
+    render(<ProfilePage />);
+    expect(screen.getByRole("status")).toHaveTextContent("Loading your profile");
+    expect(await screen.findByRole("heading", { level: 1, name: "My profile" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/dashboard");
+  });
+
+  it("shows the 128-character rule only once it is passed, and still refuses to send", async () => {
+    await submitPasswordChange();
+    await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+    fireEvent.click(await screen.findByRole("button", { name: /^Change$/ }));
+    expect(screen.queryByText("Up to 128 characters")).toBeNull();
+
+    vi.mocked(global.fetch).mockClear();
+    const tooLong = "Aa1!".repeat(33);
+    fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "Old1!" } });
+    fireEvent.change(screen.getByLabelText("New password"), { target: { value: tooLong } });
+    fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: tooLong } });
+    expect(screen.getByText("Up to 128 characters")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Update password" }));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledTimes(2));
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
 
   it("offers a fresh sign-in when an old session cannot change credentials", async () => {
     vi.stubGlobal(

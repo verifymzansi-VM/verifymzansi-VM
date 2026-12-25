@@ -128,7 +128,11 @@ describe("PhoneReleasesCard", () => {
     render(<PhoneReleasesCard data={data} />);
     answer = { ok: false, body: { code: "step_up_required" } };
     fireEvent.click(within(row("+27 83 123 4567")).getByRole("button", { name: "Withdraw" }));
-    await waitFor(() => expect(push).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith(
+        "/staff/two-step?confirm=1&next=%2Fadmin%2Fgovernance%2Fenforcement"
+      )
+    );
     expect(sent()).toEqual({
       action: "reject",
       phone: "+27831234567",

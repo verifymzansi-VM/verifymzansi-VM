@@ -66,7 +66,13 @@ export function DecisionActionButtons({
       if (!res.ok) {
         if (data.code === "mfa_required" || data.code === "step_up_required") {
           router.push(
-            staffVerifyHref(data.verifyUrl, `/admin/governance/escalations/${decisionId}`)
+            staffVerifyHref(
+              data.verifyUrl ??
+                (data.code === "step_up_required"
+                  ? "/staff/two-step?confirm=1"
+                  : "/staff/two-step"),
+              `/admin/governance/escalations/${decisionId}`
+            )
           );
           return;
         }

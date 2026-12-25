@@ -20,7 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { fetchStaffEvidence } from "@/lib/auth/staff-evidence-fetch";
 import type { StaffLivePost, StaffLivePosts } from "@/lib/foundation/staff-live-posts";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
-import { formatSaShortDate } from "@/lib/utils/format";
+import { formatSaLongDate } from "@/lib/utils/format";
 import type { MarketplaceArea } from "@/types/enums";
 
 const MIN_REASON = 10;
@@ -136,7 +136,7 @@ export function LivePostsBrowser({
                       </a>
                       <p className="text-xs text-muted-foreground">
                         {post.ownerName ? `${post.ownerName} · ` : ""}Published{" "}
-                        {formatSaShortDate(post.publishedAt)}
+                        {formatSaLongDate(post.publishedAt)}
                       </p>
                     </div>
                     {post.openReports > 0 && (

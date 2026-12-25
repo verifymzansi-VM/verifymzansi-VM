@@ -11,6 +11,7 @@ describe("defaultChips", () => {
     });
 
     expect(chips).toHaveLength(4);
+    expect(chips[1]).toMatchObject({ label: "New enquiries", href: "/dashboard/leads", value: 2 });
     expect(chips[3]).toMatchObject({
       label: "Tourism & Events",
       href: "/dashboard/tourism-events",

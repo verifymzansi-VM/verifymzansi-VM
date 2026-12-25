@@ -503,7 +503,8 @@ export function ActionRail({
       <span
         className={
           shareError
-            ? "absolute bottom-0 right-full mr-2 w-56 rounded-xl bg-brand-green-950 px-3 py-2 text-xs text-white shadow-lg"
+            ? // At the top of the screen: beside the column it would sit under the post's title.
+              "fixed left-1/2 top-[calc(env(safe-area-inset-top)+68px)] w-56 -translate-x-1/2 rounded-xl bg-brand-green-950 px-3 py-2 text-center text-xs text-white shadow-lg"
             : "sr-only"
         }
         aria-live="polite"

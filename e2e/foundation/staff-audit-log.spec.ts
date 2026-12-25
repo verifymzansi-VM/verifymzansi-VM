@@ -171,10 +171,13 @@ for (const { role, person } of [
         await page.setViewportSize(size);
         await signIn(context, person);
         const main = page.locator("main");
+        // The "Target type" filter lists the same words as options.
+        const kind = (words: string) =>
+          main.getByText(words, { exact: true }).and(page.locator(":not(option)"));
 
         await page.goto(`/admin/audit-log?target=${TICKET}`);
         await expect(main.getByText("Support message updated")).toBeVisible({ timeout: 20_000 });
-        await expect(main.getByText("Support message", { exact: true })).toBeVisible();
+        await expect(kind("Support message")).toBeVisible();
         await expect(main.getByText("Reason: Status: in progress")).toBeVisible();
         await expect(main).not.toContainText(/Synthetic Sender|sender@|private message/);
 
@@ -187,7 +190,7 @@ for (const { role, person } of [
           timeout: 20_000,
         });
         await expect(main.getByText("ID check setting changed")).toHaveCount(seen);
-        await expect(main.getByText("Setting", { exact: true })).toHaveCount(seen);
+        await expect(kind("Setting")).toHaveCount(seen);
         await expect(main.getByText(`Reason: manual to staff final: Synthetic ${TAG}`)).toHaveCount(
           seen
         );

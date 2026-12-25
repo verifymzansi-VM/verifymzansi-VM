@@ -2,11 +2,17 @@ import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { AffiliationRequestPanel } from "@/components/organisations/affiliation-request-panel";
 import { SHARED_WITH_ORGANISATION } from "@/lib/organisations/affiliations";
+import { organisationTypeLabel } from "@/lib/organisations/sponsors";
+import { foundationOrganisationTypes } from "@/lib/foundation/organisations";
 import { readFoundationServerSession } from "@/lib/foundation/server-session";
 import { readAffiliationWorkspace } from "@/lib/foundation/affiliation-workspace";
 
 export const metadata = { title: "Organisation affiliations" };
 export const dynamic = "force-dynamic";
+
+const ORGANISATION_TYPE_LABELS = Object.fromEntries(
+  foundationOrganisationTypes.map((type) => [type, organisationTypeLabel(type)])
+);
 
 async function readNativeWorkspace(orgSlug: string | null) {
   const { api, user } = await readFoundationServerSession();
@@ -54,6 +60,7 @@ export default async function AffiliationsPage({
         applications={data.applications}
         affiliations={data.affiliations}
         sharedFields={[...SHARED_WITH_ORGANISATION]}
+        organisationTypeLabels={ORGANISATION_TYPE_LABELS}
         preselect={data.preselected}
       />
     </div>

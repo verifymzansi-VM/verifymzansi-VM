@@ -24,7 +24,7 @@ import {
 import { FoundationStaffCommandError } from "@/lib/foundation/staff-command";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 import { createLogger } from "@/lib/utils/logger";
-import { formatSaShortDate } from "@/lib/utils/format";
+import { formatSaLongDate } from "@/lib/utils/format";
 import {
   SOCIAL_AREA_LABELS,
   SOCIAL_PLATFORMS,
@@ -151,8 +151,8 @@ export default async function SocialSharingPage({
               path={markedPath.has(post.postId) ? markedPath.get(post.postId)! : post.publicPath}
             />,
             post.area ? SOCIAL_AREA_LABELS[post.area] : "—",
-            formatSaShortDate(post.sharedSince),
-            formatSaShortDate(post.withdrawnAt),
+            formatSaLongDate(post.sharedSince),
+            formatSaLongDate(post.withdrawnAt),
             <StillOn
               key="accounts"
               postId={post.postId}
@@ -259,7 +259,7 @@ function ShareCard({
             <PostName title={title} path={post.publicPath} touch />
           </h3>
           <p className="text-sm text-muted-foreground">
-            {SOCIAL_AREA_LABELS[post.area]} · Yes since {formatSaShortDate(post.sharedSince)}
+            {SOCIAL_AREA_LABELS[post.area]} · Yes since {formatSaLongDate(post.sharedSince)}
           </p>
           <p className="text-sm">
             {posted.length

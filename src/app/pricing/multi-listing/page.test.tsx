@@ -44,8 +44,12 @@ describe("the Multi-listing page (P4a)", () => {
     expect(text).toMatch(/up to 4 posts going live per slot per 30 days/);
     expect(text).not.toMatch(/Paid once|never renews|administrators|10 to 100|for 90 or 180 days/);
     // Ozow's maximum (the database setting), never the old R10,000.
-    expect(text).toMatch(/Up to 100 slots and R1.300 are paid online/);
-    expect(text).toMatch(/above Ozow's single-payment limit, by invoice/);
+    expect(text).toMatch(
+      /You can pay up to R1.300 online in one payment\. Above that, we send an invoice/
+    );
+    expect(text).toMatch(/or by invoice for a larger order/);
+    // Never two limits in one sentence: only one can apply.
+    expect(text).not.toMatch(/100 slots and/);
     expect(text).not.toMatch(/R10,000|above R10/);
   });
 });

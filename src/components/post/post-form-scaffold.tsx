@@ -583,7 +583,7 @@ export function PostEditActionBar({
         Cancel
       </Button>
       <p className="hidden flex-1 text-sm text-muted-foreground sm:block">
-        Changes are checked before they go live.
+        Changes are reviewed before they go live.
       </p>
       <Button
         type="submit"

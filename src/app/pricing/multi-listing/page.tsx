@@ -8,7 +8,6 @@ import { Footer } from "@/components/layout/footer";
 import { Header } from "@/components/layout/header";
 import { formatPlanPrice, RETAIL_OFFERS } from "@/lib/constants/pricing";
 import {
-  PACKAGE_MAX_ONLINE_SLOTS,
   PACKAGE_MIN_SLOTS,
   PACKAGE_POSTS_PER_SLOT_PER_30_DAYS,
   PACKAGE_SLOT_PRICE_CENTS_PER_30_DAYS,
@@ -25,7 +24,7 @@ export const metadata = {
 const STEPS = [
   {
     title: "Choose your slots and a term",
-    text: `Type how many posts you want live at once (from ${PACKAGE_MIN_SLOTS}) and pick 30, 90 or 180 days. Pay securely with Ozow; above Ozow's single-payment limit, by invoice.`,
+    text: `Type how many posts you want live at once (from ${PACKAGE_MIN_SLOTS}) and pick 30, 90 or 180 days. Pay securely with Ozow, or by invoice for a larger order.`,
   },
   {
     title: "Post as usual",
@@ -97,7 +96,7 @@ export default async function MultiListingPage() {
             Choose your package
           </h2>
           <p className="section-lede mb-6">
-            {`Prices are the total for the term. Up to ${PACKAGE_MAX_ONLINE_SLOTS} slots and ${onlineMaxCents === null ? "Ozow's single-payment limit" : formatPlanPrice(onlineMaxCents)} are paid online (larger orders by invoice at the same price). Only need 1 to 4 posts? Individual slots cost ${formatPlanPrice(RETAIL_OFFERS[0].priceCents)} each per 30 days.`}
+            {`Prices are the total for the term. You can pay up to ${onlineMaxCents === null ? "Ozow's single-payment limit" : formatPlanPrice(onlineMaxCents)} online in one payment. Above that, we send an invoice at the same price. Only need 1 to 4 posts? Individual slots cost ${formatPlanPrice(RETAIL_OFFERS[0].priceCents)} each per 30 days.`}
           </p>
           <MultiListingPlans onlineMaxCents={onlineMaxCents} />
         </section>

@@ -5,7 +5,7 @@ import {
   type ClosureCredit,
   type StaffErasure,
 } from "@/lib/foundation/account-closure";
-import { formatSaShortDate, formatZAR } from "@/lib/utils/format";
+import { formatSaLongDate, formatZARShort } from "@/lib/utils/format";
 import { DeletionActions } from "./deletion-actions";
 
 /** What an erasure waits for, in plain words (internal.account_erasure_hold). */
@@ -35,11 +35,11 @@ export function erasureLine(erasure: StaffErasure): string {
       return "The account is open. Erase it once the identity is verified and the request approved.";
     case "erased":
     case "removed":
-      return `Erased${erasure.erased_at ? ` on ${formatSaShortDate(erasure.erased_at)}` : ""}.`;
+      return `Erased${erasure.erased_at ? ` on ${formatSaLongDate(erasure.erased_at)}` : ""}.`;
     case "held":
-      return `Closed${erasure.closed_at ? ` on ${formatSaShortDate(erasure.closed_at)}` : ""}; the erasure waits for ${HOLD_WORDS[erasure.held_by ?? ""] ?? "a hold"}.`;
+      return `Closed${erasure.closed_at ? ` on ${formatSaLongDate(erasure.closed_at)}` : ""}; the erasure waits for ${HOLD_WORDS[erasure.held_by ?? ""] ?? "a hold"}.`;
     default:
-      return `Closed${erasure.closed_at ? ` on ${formatSaShortDate(erasure.closed_at)}` : ""}; erased on ${erasure.erase_after ? formatSaShortDate(erasure.erase_after) : "the day after 30 days"}.`;
+      return `Closed${erasure.closed_at ? ` on ${formatSaLongDate(erasure.closed_at)}` : ""}; erased on ${erasure.erase_after ? formatSaLongDate(erasure.erase_after) : "the day after 30 days"}.`;
   }
 }
 
@@ -50,20 +50,20 @@ function PaidTime({ credit }: { credit: Extract<ClosureCredit, { closed: true }>
     <div className="space-y-1 text-xs">
       <p className="text-muted-foreground">
         Unused whole days count from the end of the notice (
-        {formatSaShortDate(credit.notice_ends_on)}
+        {formatSaLongDate(credit.notice_ends_on)}
         ).
       </p>
       <ul className="space-y-1">
         {credit.lines.map((line) => (
           <li key={line.line_id}>
-            {line.plan ?? "Paid slot"}: ends {formatSaShortDate(line.ends_at)} · {line.unused_days}{" "}
-            unused days × {formatZAR(Math.round(line.daily_cents))} a day ={" "}
-            {formatZAR(line.credit_cents)}
-            {line.fee_cents > 0 && ` · less ${formatZAR(line.fee_cents)} fee`}
+            {line.plan ?? "Paid slot"}: ends {formatSaLongDate(line.ends_at)} · {line.unused_days}{" "}
+            unused days × {formatZARShort(Math.round(line.daily_cents))} a day ={" "}
+            {formatZARShort(line.credit_cents)}
+            {line.fee_cents > 0 && ` · less ${formatZARShort(line.fee_cents)} fee`}
           </li>
         ))}
       </ul>
-      <p className="font-medium">Suggested credit: {formatZAR(credit.suggested_cents)}</p>
+      <p className="font-medium">Suggested credit: {formatZARShort(credit.suggested_cents)}</p>
     </div>
   );
 }

@@ -40,7 +40,7 @@ export default async function ModerationVisitorPreviewPage({
   if (!item) notFound();
   return (
     <div className="space-y-4">
-      <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+      <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
         Staff preview: this is how visitors will see the post once it is approved. Contact buttons
         are off.
       </p>

@@ -27,6 +27,8 @@ import {
   unreadSections,
 } from "@/components/admin/home/attention";
 import { HomeBanner } from "@/components/admin/home/home-banner";
+import { greetingName } from "@/components/admin/home/greeting-name";
+import { readFoundationServerSession } from "@/lib/foundation/server-session";
 
 export const metadata = {
   title: "Admin",
@@ -40,6 +42,20 @@ const DESCRIPTIONS = {
   admin: "Platform health, the team, and everything waiting for a decision.",
 } as const;
 
+/** The first name to greet, from the same places as the member dashboard. The
+ * page still opens without it. */
+async function readGreetingName(accountName: unknown): Promise<string | null> {
+  const profile = await readFoundationServerSession()
+    .then(({ account }) => account.profile)
+    .catch(() => null);
+  return greetingName([
+    profile?.display_name,
+    profile?.legal_first_name,
+    profile?.public_name,
+    accountName,
+  ]);
+}
+
 export default async function AdminHomePage() {
   const staff = await requireStaff();
   const { user, role } = staff;
@@ -47,8 +63,7 @@ export default async function AdminHomePage() {
   // A reader whose authenticator code is too old is sent to confirm it, like the area pages.
   if (dashboard?.needs_reverify) redirect(staffVerifyHref("/staff/two-step?confirm=1", "/admin"));
   const hasSideColumn = role === "admin" || (dashboard !== null && "oversight" in dashboard);
-  const name = user.user_metadata?.display_name ?? user.user_metadata?.full_name;
-  const firstName = typeof name === "string" && name.trim() ? name.trim().split(/\s+/)[0] : null;
+  const firstName = await readGreetingName(user.user_metadata?.display_name);
 
   return (
     <div className="space-y-8">
@@ -166,11 +181,14 @@ export default async function AdminHomePage() {
 
           {/* Team and quality figures get their own row, keeping the columns above level. */}
           {role === "admin" && (
-            <div className="grid gap-6 md:grid-cols-2">
-              <TeamPanel
-                platform={dashboard.platform}
-                roleChanges={dashboard.decisions?.role_changes_pending}
-              />
+            <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+              {/* Same columns as the row above on wide screens. */}
+              <div className="min-w-0 xl:col-span-2">
+                <TeamPanel
+                  platform={dashboard.platform}
+                  roleChanges={dashboard.decisions?.role_changes_pending}
+                />
+              </div>
               {"oversight" in dashboard && <OversightPanel oversight={dashboard.oversight} />}
             </div>
           )}

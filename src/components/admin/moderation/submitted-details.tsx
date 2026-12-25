@@ -16,7 +16,7 @@ import {
 } from "@/lib/presentation/business-facts";
 import { buildListingFacts } from "@/lib/presentation/listing-facts";
 import { BUSINESS_CATEGORY_LABELS, type BusinessCategory } from "@/types/enums";
-import { formatZAR } from "@/lib/utils/format";
+import { formatZARShort } from "@/lib/utils/format";
 
 export type DetailRow = { label: string; value: string };
 
@@ -118,7 +118,7 @@ function submittedDetailRows(item: Item): DetailRow[] {
     const details = item.event_details ?? {};
     push("Starts", dateTime(item.start_date));
     push("Ends", dateTime(item.end_date));
-    push("Entry", item.price_cents ? `Paid from ${formatZAR(item.price_cents)}` : "Free");
+    push("Entry", item.price_cents ? `Paid from ${formatZARShort(item.price_cents)}` : "Free");
     const tiers = Array.isArray(details.ticket_tiers) ? details.ticket_tiers : [];
     push(
       "Ticket types",
@@ -127,7 +127,7 @@ function submittedDetailRows(item: Item): DetailRow[] {
           tier && typeof tier === "object"
             ? `${String((tier as { name?: unknown }).name ?? "")} ${
                 typeof (tier as { price_cents?: unknown }).price_cents === "number"
-                  ? formatZAR((tier as { price_cents: number }).price_cents)
+                  ? formatZARShort((tier as { price_cents: number }).price_cents)
                   : ""
               }`.trim()
             : ""

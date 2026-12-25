@@ -59,7 +59,7 @@ describe("the package checkout page (P4a)", () => {
       plans: [],
     } as never);
     render(await PackageCheckoutPage(params({})));
-    expect(screen.getByText("30/90/180 25x30 open")).toBeInTheDocument();
+    expect(screen.getByText("30/90/180 5x30 open")).toBeInTheDocument();
     expect(screen.getByText("plans none,none,none")).toBeInTheDocument();
     expect(screen.queryByText("offer unavailable")).not.toBeInTheDocument();
   });
@@ -83,10 +83,10 @@ describe("the package checkout page (P4a)", () => {
     expect(screen.getByText("30/90/180 50x90 open")).toBeInTheDocument();
   });
 
-  it("falls back to 25 slots for 30 days for a link outside the rules", async () => {
+  it("falls back to 5 slots for 30 days for a link outside the rules", async () => {
     vi.mocked(readFoundationSlotPackageOffer).mockResolvedValue(offer as never);
     render(await PackageCheckoutPage(params({ slots: "3", days: "60" })));
-    expect(screen.getByText("30/90/180 25x30 open")).toBeInTheDocument();
+    expect(screen.getByText("30/90/180 5x30 open")).toBeInTheDocument();
   });
 
   it.each([
@@ -96,14 +96,14 @@ describe("the package checkout page (P4a)", () => {
     vi.mocked(readFoundationSlotPackageOffer).mockResolvedValue(offer as never);
     vi.mocked(readFoundationMySlotPackage).mockResolvedValue(mine as never);
     render(await PackageCheckoutPage(params({})));
-    expect(screen.getByText(`30/90/180 25x30 ${block}`)).toBeInTheDocument();
+    expect(screen.getByText(`30/90/180 5x30 ${block}`)).toBeInTheDocument();
   });
 
   it("passes the member's unpaid Individual slot invoices (D6), and none when they cannot be read", async () => {
     vi.mocked(readFoundationSlotPackageOffer).mockResolvedValue(offer as never);
     vi.mocked(readMyUnpaidIndividualInvoices).mockResolvedValueOnce(["VM-2026-000187"]);
     render(await PackageCheckoutPage(params({})));
-    expect(screen.getByText("30/90/180 25x30 open unpaid VM-2026-000187")).toBeInTheDocument();
+    expect(screen.getByText("30/90/180 5x30 open unpaid VM-2026-000187")).toBeInTheDocument();
     vi.mocked(readMyUnpaidIndividualInvoices).mockRejectedValueOnce(new Error("unavailable"));
     render(await PackageCheckoutPage(params({ slots: "10" })));
     expect(screen.getByText("30/90/180 10x30 open")).toBeInTheDocument();
@@ -113,6 +113,6 @@ describe("the package checkout page (P4a)", () => {
     vi.mocked(readFoundationSlotPackageOffer).mockResolvedValue(offer as never);
     vi.mocked(readFoundationServerSession).mockRejectedValue(new Error("signed out"));
     render(await PackageCheckoutPage(params({})));
-    expect(screen.getByText("30/90/180 25x30 open")).toBeInTheDocument();
+    expect(screen.getByText("30/90/180 5x30 open")).toBeInTheDocument();
   });
 });

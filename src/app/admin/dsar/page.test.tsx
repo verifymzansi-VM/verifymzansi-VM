@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { staffGuard } from "@/test/staff-guard";
 import { FoundationStaffCommandError } from "@/lib/foundation/staff-command";
@@ -218,6 +218,30 @@ describe("AdminDSARPage", () => {
     ).toHaveAttribute("data-can-export", "false");
   });
 
+  it("shows the year of the deadline, and all of a long request on demand", async () => {
+    const description = `${"Please delete the records held about me. ".repeat(5)}Last line.`;
+    queue({
+      items: [
+        {
+          ...baseCase,
+          id: "ffffffff-0000-4000-8000-000000000006",
+          type: "access",
+          status: "submitted",
+          identity_verified: false,
+          description,
+          due_by: "2099-03-15T10:00:00.000Z",
+          effective_due_at: "2099-03-15T10:00:00.000Z",
+        },
+      ],
+    });
+    render(await AdminDSARPage({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByText(/15 March 2099/)).toBeInTheDocument();
+    const text = screen.getByText(/Last line\./);
+    expect(text).toHaveClass("line-clamp-2");
+    fireEvent.click(screen.getByRole("button", { name: "Show the full request" }));
+    expect(text).not.toHaveClass("line-clamp-2");
+  });
+
   it.each(["overdue", "due_soon", "mine", "closed"])("reads the %s view", async (view) => {
     queue({ items: [] });
 
@@ -269,6 +293,7 @@ describe("AdminDSARPage", () => {
     render(await AdminDSARPage({ searchParams: Promise.resolve({}) }));
 
     expect(screen.getByRole("alert")).toHaveTextContent("could not be loaded");
+    expect(screen.getByRole("heading", { level: 1, name: "Data requests" })).toBeInTheDocument();
   });
 
   it("sends staff to the two-step check when the database asks for it", async () => {
@@ -279,6 +304,8 @@ describe("AdminDSARPage", () => {
     await expect(
       AdminDSARPage({ searchParams: Promise.resolve({ view: "mine", page: "2" }) })
     ).rejects.toThrow("NEXT_REDIRECT");
-    expect(redirectMock).toHaveBeenCalledWith(expect.stringMatching(/^\/staff\/two-step/));
+    expect(redirectMock).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/staff\/two-step\?confirm=1&/)
+    );
   });
 });

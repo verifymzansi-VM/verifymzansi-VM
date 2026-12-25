@@ -21,8 +21,9 @@ describe("PostAccountButton", () => {
         emptySlots={15}
       />
     );
-    const link = screen.getByRole("link", { name: "Post from Xpresso" });
+    const link = screen.getByRole("link", { name: "New tourism post from Xpresso" });
     expect(link).toHaveAttribute("href", href);
+    expect(link).toHaveTextContent("New tourism post");
     expect(screen.queryByText(/Pay for/)).not.toBeInTheDocument();
   });
 
@@ -36,7 +37,7 @@ describe("PostAccountButton", () => {
         emptySlots={0}
       />
     );
-    fireEvent.click(screen.getByRole("button", { name: "Post from Xpresso" }));
+    fireEvent.click(screen.getByRole("button", { name: "New tourism post from Xpresso" }));
     expect(screen.getByText("No empty slot for Tourism & Events")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Post a free event" })).toHaveAttribute(
       "href",

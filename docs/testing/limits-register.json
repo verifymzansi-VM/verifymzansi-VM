@@ -18399,6 +18399,11 @@
       "reason": "display page size, not an enforced limit"
     },
     {
+      "file": "src/app/admin/governance/escalations/page.tsx",
+      "contains": "const LIST_SIZE = 50;",
+      "reason": "display page size; the page says when only the newest 50 are listed"
+    },
+    {
       "file": "src/app/admin/governance/roles/page.tsx",
       "contains": "const STAFF_PAGE_SIZE = 50;",
       "reason": "display page size, not an enforced limit"

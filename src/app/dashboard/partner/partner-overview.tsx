@@ -28,6 +28,12 @@ const STATUS_TEXT: Record<string, string> = {
   REVERSED: "Reversed",
 };
 
+const PARTNER_STATUS_TEXT: Record<string, string> = {
+  pending: "Not switched on yet",
+  active: "Active",
+  suspended: "Suspended",
+};
+
 /** The partner page (frontend ledger groups 80 and 979). */
 export function PartnerOverview({
   partner,
@@ -48,7 +54,7 @@ export function PartnerOverview({
       <PageHeader
         title="Partner programme"
         description="Earn commission when businesses you introduce pay for VerifyMzansi plans."
-        breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Partner" }]}
+        breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Partner programme" }]}
       />
 
       {partner.agreementAcceptedAt ? null : <PartnerAgreementCard />}
@@ -90,7 +96,7 @@ export function PartnerOverview({
                 Share
               </CardTitle>
               <Badge variant={partner.status === "active" ? "default" : "secondary"}>
-                {partner.status}
+                {PARTNER_STATUS_TEXT[partner.status] ?? "Not active"}
               </Badge>
             </div>
           </CardHeader>
@@ -211,7 +217,7 @@ function Payouts({ payouts }: { payouts: PartnerDashboard["payouts"] }) {
           {payouts.map((payout) => (
             <li
               key={payout.id}
-              className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm"
+              className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 text-sm"
             >
               <span className="font-semibold">{formatPlanPrice(payout.amountCents)}</span>
               <span className="text-muted-foreground">
@@ -237,7 +243,7 @@ function RecentCommission({ recent }: { recent: PartnerDashboard["recent"] }) {
           {recent.map((row) => (
             <li
               key={row.id}
-              className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm"
+              className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 text-sm"
             >
               <span className="font-semibold">{formatPlanPrice(row.amountCents)}</span>
               <span className="text-muted-foreground">

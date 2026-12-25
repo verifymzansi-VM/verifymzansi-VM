@@ -33,9 +33,7 @@ function AuditRecord({
           <span className="text-xs font-semibold text-muted-foreground">{countLabel}</span>
         )}
         {entry.target_type && (
-          <Badge variant="secondary" className="text-[10px]">
-            {auditTargetTypeLabel(entry.target_type)}
-          </Badge>
+          <Badge variant="secondary">{auditTargetTypeLabel(entry.target_type)}</Badge>
         )}
       </div>
       {entry.target_id && (

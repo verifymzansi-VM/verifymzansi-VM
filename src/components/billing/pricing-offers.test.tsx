@@ -59,7 +59,7 @@ describe("PricingOffers", () => {
     expect(container.textContent).not.toMatch(/Where will you post|renews automatically/);
   });
 
-  it("links each term to the section-free Individual slot checkout, the 90-day term highlighted", () => {
+  it("links each term to the section-free Individual slot checkout, no term standing out", () => {
     render(<PricingOffers offers={offers} onSale />);
 
     for (const [tier, days, price] of [
@@ -78,11 +78,8 @@ describe("PricingOffers", () => {
     expect(
       within(screen.getByTestId("retail-offer-quarter")).getByText("R69 per 30 days")
     ).toBeVisible();
-    // The owner's billing card look: only the 90-day card is highlighted and filled.
-    const quarter = screen.getByTestId("retail-offer-quarter");
-    expect(quarter.className).toMatch(/ring-4/);
-    expect(within(quarter).getByRole("link").className).toMatch(/bg-brand-green-600/);
-    for (const tier of ["month", "half_year"] as const) {
+    // The price per 30 days is the same, so no term is highlighted.
+    for (const tier of ["month", "quarter", "half_year"] as const) {
       const card = screen.getByTestId(`retail-offer-${tier}`);
       expect(card.className).not.toMatch(/ring-4/);
       expect(within(card).getByRole("link").className).toMatch(/border-input/);

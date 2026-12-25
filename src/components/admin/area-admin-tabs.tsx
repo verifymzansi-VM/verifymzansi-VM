@@ -82,16 +82,16 @@ export function AreaAdminTabs({
           Verification
           {(overviewStats.pendingVerificationCount > 0 ||
             overviewStats.pendingContentCount > 0) && (
-            <span className="ml-1 inline-flex items-center justify-center w-5 h-5 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold">
+            <span className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1.5 text-xs font-bold text-destructive-foreground">
               {overviewStats.pendingVerificationCount + overviewStats.pendingContentCount}
             </span>
           )}
         </TabsTrigger>
         <TabsTrigger value="flagging" className="gap-1.5">
           <Flag className="h-4 w-4" />
-          Flagging
+          Reports
           {overviewStats.pendingFlagCount > 0 && (
-            <span className="ml-1 inline-flex items-center justify-center w-5 h-5 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold">
+            <span className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1.5 text-xs font-bold text-destructive-foreground">
               {overviewStats.pendingFlagCount}
             </span>
           )}
@@ -112,12 +112,12 @@ export function AreaAdminTabs({
           stats={[
             {
               icon: FileCheck,
-              label: "Pending Verification",
+              label: "Pending verification",
               value: overviewStats.pendingVerificationCount,
             },
             {
               icon: Flag,
-              label: "Pending Flags",
+              label: "Pending reports",
               value: overviewStats.pendingFlagCount,
             },
             {
@@ -129,12 +129,12 @@ export function AreaAdminTabs({
             },
             {
               icon: Clock,
-              label: "Pending Content",
+              label: "Pending content",
               value: overviewStats.pendingContentCount,
             },
             {
               icon: Shield,
-              label: "Actions Today",
+              label: "Actions today",
               value: totalActionsToday,
             },
           ]}
@@ -144,7 +144,7 @@ export function AreaAdminTabs({
         {totalActionsToday > 0 && (
           <Card>
             <CardContent className="pt-6">
-              <h3 className="text-sm font-semibold mb-3">Actions Today Breakdown</h3>
+              <h2 className="text-sm font-semibold mb-3">Actions today by type</h2>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                 {Object.entries(overviewStats.actionsToday).map(([action, count]) => (
                   <div key={action} className="text-center p-2 rounded-md bg-muted">
@@ -160,7 +160,7 @@ export function AreaAdminTabs({
         {/* Recent Activity */}
         <Card>
           <CardContent className="pt-6">
-            <h3 className="text-sm font-semibold mb-4">Recent Activity — {areaLabel}</h3>
+            <h2 className="text-sm font-semibold mb-4">Recent activity: {areaLabel}</h2>
             <ActivityFeed
               entries={activityEntries}
               emptyMessage={`No recent activity for ${areaLabel}.`}
@@ -173,24 +173,24 @@ export function AreaAdminTabs({
       <TabsContent value="verification" className="space-y-6">
         {/* KYC Queue — Global (D-021) */}
         <div>
-          <h3 className="text-sm font-semibold mb-4">
-            Account KYC Queue{" "}
-            <span className="text-xs text-muted-foreground font-normal">(Global — all areas)</span>
-          </h3>
+          <h2 className="text-sm font-semibold mb-4">
+            Accounts to verify{" "}
+            <span className="text-xs text-muted-foreground font-normal">(all areas)</span>
+          </h2>
           <KycQueueClient initialGroups={pendingVerifications} />
         </div>
 
         {/* Content Publish Queue — Area-scoped */}
         <div>
-          <h3 className="text-sm font-semibold mb-4">
-            Content Publish Queue{" "}
+          <h2 className="text-sm font-semibold mb-4">
+            Posts to review{" "}
             <span className="text-xs text-muted-foreground font-normal">({areaLabel} only)</span>
-          </h3>
+          </h2>
           <ModerationQueueClient items={pendingContent} />
         </div>
       </TabsContent>
 
-      {/* Flagging Tab */}
+      {/* Reports Tab */}
       <TabsContent value="flagging" className="space-y-3">
         {reports.length > 0 && (
           <QueueToolbar {...reportFilter.toolbarProps} placeholder="Search by category or text" />

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Ban, CheckCircle2, FileText, Gavel, RotateCcw, Scale, UserCog } from "lucide-react";
-import { formatRelativeTime, formatSaShortDate } from "@/lib/utils/format";
+import { formatRelativeTime, formatSaLongDate } from "@/lib/utils/format";
 import type { StaffDashboard } from "@/lib/services/staff-dashboard";
 import { expiryJobStale } from "./attention";
 import { formatCount, MetricList, OldestLine, SectionHeading, StatCard } from "./home-cards";
@@ -57,6 +57,8 @@ export function DecisionsPanel({
     decisions && decisions.escalated !== null
       ? decisions.escalated + (decisions.pending_approval ?? 0)
       : null;
+  // The overdue view only when something is overdue; otherwise every open request.
+  const dataRequestsHref = dsar && dsar.overdue === 0 ? "/admin/dsar" : "/admin/dsar?view=overdue";
   const cards: DecisionCard[] = [
     {
       label: "Escalations",
@@ -101,7 +103,7 @@ export function DecisionsPanel({
     },
     {
       label: "Data requests",
-      href: "/admin/dsar?view=overdue",
+      href: dataRequestsHref,
       // Open requests keep the card, so their deadlines stay in view.
       value: dsar && dsar.overdue + dsar.open,
       card: (
@@ -109,7 +111,7 @@ export function DecisionsPanel({
           label="Data requests overdue"
           icon={FileText}
           value={dsar?.overdue}
-          href="/admin/dsar?view=overdue"
+          href={dataRequestsHref}
           urgent
           detail={
             dsar && (
@@ -118,7 +120,7 @@ export function DecisionsPanel({
                 {dsar.unassigned !== undefined &&
                   dsar.unassigned > 0 &&
                   ` · ${formatCount(dsar.unassigned)} unassigned`}
-                {dsar.next_due_at && <p>Next deadline {formatSaShortDate(dsar.next_due_at)}</p>}
+                {dsar.next_due_at && <p>Next deadline {formatSaLongDate(dsar.next_due_at)}</p>}
               </>
             )
           }
@@ -156,7 +158,6 @@ export function DecisionsPanel({
         />
       ),
     },
-    // Retried from Operations health.
     // Only when the live backend reports it (no read for it yet).
     ...(decisions?.failed_executions !== undefined
       ? [
@@ -171,7 +172,7 @@ export function DecisionsPanel({
                 value={decisions?.failed_executions}
                 href="/admin/operations"
                 urgent
-                detail="Approved, but the change did not finish. Retry it from Operations health."
+                detail="Approved, but the change did not finish. See Operations health."
               />
             ),
           },

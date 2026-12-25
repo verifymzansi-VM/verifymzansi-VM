@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { FileSearch, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -55,6 +55,11 @@ export function AuthorityRequestForm() {
   const words = confirmationWords(requestType);
   const invalid = (id: string) => error?.field === id;
 
+  // Take the person to the field the message is about.
+  useEffect(() => {
+    if (error?.field) document.getElementById(error.field)?.focus();
+  }, [error]);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -104,6 +109,14 @@ export function AuthorityRequestForm() {
   const describedBy = (id: string, hint?: string) =>
     [hint, invalid(id) ? "authority-error" : null].filter(Boolean).join(" ") || undefined;
 
+  /** The message sits beside its field; one about no field shows above the button. */
+  const errorFor = (id: string | null) =>
+    error && error.field === id ? (
+      <p id="authority-error" role="alert" className="text-sm text-destructive">
+        {error.message}
+      </p>
+    ) : null;
+
   return (
     <Card className="max-w-4xl p-4 sm:p-6">
       <form onSubmit={submit} className="space-y-6" noValidate>
@@ -118,6 +131,7 @@ export function AuthorityRequestForm() {
                 value={requestType}
                 onChange={(e) => setRequestType(e.target.value as RequestType)}
                 aria-invalid={invalid("authority-type") || undefined}
+                aria-describedby={describedBy("authority-type")}
               >
                 {REQUEST_TYPES.map((type) => (
                   <option key={type.value} value={type.value}>
@@ -125,6 +139,7 @@ export function AuthorityRequestForm() {
                   </option>
                 ))}
               </select>
+              {errorFor("authority-type")}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="authority-reference">{words.reference}</Label>
@@ -139,6 +154,7 @@ export function AuthorityRequestForm() {
                 aria-invalid={invalid("authority-reference") || undefined}
                 aria-describedby={describedBy("authority-reference")}
               />
+              {errorFor("authority-reference")}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="authority-issued-by">{words.issuedBy}</Label>
@@ -153,6 +169,7 @@ export function AuthorityRequestForm() {
                 aria-invalid={invalid("authority-issued-by") || undefined}
                 aria-describedby={describedBy("authority-issued-by")}
               />
+              {errorFor("authority-issued-by")}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="authority-confirmed-number">Official number you called</Label>
@@ -168,6 +185,7 @@ export function AuthorityRequestForm() {
                 aria-invalid={invalid("authority-confirmed-number") || undefined}
                 aria-describedby={describedBy("authority-confirmed-number", "authority-check-hint")}
               />
+              {errorFor("authority-confirmed-number")}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="authority-confirmed-by">Who confirmed it</Label>
@@ -182,6 +200,7 @@ export function AuthorityRequestForm() {
                 aria-invalid={invalid("authority-confirmed-by") || undefined}
                 aria-describedby={describedBy("authority-confirmed-by", "authority-check-hint")}
               />
+              {errorFor("authority-confirmed-by")}
             </div>
           </div>
           <p id="authority-check-hint" className="text-sm text-muted-foreground">
@@ -201,6 +220,7 @@ export function AuthorityRequestForm() {
               aria-invalid={invalid("authority-reason") || undefined}
               aria-describedby={describedBy("authority-reason")}
             />
+            {errorFor("authority-reason")}
           </div>
         </fieldset>
 
@@ -211,12 +231,14 @@ export function AuthorityRequestForm() {
               <Label htmlFor="authority-lookup-kind">Search by</Label>
               <select
                 id="authority-lookup-kind"
-                className={SELECT}
+                className={cn(SELECT, invalid("authority-lookup-kind") && "border-destructive")}
                 value={lookupKind}
                 onChange={(e) => {
                   setLookupKind(e.target.value as LookupKind);
                   setLookupValue("");
                 }}
+                aria-invalid={invalid("authority-lookup-kind") || undefined}
+                aria-describedby={describedBy("authority-lookup-kind")}
               >
                 {LOOKUP_KINDS.map((item) => (
                   <option key={item.value} value={item.value}>
@@ -224,6 +246,7 @@ export function AuthorityRequestForm() {
                   </option>
                 ))}
               </select>
+              {errorFor("authority-lookup-kind")}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="authority-lookup-value">{kind.label}</Label>
@@ -241,6 +264,7 @@ export function AuthorityRequestForm() {
                 aria-invalid={invalid("authority-lookup-value") || undefined}
                 aria-describedby={describedBy("authority-lookup-value", "authority-lookup-hint")}
               />
+              {errorFor("authority-lookup-value")}
               <p id="authority-lookup-hint" className="text-sm text-muted-foreground">
                 Or the ID number, phone number or email address named in the request. Searching by
                 name is not allowed.
@@ -261,19 +285,17 @@ export function AuthorityRequestForm() {
               checked={attested}
               onChange={(e) => setAttested(e.target.checked)}
               aria-invalid={invalid("authority-attested") || undefined}
+              aria-describedby={describedBy("authority-attested")}
             />
             <span>
               I checked this request on the official number above. It is genuine and names this
               person or this post. I will keep the original with the company records.
             </span>
           </label>
+          {errorFor("authority-attested")}
         </fieldset>
 
-        {error && (
-          <p id="authority-error" role="alert" className="text-sm text-destructive">
-            {error.message}
-          </p>
-        )}
+        {errorFor(null)}
 
         <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-muted-foreground">

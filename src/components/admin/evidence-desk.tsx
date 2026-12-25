@@ -25,6 +25,7 @@ import {
 import { EvidenceViewer } from "./evidence-viewer";
 import { EvidenceMetadataPanel } from "./evidence-metadata-panel";
 import { EvidenceDecisionControls } from "./evidence-decision-controls";
+import { kycStatusLabel, kycStepLabel } from "./kyc-review-constants";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import type { Artifact, EvidenceMetadata, EvidenceStep } from "./evidence-types";
 
@@ -41,15 +42,16 @@ const STEP_ICONS: Record<string, React.ReactNode> = {
 
 const RISK_COLORS: Record<string, string> = {
   critical: "bg-destructive/10 text-destructive border-destructive/30",
-  high: "bg-orange-100 text-orange-800 border-orange-200",
-  medium: "bg-yellow-100 text-yellow-800 border-yellow-200",
-  low: "bg-green-100 text-green-800 border-green-200",
+  high: "bg-orange-100 text-orange-800 border-orange-200 dark:bg-orange-950/40 dark:text-orange-200 dark:border-orange-800",
+  medium:
+    "bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-950/40 dark:text-yellow-200 dark:border-yellow-800",
+  low: "bg-green-100 text-green-800 border-green-200 dark:bg-green-950/40 dark:text-green-200 dark:border-green-800",
 };
 
 const SIGNAL_SEVERITY_COLORS: Record<string, string> = {
   block: "bg-destructive/10 text-destructive border-destructive/30",
-  warn: "bg-yellow-100 text-yellow-800 border-yellow-200",
-  info: "bg-green-100 text-green-800 border-green-200",
+  warn: "bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-950/40 dark:text-yellow-200 dark:border-yellow-800",
+  info: "bg-green-100 text-green-800 border-green-200 dark:bg-green-950/40 dark:text-green-200 dark:border-green-800",
 };
 
 function getLatestArtifactForStep(artifacts: Artifact[], stepType: string): Artifact | null {
@@ -284,13 +286,13 @@ export function EvidenceDeskClient({
             {accountProfile && (
               <Card className="border-border">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-medium">Account Profile</CardTitle>
+                  <CardTitle className="text-sm font-medium">Account profile</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-1 text-sm">
                   <p className="font-medium">{accountProfile.display_name}</p>
                   <div className="flex items-center gap-2">
                     <Badge variant="outline" className="text-xs">
-                      {verificationStatus}
+                      {verificationStatus ? kycStatusLabel(verificationStatus) : "Status unknown"}
                     </Badge>
                     {accountProfile.location_province && (
                       <span className="text-xs text-muted-foreground">
@@ -305,7 +307,7 @@ export function EvidenceDeskClient({
             {/* Steps list */}
             <Card className="border-border">
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium">Verification Steps</CardTitle>
+                <CardTitle className="text-sm font-medium">Verification steps</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
                 {metadata.steps.length === 0 ? (
@@ -331,9 +333,9 @@ export function EvidenceDeskClient({
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-2 font-medium capitalize">
+                        <span className="flex items-center gap-2 font-medium">
                           {STEP_ICONS[s.step_type] ?? <Eye className="h-4 w-4" />}
-                          {s.step_type.replace("_", " ")}
+                          {kycStepLabel(s.step_type)}
                         </span>
                         <Badge
                           variant="outline"
@@ -342,16 +344,16 @@ export function EvidenceDeskClient({
                               ? "border-brand-green/40 text-brand-green"
                               : s.status === "rejected"
                                 ? "border-destructive/40 text-destructive"
-                                : "border-amber-400/40 text-amber-600"
+                                : "border-amber-400/40 text-amber-700 dark:text-amber-300"
                           }`}
                         >
-                          {s.status}
+                          {kycStatusLabel(s.status)}
                         </Badge>
                       </div>
                       {s.risk_level && (
                         <div className="mt-1 flex items-center gap-2">
                           <span
-                            className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                            className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium capitalize ${
                               RISK_COLORS[s.risk_level] ?? ""
                             }`}
                           >
@@ -365,7 +367,9 @@ export function EvidenceDeskClient({
                         </div>
                       )}
                       {s.auto_status && (
-                        <p className="mt-1 text-xs text-muted-foreground">Auto: {s.auto_status}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Automatic check: {kycStatusLabel(s.auto_status)}
+                        </p>
                       )}
                     </button>
                   ))
@@ -394,12 +398,12 @@ export function EvidenceDeskClient({
                         <p className="font-medium capitalize">
                           {rs.signal_code.replace(/_/g, " ")}
                         </p>
-                        <Badge variant="outline" className="text-[10px] uppercase">
+                        <Badge variant="outline" className="uppercase">
                           {rs.severity}
                         </Badge>
                       </div>
                       {rs.value_json && Object.keys(rs.value_json).length > 0 && (
-                        <pre className="mt-1 max-h-24 overflow-auto rounded bg-muted p-1.5 text-[10px] break-all whitespace-pre-wrap text-muted-foreground dark:bg-muted">
+                        <pre className="mt-1 max-h-24 overflow-auto rounded bg-muted p-1.5 text-xs break-all whitespace-pre-wrap text-muted-foreground dark:bg-muted">
                           {JSON.stringify(rs.value_json, null, 2)}
                         </pre>
                       )}
@@ -450,7 +454,7 @@ export function EvidenceDeskClient({
                           className="gap-1 text-xs"
                         >
                           <FileText className="h-3 w-3" />
-                          {a.step_type.replace("_", " ")} — {a.artifact_kind}
+                          {kycStepLabel(a.step_type)}: {a.artifact_kind.replace(/_/g, " ")}
                         </Button>
                       ))}
                       {canCompare && (
@@ -464,7 +468,7 @@ export function EvidenceDeskClient({
                           className="gap-1 text-xs"
                         >
                           <Columns2 className="h-3 w-3" />
-                          Compare ID &amp; Selfie
+                          Compare ID &amp; selfie
                         </Button>
                       )}
                     </CardContent>

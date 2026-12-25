@@ -312,8 +312,8 @@ describe("KycQueueTable", () => {
 
   it("renders all grouped document chips under one user", () => {
     renderQueue();
-    expect(screen.getAllByText("ID Document").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Selfie Verification").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("ID document").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Selfie verification").length).toBeGreaterThan(0);
   });
 
   it("opens comparison before allowing an identity approval", async () => {
@@ -371,13 +371,13 @@ describe("KycQueueTable", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Approve ID" }));
 
     expect(screen.queryByTestId("comparison-viewer")).not.toBeInTheDocument();
-    expect(screen.getByText("Approve Verification Step")).toBeInTheDocument();
+    expect(screen.getByText("Approve verification step")).toBeInTheDocument();
     expect(
       screen.getByText(
         `Confirm that the ID number and name match the submitted details: ${SUBJECT_LABEL} Both step approvals are required; high-risk submissions need an independent second reviewer.`
       )
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Confirm Approve/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Confirm approval/ }));
 
     await waitFor(() => expect(onDecisionComplete).toHaveBeenCalled());
     const body = decideBody();
@@ -401,7 +401,7 @@ describe("KycQueueTable", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Approve ID" }));
     expect(screen.getByText(/This step has/)).toHaveTextContent("high risk");
 
-    fireEvent.click(screen.getByRole("button", { name: /Confirm Approve/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Confirm approval/ }));
     expect(
       await screen.findByText("Override reason code is required when approving high-risk steps.")
     ).toBeInTheDocument();
@@ -410,7 +410,7 @@ describe("KycQueueTable", () => {
     fireEvent.change(screen.getByTitle("Override reason code"), {
       target: { value: "supporting_evidence" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Confirm Approve/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Confirm approval/ }));
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
     const body = decideBody();
     expect(body).toMatchObject({
@@ -434,7 +434,7 @@ describe("KycQueueTable", () => {
     fireEvent.change(screen.getByLabelText(/Note to the member/), {
       target: { value: "The selfie does not match the ID portrait." },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Confirm Reject/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Confirm rejection/ }));
 
     await waitFor(() => expect(onDecisionComplete).toHaveBeenCalled());
     const body = decideBody();
@@ -458,7 +458,7 @@ describe("KycQueueTable", () => {
     fireEvent.click(screen.getAllByTitle("Reject")[0]);
     fireEvent.change(screen.getByTitle("Reason code"), { target: { value: "blurry_image" } });
     fireEvent.change(screen.getByLabelText(/Note to the member/), { target: { value: "   " } });
-    fireEvent.click(screen.getByRole("button", { name: /Confirm Reject/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Confirm rejection/ }));
     expect(
       await screen.findByText("Please write a note telling the member what to fix.")
     ).toBeInTheDocument();
@@ -467,7 +467,7 @@ describe("KycQueueTable", () => {
     fireEvent.change(screen.getByLabelText(/Note to the member/), {
       target: { value: "Please retake the photo without glare." },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Confirm Reject/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Confirm rejection/ }));
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
     expect(restoredDecisionInput.safeParse(decideBody()).success).toBe(true);
   });

@@ -37,6 +37,7 @@ import {
   usePendingPayment,
   type PendingPayment,
 } from "@/components/billing/pending-payment-actions";
+import { CheckoutActions } from "@/components/billing/checkout-actions";
 import { CheckoutTermsLinks, NoVatCharged } from "@/components/billing/checkout-terms-links";
 
 export interface CheckoutSummary {
@@ -426,7 +427,7 @@ export function CheckoutConfirm({
       {summary && expiry ? (
         // Desktop: price and pay on the left, the plan terms on the right, so the whole
         // review fits one screen. Phones stack them with the pay button pinned below.
-        <div className="grid w-full max-w-md rounded-3xl border border-border/70 bg-card elev-md lg:max-w-4xl lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:grid-rows-[auto_1fr]">
+        <div className="flex w-full max-w-md flex-col rounded-3xl border border-border/70 bg-card elev-md lg:grid lg:max-w-4xl lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:grid-rows-[auto_1fr]">
           <div className="p-5 pb-0 sm:p-7 sm:pb-0 lg:col-start-1 lg:row-start-1">
             <p className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-semibold text-foreground">
               <ReceiptText aria-hidden="true" className="h-3.5 w-3.5" />
@@ -626,61 +627,71 @@ export function CheckoutConfirm({
             </dl>
           </section>
 
-          <div className="sticky bottom-0 flex flex-col gap-3 rounded-b-3xl border-t border-border/60 bg-card/95 px-5 pb-4 pt-3 backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:px-7 sm:pb-7 sm:pt-5 sm:backdrop-blur-none lg:col-start-1 lg:row-start-2 lg:pt-6">
-            {errorBlock}
-            {slotBlock ? (
-              <SlotBlockNotice
-                block={slotBlock}
-                status={summary.slotStatus ?? null}
-                onlineMaxCents={summary.onlineMaxCents ?? null}
-                renewing={renewing !== null}
-                invoiceHref={invoiceHref ?? ""}
-              />
-            ) : term ? (
-              <div className="flex items-start gap-3 rounded-xl border border-border/80 bg-muted/40 p-3.5">
-                <input
-                  type="checkbox"
-                  id="cooling-off-consent"
-                  checked={consent}
-                  onChange={(event) => setConsent(event.target.checked)}
-                  className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded border-input accent-brand-green-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:accent-brand-green-400"
-                />
-                <label
-                  htmlFor="cooling-off-consent"
-                  className="cursor-pointer text-sm leading-6 text-foreground"
-                >
-                  {consentText}{" "}
-                  {renewing ? (
-                    <>
-                      <a
-                        href={RENEWAL_CANCEL_HREF}
-                        className="font-medium text-link underline underline-offset-2"
-                      >
-                        Ask to cancel
-                      </a>
-                      {" · "}
-                    </>
-                  ) : null}
-                  <CheckoutTermsLinks />
-                </label>
-              </div>
-            ) : null}
-            {pendingPayment &&
-            typeof pendingPayment.slots === "number" &&
-            typeof pendingPayment.amountCents === "number" ? (
-              <p data-testid="unpaid-order" className="text-sm font-medium text-foreground">
-                {`${pendingPayment.renewal ? "Unpaid renewal" : "Unpaid order"}: ${pendingPayment.slots} ${pendingPayment.slots === 1 ? "slot" : "slots"}, ${formatPlanPrice(pendingPayment.amountCents)}`}
-              </p>
-            ) : null}
-            {pendingPayment ? (
-              <PendingPaymentActions
-                pendingPayment={pendingPayment}
-                cancelling={cancelling}
-                onCancel={cancelPending}
-              />
-            ) : null}
-            <div className="flex flex-col gap-1 sm:gap-2">
-              {slotBlock === "online_max" && !renewing ? null : (
+          <CheckoutActions
+            notes={
+              <>
+                {slotBlock ? (
+                  <SlotBlockNotice
+                    block={slotBlock}
+                    status={summary.slotStatus ?? null}
+                    onlineMaxCents={summary.onlineMaxCents ?? null}
+                    renewing={renewing !== null}
+                    invoiceHref={invoiceHref ?? ""}
+                  />
+                ) : term ? (
+                  <div className="flex items-start gap-3 rounded-xl border border-border/80 bg-muted/40 p-3.5">
+                    <input
+                      type="checkbox"
+                      id="cooling-off-consent"
+                      checked={consent}
+                      onChange={(event) => setConsent(event.target.checked)}
+                      className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded border-input accent-brand-green-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:accent-brand-green-400"
+                    />
+                    <label
+                      htmlFor="cooling-off-consent"
+                      className="cursor-pointer text-sm leading-6 text-foreground"
+                    >
+                      {consentText}{" "}
+                      {renewing ? (
+                        <>
+                          <a
+                            href={RENEWAL_CANCEL_HREF}
+                            className="font-medium text-link underline underline-offset-2"
+                          >
+                            Ask to cancel
+                          </a>
+                          {" · "}
+                        </>
+                      ) : null}
+                      <CheckoutTermsLinks />
+                    </label>
+                  </div>
+                ) : null}
+                {pendingPayment &&
+                typeof pendingPayment.slots === "number" &&
+                typeof pendingPayment.amountCents === "number" ? (
+                  <p data-testid="unpaid-order" className="text-sm font-medium text-foreground">
+                    {`${pendingPayment.renewal ? "Unpaid renewal" : "Unpaid order"}: ${pendingPayment.slots} ${pendingPayment.slots === 1 ? "slot" : "slots"}, ${formatPlanPrice(pendingPayment.amountCents)}`}
+                  </p>
+                ) : null}
+                {pendingPayment ? (
+                  <PendingPaymentActions
+                    pendingPayment={pendingPayment}
+                    cancelling={cancelling}
+                    onCancel={cancelPending}
+                  />
+                ) : null}
+              </>
+            }
+            error={errorBlock}
+            missingConsentId={
+              term && !consent && !slotBlock && slots > 0 && state === "idle"
+                ? "cooling-off-consent"
+                : null
+            }
+            pinned={slotBlock === null && slots > 0}
+            action={
+              slotBlock === "online_max" && !renewing ? null : (
                 <Button
                   variant="trust-verified"
                   size="lg"
@@ -707,7 +718,10 @@ export function CheckoutConfirm({
                     </>
                   )}
                 </Button>
-              )}
+              )
+            }
+          >
+            <div className="flex flex-col gap-1 sm:gap-2">
               {invoiceHref && slotBlock === null ? <InvoiceOption href={invoiceHref} /> : null}
               <Button asChild variant="ghost" className="h-11 rounded-full">
                 <Link href={backHref}>{backLabel}</Link>
@@ -727,7 +741,7 @@ export function CheckoutConfirm({
                   : "Posts go live once payment is confirmed and they pass review."}
               </li>
             </ul>
-          </div>
+          </CheckoutActions>
         </div>
       ) : (
         <div className="flex w-full max-w-md flex-col gap-4 rounded-3xl border border-border/70 bg-card p-5 elev-md sm:p-7">

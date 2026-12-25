@@ -28,7 +28,7 @@ describe("emailHistoryDetail", () => {
 
   it("falls back to a readable kind when the database sends no details", () => {
     expect(emailHistoryDetail({ template: "business_check_update" })).toEqual({
-      title: "Business check update",
+      title: "Update about a business or badge review",
     });
     expect(emailHistoryDetail({ template: "slot_renewal_reminder" })).toEqual({
       title: "Slot renewal reminder",

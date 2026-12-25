@@ -14,7 +14,7 @@ import {
 import { FoundationStaffCommandError } from "@/lib/foundation/staff-command";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 import { createLogger } from "@/lib/utils/logger";
-import { formatSaShortDate, formatZAR } from "@/lib/utils/format";
+import { formatSaLongDate, formatZARShort } from "@/lib/utils/format";
 
 export const metadata = {
   title: "Packages — Admin",
@@ -36,7 +36,7 @@ const CATEGORIES: Record<string, string> = {
   slot_package_renewal: "Renewal",
 };
 
-const date = (value: string | null) => (value ? formatSaShortDate(value) : "—");
+const date = (value: string | null) => (value ? formatSaLongDate(value) : "—");
 
 /**
  * Packages (plan B4, part 5; items 26 and 1): every Multi-listing package,
@@ -46,12 +46,15 @@ const date = (value: string | null) => (value ? formatSaShortDate(value) : "—"
 export default async function StaffPackagesPage() {
   await requireStaff("payments:view");
   let packages: StaffPackage[];
-  let moves: PackageMoveFailure[] = [];
+  let moves: PackageMoveFailure[] | null = null;
   try {
     const { api } = await readFoundationServerSession();
     [packages, moves] = await Promise.all([
       readStaffPackages(api),
-      readStaffPackageMoveFailures(api).catch(() => []),
+      readStaffPackageMoveFailures(api).catch((error: unknown) => {
+        createLogger("StaffPackagesPage").warn("Package moves unavailable", { error });
+        return null;
+      }),
     ]);
   } catch (error) {
     if (error instanceof FoundationStaffCommandError && error.mfaRequired)
@@ -69,7 +72,13 @@ export default async function StaffPackagesPage() {
   return (
     <div className="space-y-6">
       <Header />
-      <PackageMoveAttention failures={moves} />
+      {moves ? (
+        <PackageMoveAttention failures={moves} />
+      ) : (
+        <p role="alert" className="text-sm text-destructive">
+          Package moves could not be loaded. Reload the page.
+        </p>
+      )}
       {packages.length === 0 ? (
         <p className="text-sm text-muted-foreground">No Multi-listing packages yet.</p>
       ) : (
@@ -143,9 +152,9 @@ function PackageCard({ item }: { item: StaffPackage }) {
                 </td>
                 <td className="py-2 font-mono text-xs">{line.merchant_reference}</td>
                 <td className="py-2">{line.slots}</td>
-                <td className="py-2">{formatZAR(Number(line.amount_cents))}</td>
+                <td className="py-2">{formatZARShort(Number(line.amount_cents))}</td>
                 <td className="py-2">
-                  {line.payment_status}
+                  {line.payment_status === "complete" ? "paid" : line.payment_status}
                   {line.paid_at ? ` ${date(line.paid_at)}` : ""}
                 </td>
                 <td className="py-2">{line.grant_status.replace(/_/g, " ")}</td>

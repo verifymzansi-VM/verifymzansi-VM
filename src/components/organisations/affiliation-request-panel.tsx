@@ -71,18 +71,23 @@ export function AffiliationRequestPanel({
   applications,
   affiliations,
   sharedFields,
+  organisationTypeLabels = {},
   preselect,
 }: {
   businesses: Array<{ id: string; name: string; status: string }>;
   applications: MemberApplication[];
   affiliations: MemberAffiliation[];
   sharedFields: string[];
+  /** Words for each organisation type, e.g. "Chamber of commerce". */
+  organisationTypeLabels?: Record<string, string>;
   /** Programme chosen from its public page ("Apply to join this programme"). */
   preselect?: { slug: string; name: string } | null;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState(preselect?.name ?? "");
   const [results, setResults] = useState<SearchResult[]>([]);
+  const [search, setSearch] = useState<"loading" | "ready" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<SearchResult | null>(null);
   const [businessId, setBusinessId] = useState(businesses[0]?.id ?? "");
   const [consent, setConsent] = useState(false);
@@ -96,20 +101,30 @@ export function AffiliationRequestPanel({
       fetch(`/api/organisations/search?q=${encodeURIComponent(query)}`, {
         signal: controller.signal,
       })
-        .then((res) => (res.ok ? res.json() : { organisations: [] }))
+        .then((res) => {
+          if (!res.ok) throw new Error("Organisation search failed");
+          return res.json();
+        })
         .then((data: { organisations?: SearchResult[] }) => {
           const found = data.organisations ?? [];
+          if (controller.signal.aborted) return;
           setResults(found);
+          setSearch("ready");
           const match = preselect ? found.find((org) => org.slug === preselect.slug) : undefined;
           if (match) setSelected((current) => current ?? match);
         })
-        .catch(() => undefined);
+        .catch(() => {
+          // A newer search replaced this one: its own answer decides what shows.
+          if (controller.signal.aborted) return;
+          setResults([]);
+          setSearch("error");
+        });
     }, 250);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, preselect]);
+  }, [query, preselect, attempt]);
 
   const businessName = (id: string | null) =>
     businesses.find((b) => b.id === id)?.name ?? "Business";
@@ -118,7 +133,7 @@ export function AffiliationRequestPanel({
 
   if (businesses.length === 0) {
     return (
-      <section className="rounded-xl border p-5 text-sm">
+      <section className="rounded-xl border bg-card p-5 text-sm">
         <p>Post first (in any section), then send a request from that post.</p>
         <Button asChild className="mt-3 h-11">
           <Link href="/post/create">Create a post</Link>
@@ -147,7 +162,7 @@ export function AffiliationRequestPanel({
           <h2 className="text-base font-semibold">Ended affiliations</h2>
           <ul className="grid gap-3 sm:grid-cols-2">
             {ended.map((row) => (
-              <li key={row.id} className="rounded-xl border p-3 text-sm">
+              <li key={row.id} className="rounded-xl border bg-card p-3 text-sm">
                 <p className="font-medium">{row.organisations?.name}</p>
                 <p className="text-muted-foreground">
                   Ended {row.revoked_at ? date.format(new Date(row.revoked_at)) : ""}
@@ -159,43 +174,68 @@ export function AffiliationRequestPanel({
         </section>
       ) : null}
 
-      <section className="space-y-4 rounded-xl border p-4 sm:p-5">
+      <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
         <h2 className="text-base font-semibold">Request organisation affiliation</h2>
         <label className="block text-sm">
           Find an organisation or programme
           <input
             type="search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setSearch("loading");
+            }}
             placeholder="e.g. municipality, chamber, tourism association"
             className={field}
           />
         </label>
-        <ul className="grid gap-2 sm:grid-cols-2" aria-label="Organisations">
-          {results.map((org) => (
-            <li key={org.id}>
-              <button
-                type="button"
-                onClick={() => setSelected(org)}
-                aria-pressed={selected?.id === org.id}
-                className={`w-full rounded-lg border p-3 text-left text-sm transition-colors ${
-                  selected?.id === org.id
-                    ? "border-brand-green bg-brand-green/5"
-                    : "hover:bg-muted/50"
-                }`}
-              >
-                <span className="block font-medium">{org.name}</span>
-                <span className="block text-xs text-muted-foreground">
-                  {org.organisation_type.replace(/_/g, " ")}
-                  {org.service_area ? ` · ${org.service_area}` : ""}
-                </span>
-              </button>
-            </li>
-          ))}
-          {results.length === 0 ? (
-            <li className="text-sm text-muted-foreground">No participating organisations found.</li>
-          ) : null}
-        </ul>
+        {results.length > 0 ? (
+          <ul className="grid gap-2 sm:grid-cols-2" aria-label="Organisations">
+            {results.map((org) => (
+              <li key={org.id}>
+                <button
+                  type="button"
+                  onClick={() => setSelected(org)}
+                  aria-pressed={selected?.id === org.id}
+                  className={`w-full rounded-lg border p-3 text-left text-sm transition-colors ${
+                    selected?.id === org.id
+                      ? "border-brand-green bg-brand-green/5"
+                      : "hover:bg-muted/50"
+                  }`}
+                >
+                  <span className="block font-medium">{org.name}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {organisationTypeLabels[org.organisation_type] ?? "Organisation"}
+                    {org.service_area ? ` · ${org.service_area}` : ""}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : search === "error" ? (
+          <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+            <p>We couldn&apos;t load the organisations. Check your connection and try again.</p>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11"
+              onClick={() => {
+                setSearch("loading");
+                setAttempt((current) => current + 1);
+              }}
+            >
+              Try again
+            </Button>
+          </div>
+        ) : (
+          <p role="status" className="text-sm text-muted-foreground">
+            {search === "loading"
+              ? "Loading organisations…"
+              : query.trim()
+                ? `No organisations accepting requests match "${query.trim()}".`
+                : "No organisations are accepting requests yet."}
+          </p>
+        )}
 
         {selected ? (
           <form
@@ -366,7 +406,7 @@ function ApplicationItem({ app, businessName }: { app: MemberApplication; busine
   }
 
   return (
-    <li className="space-y-2 rounded-xl border p-3 text-sm">
+    <li className="space-y-2 rounded-xl border bg-card p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <p className="font-medium">{app.organisations?.name ?? "Organisation"}</p>
         <Badge variant={app.status === "approved" ? "default" : "outline"}>
@@ -434,7 +474,7 @@ function AffiliationItem({ row }: { row: MemberAffiliation }) {
     else router.refresh();
   }
   return (
-    <li className="space-y-2 rounded-xl border p-3 text-sm">
+    <li className="space-y-2 rounded-xl border bg-card p-3 text-sm">
       <p className="font-medium">{row.organisations?.name}</p>
       <p className="text-muted-foreground">
         {row.label ?? row.organisations?.affiliation_wording} · since{" "}

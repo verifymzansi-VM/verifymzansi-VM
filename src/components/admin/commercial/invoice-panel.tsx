@@ -9,6 +9,7 @@ import {
   AdminCard,
   ReasonField,
   SubmitButton,
+  askReason,
   readForm,
   useCommercialAction,
 } from "./commercial-action";
@@ -200,12 +201,10 @@ export function InvoicePanel({
                     className="h-10"
                     disabled={busy}
                     onClick={() => {
-                      const reason = window
-                        .prompt(
-                          `Void invoice ${invoice.invoice_number}? It keeps its number and can never be paid. Reason (audited, at least 5 characters):`
-                        )
-                        ?.trim();
-                      if (reason && reason.length >= 5)
+                      const reason = askReason(
+                        `Void invoice ${invoice.invoice_number}? It keeps its number and can never be paid. Reason (audited, at least 5 characters):`
+                      );
+                      if (reason)
                         void run(
                           { action: "invoice.void", invoiceId: invoice.invoice_id, reason },
                           `Invoice ${invoice.invoice_number} voided.`
@@ -219,7 +218,9 @@ export function InvoicePanel({
             ))}
           </ul>
         </div>
-      ) : null}
+      ) : (
+        <p className="text-sm text-muted-foreground">No invoices yet.</p>
+      )}
     </AdminCard>
   );
 }

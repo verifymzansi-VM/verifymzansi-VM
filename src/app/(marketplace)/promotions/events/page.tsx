@@ -209,7 +209,7 @@ export default async function EventsPage() {
           </Card>
         )}
 
-        {/* Past Events — collapsed accordion */}
+        {/* Past events — collapsed accordion */}
         {past.length > 0 && (
           <PastEventsAccordion
             events={past.map((event) => {

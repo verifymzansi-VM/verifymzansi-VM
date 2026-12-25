@@ -37,7 +37,7 @@ describe("AreaOverviewStats (finding 274)", () => {
       <AreaOverviewStats
         stats={[
           { icon: Flag, label: "Urgent reports over 4 hours", value: 2, href: "/admin/reports" },
-          { icon: Flag, label: "Pending Flags", value: 5 },
+          { icon: Flag, label: "Pending reports", value: 5 },
         ]}
       />
     );
@@ -45,6 +45,6 @@ describe("AreaOverviewStats (finding 274)", () => {
       "href",
       "/admin/reports"
     );
-    expect(screen.queryByRole("link", { name: /Pending Flags/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Pending reports/ })).not.toBeInTheDocument();
   });
 });

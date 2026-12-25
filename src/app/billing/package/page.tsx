@@ -79,7 +79,7 @@ export default async function PackageCheckoutPage({
   const initialSlots =
     Number.isSafeInteger(typed) && typed >= PACKAGE_MIN_SLOTS && typed <= PACKAGE_MAX_SLOTS
       ? typed
-      : 25;
+      : PACKAGE_MIN_SLOTS;
   const term = Number(days);
   const [block, onlineMaxCents, unpaidInvoices] = await Promise.all([
     packageBlock(),

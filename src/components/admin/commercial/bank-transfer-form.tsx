@@ -9,6 +9,7 @@ import {
   AdminCard,
   ReasonField,
   SubmitButton,
+  askReason,
   readForm,
   useCommercialAction,
 } from "./commercial-action";
@@ -145,10 +146,8 @@ function WaitingTransfers({
                     className="h-10"
                     disabled={busy}
                     onClick={() => {
-                      const reason = window
-                        .prompt("Reason (audited, at least 5 characters):")
-                        ?.trim();
-                      if (reason && reason.length >= 5)
+                      const reason = askReason();
+                      if (reason)
                         void run(
                           {
                             action: "payment.transfer_decline",
@@ -193,8 +192,8 @@ function ExpiredTransfers({
   // outcome stays on screen.
   if (expired.length === 0) return <ActionMessage message={message} />;
   const resolve = (t: ExpiredTransfer, resolution: "returned" | "never_arrived") => {
-    const reason = window.prompt("Reason (audited, at least 5 characters):")?.trim();
-    if (reason && reason.length >= 5)
+    const reason = askReason();
+    if (reason)
       void run(
         { action: "payment.transfer_resolve", transferId: t.transfer_id, resolution, reason },
         "Expired bank transfer resolved."

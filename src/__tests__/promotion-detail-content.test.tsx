@@ -174,13 +174,13 @@ describe("PromotionDetailContent", () => {
       />
     );
 
-    expect(screen.getByText("Upcoming Event")).toBeTruthy();
+    expect(screen.getByText("Upcoming event")).toBeTruthy();
 
     // Details section is collapsed by default — expand it to see contact methods
     fireEvent.click(screen.getByRole("button", { name: /details/i }));
-    expect(screen.getByText("Phone Call")).toBeTruthy();
+    expect(screen.getByText("Phone call")).toBeTruthy();
     expect(screen.getByText("WhatsApp")).toBeTruthy();
-    expect(screen.getByText("Contact Form")).toBeTruthy();
+    expect(screen.getByText("Contact form")).toBeTruthy();
   });
 
   it("renders remaining videos before photos when a lead video exists", () => {

@@ -3,7 +3,7 @@ import { readStaffAuditPage } from "@/lib/services/staff-audit-page";
 import { PageHeader } from "@/components/layout/page-header";
 import Link from "next/link";
 import { ScrollText } from "lucide-react";
-import { groupAuditEntries } from "@/lib/admin/audit-display";
+import { auditTargetTypeLabel, groupAuditEntries } from "@/lib/admin/audit-display";
 import { AuditLine } from "./audit-line";
 
 export const metadata = {
@@ -12,6 +12,52 @@ export const metadata = {
 };
 
 const PAGE_SIZE = 50;
+
+/** How the logged actions start, offered as suggestions; any other start can be typed. */
+const ACTION_STARTS: Record<string, string> = {
+  account_looked_up: "Account looked up",
+  appeal_: "Appeals",
+  business_check_: "Business checks",
+  decision_: "Governance decisions",
+  evidence_read: "ID evidence opened",
+  feature_flag_: "Feature flags",
+  fraud_hold_: "Fraud holds",
+  free_credit_: "Free credits",
+  house_slot_: "House slots",
+  identity_: "ID check settings and authority requests",
+  legal_hold_: "Legal holds",
+  member_invitation_: "Member invitations",
+  organisation_: "Organisations",
+  partner_: "Partners",
+  payment_: "Payments, invoices and refunds",
+  phone_release_: "Phone number releases",
+  post_: "Posts",
+  privacy_: "Data requests and erasure",
+  queue_: "Review queue claims",
+  report_: "Reports",
+  restriction_: "Restrictions lifted",
+  staff_: "Staff roles",
+  support_ticket_: "Support messages",
+  verification_: "ID checks",
+};
+
+/** What a logged action can be about, as the database names it. */
+const TARGET_TYPES = [
+  "account",
+  "case",
+  "cost_alarm",
+  "feature_flag",
+  "member_invitation",
+  "organisation",
+  "organisation_registration",
+  "partner",
+  "payment",
+  "phone_number",
+  "post",
+  "report",
+  "setting",
+  "support_ticket",
+];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type AuditFilters = {
@@ -81,17 +127,28 @@ export default async function AdminAuditLogPage({
             name="action"
             defaultValue={filters.action}
             placeholder="e.g. organisation_"
+            list="audit-action-starts"
+            aria-describedby="audit-action-hint"
             className="mt-1 block w-full rounded-md border bg-background p-2"
           />
         </label>
         <label>
           Target type
-          <input
+          <select
             name="type"
-            defaultValue={filters.type}
-            placeholder="e.g. commercial_contract"
-            className="mt-1 block w-full rounded-md border bg-background p-2"
-          />
+            defaultValue={filters.type ?? ""}
+            className="mt-1 block h-[38px] w-full rounded-md border bg-background p-2"
+          >
+            <option value="">Any</option>
+            {filters.type && !TARGET_TYPES.includes(filters.type) && (
+              <option value={filters.type}>{auditTargetTypeLabel(filters.type)}</option>
+            )}
+            {TARGET_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {auditTargetTypeLabel(type)}
+              </option>
+            ))}
+          </select>
         </label>
         <label>
           Target ID
@@ -138,6 +195,17 @@ export default async function AdminAuditLogPage({
         <button type="submit" className="h-11 self-end rounded-md border px-4 font-medium">
           Search
         </button>
+        <datalist id="audit-action-starts">
+          {Object.entries(ACTION_STARTS).map(([start, label]) => (
+            <option key={start} value={start}>
+              {label}
+            </option>
+          ))}
+        </datalist>
+        <p id="audit-action-hint" className="text-xs text-muted-foreground sm:col-span-4">
+          Actions are searched by their code. Pick a suggestion or type how the code starts, for
+          example post_ for everything done to posts.
+        </p>
       </form>
 
       {invalidIds.length > 0 && (

@@ -27,9 +27,8 @@ export default async function BusinessVerificationPage({
         title="Verify your post"
         description="Badges show buyers what VerifyMzansi has checked."
         breadcrumbs={[
-          { label: "Dashboard", href: "/dashboard" },
-          { label: "Verification", href: "/verification" },
-          { label: "Verify" },
+          { label: "My posts", href: "/dashboard/listings" },
+          { label: "Verify your post" },
         ]}
       />
       <OwnerVerificationPanel businessId={id} initialCheck={check === "cipc" ? "cipc" : "seen"} />

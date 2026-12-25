@@ -81,7 +81,7 @@ export default async function BusinessVerificationCasePage({
           breadcrumbs={[
             { label: "Admin", href: "/admin" },
             {
-              label: "Business verification",
+              label: "Verify businesses",
               href:
                 detail.kind === "seen"
                   ? "/admin/business-verification?tab=visits"
@@ -105,7 +105,7 @@ export default async function BusinessVerificationCasePage({
         breadcrumbs={[
           { label: "Admin", href: "/admin" },
           {
-            label: "Business verification",
+            label: "Verify businesses",
             href:
               detail.kind === "seen"
                 ? "/admin/business-verification?tab=visits"

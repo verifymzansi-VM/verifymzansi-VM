@@ -369,7 +369,7 @@ for (const who of ROLES) {
             await page.getByLabel("New role").selectOption({ index: 1 });
             await page.getByLabel("Reason", { exact: true }).fill("Half a sentence that must stay");
             await page.getByRole("button", { name: "Assign role" }).click();
-            const dialog = page.getByRole("dialog", { name: "Confirm Role Change" });
+            const dialog = page.getByRole("dialog", { name: "Confirm role change" });
             await expect(dialog).toBeVisible();
 
             // Still in time: the page may refresh, but waits for the person.
@@ -385,7 +385,7 @@ for (const who of ROLES) {
             await expect(dialog).toContainText("Half a sentence that must stay");
 
             // Pressing an action that needs a newer code still goes there.
-            await dialog.getByRole("button", { name: "Confirm Assignment" }).click();
+            await dialog.getByRole("button", { name: "Confirm role change" }).click();
             // Two parts of the page may start this move, the second replacing
             // the first, so wait for the page itself and then read its address.
             await expect(page.getByRole("heading", { name: "Two-step verification" })).toBeVisible({

@@ -52,12 +52,12 @@ export default async function MyInvoicesPage() {
           {invoices === null ? (
             <p
               role="status"
-              className="rounded-2xl border border-border p-5 text-sm text-muted-foreground"
+              className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground"
             >
               Your invoices cannot be shown right now. Please try again in a few minutes.
             </p>
           ) : invoices.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground">
+            <p className="rounded-2xl border border-dashed border-border bg-card p-5 text-sm text-muted-foreground">
               You have no invoices. Need one before you pay? Choose Get an invoice at checkout, or
               email{" "}
               <a href={`mailto:${BILLING_EMAIL}`} className="font-medium underline">
@@ -102,7 +102,7 @@ export default async function MyInvoicesPage() {
           )}
         </div>
       </main>
-      <Footer />
+      <Footer showPostBand={false} />
     </div>
   );
 }

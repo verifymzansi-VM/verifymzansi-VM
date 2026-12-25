@@ -1,25 +1,68 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   BUSINESS_CATEGORIES,
   ALL_BUSINESS_CATEGORIES,
   businessCategoryMatches,
 } from "@/lib/constants/categories";
 import type { BusinessCategory } from "@/types/enums";
+import { Button } from "@/components/ui/button";
 import { FieldHelp } from "./field-help";
 
 export function BusinessCategoryPicker({
   value,
   onChange,
+  collapsible = false,
 }: {
   value: string;
   onChange: (value: BusinessCategory) => void;
+  /** Editing: show only the chosen category, with a Change button for the list. */
+  collapsible?: boolean;
 }) {
+  const [listOpen, setListOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const changeRef = useRef<HTMLButtonElement>(null);
+  const movedFocus = useRef(false);
   const [query, setQuery] = useState("");
   const id = useId();
   const choices = BUSINESS_CATEGORIES.filter((c) => businessCategoryMatches(c, query));
   const selected = ALL_BUSINESS_CATEGORIES.find((c) => c.value === value);
+  const collapsed = collapsible && !listOpen && selected !== undefined;
+
+  // Change opens the list on its search box; choosing returns to the button.
+  useEffect(() => {
+    if (!movedFocus.current) return;
+    movedFocus.current = false;
+    (listOpen ? searchRef : changeRef).current?.focus();
+  }, [listOpen]);
+  const showList = (open: boolean) => {
+    movedFocus.current = true;
+    setListOpen(open);
+  };
+
+  if (collapsed)
+    return (
+      <fieldset id="business-category-group" tabIndex={-1} className="space-y-2">
+        <legend className="text-sm font-medium">
+          What does your business mainly do? (Required)
+        </legend>
+        <div className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-primary bg-primary/10 py-1 pl-3 pr-1">
+          <span className="text-sm font-semibold">{selected.label}</span>
+          <Button
+            ref={changeRef}
+            type="button"
+            variant="ghost"
+            className="h-11 shrink-0 rounded-xl"
+            aria-label="Change category"
+            onClick={() => showList(true)}
+          >
+            Change
+          </Button>
+        </div>
+      </fieldset>
+    );
+
   return (
     <fieldset id="business-category-group" tabIndex={-1} className="space-y-2">
       <legend className="text-sm font-medium">What does your business mainly do? (Required)</legend>
@@ -31,6 +74,7 @@ export function BusinessCategoryPicker({
         Find a category
       </label>
       <input
+        ref={searchRef}
         id={id}
         type="search"
         value={query}
@@ -51,7 +95,13 @@ export function BusinessCategoryPicker({
             key={c.value}
             type="button"
             aria-pressed={value === c.value}
-            onClick={() => onChange(c.value)}
+            onClick={() => {
+              onChange(c.value);
+              if (collapsible) {
+                setQuery("");
+                showList(false);
+              }
+            }}
             className={`min-h-11 rounded-xl border px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${value === c.value ? "border-primary bg-primary/10" : "border-input"}`}
           >
             <span className="block text-sm font-semibold">{c.label}</span>

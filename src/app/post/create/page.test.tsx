@@ -195,9 +195,7 @@ describe("CreatePostPage", () => {
     expect(screen.getByRole("heading", { name: "Events" })).toBeInTheDocument();
     expect(screen.getAllByText("Tourism & Events")).toHaveLength(2);
     // Each card: title, one line and Covers; no repeated "Post here if" / "Not for" lists.
-    expect(
-      screen.getByText("The classifieds. People browse it to buy, rent or find work.")
-    ).toBeInTheDocument();
+    expect(screen.getByText("People browse it to buy, rent or find work.")).toBeInTheDocument();
     expect(screen.getAllByText("Covers:")).toHaveLength(4);
     expect(screen.queryByText("Post here if")).toBeNull();
     expect(screen.queryByText("Advertising a job vacancy")).toBeNull();

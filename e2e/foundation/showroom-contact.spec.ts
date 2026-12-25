@@ -27,7 +27,7 @@ import {
 // contacting the seller, on the restored website in foundation mode against the
 // private test copy. Browse the showroom, open a post from its card, reveal the
 // seller's number (CAPTCHA in the site's own test mode), send an enquiry; the
-// seller sees it in Leads, one run of the email job emails the seller, and the
+// seller sees it in Enquiries, one run of the email job emails the seller, and the
 // email lands in the copy's local mail catcher. The enquiry dialog posts to
 // /api/contact, whose foundation branch sends it to api.submit_enquiry (M1.2).
 //
@@ -197,7 +197,7 @@ test.describe("showroom to contact the seller", () => {
     expect(mail.text).toMatch(/^Sign in to view the details: https:\/\/\S+\/dashboard\s*$/m);
   });
 
-  test("a visitor sends an enquiry; the seller sees it in Leads and receives an email", async ({
+  test("a visitor sends an enquiry; the seller sees it in Enquiries and receives an email", async ({
     context,
     page,
     request,
@@ -247,7 +247,7 @@ test.describe("showroom to contact the seller", () => {
     expect(enquiryId).toMatch(UUID);
     expect(outboxId).toMatch(UUID);
 
-    // The seller signs in and finds the enquiry in Leads.
+    // The seller signs in and finds the enquiry in Enquiries.
     await context.clearCookies();
     const seller = await browserSessionCookies(readTestCopy(), "verifiedMember");
     expect(seller.accountId).toBe(sellerId);

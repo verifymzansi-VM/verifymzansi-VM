@@ -14,7 +14,7 @@ import {
 import { FoundationStaffCommandError } from "@/lib/foundation/staff-command";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 
-export const metadata = { title: "Organisations" };
+export const metadata = { title: "Organisations — Admin" };
 export const dynamic = "force-dynamic";
 
 const date = new Intl.DateTimeFormat("en-ZA", {

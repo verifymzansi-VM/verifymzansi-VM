@@ -2,7 +2,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function LeadsLoading() {
   return (
-    <div className="space-y-6" aria-busy="true" aria-label="Loading your leads">
+    <div className="space-y-6" aria-busy="true" aria-label="Loading your enquiries">
       {/* Page header */}
       <div className="space-y-4">
         <Skeleton className="h-4 w-32" />

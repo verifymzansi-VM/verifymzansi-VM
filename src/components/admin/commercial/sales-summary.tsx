@@ -1,4 +1,4 @@
-import { formatZAR } from "@/lib/utils/format";
+import { formatZARShort } from "@/lib/utils/format";
 import {
   checkoutDropOffPercent,
   SALES_CATEGORY_LABELS,
@@ -47,21 +47,21 @@ export function SalesSummary({ summary }: { summary: StaffSalesSummary | null })
           role="alert"
           className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm font-medium"
         >
-          VAT alert: sales passed {formatZAR(vat.alert_cents)} in the last 12 months. VAT
-          registration is compulsory from {formatZAR(vat.compulsory_cents)}: speak to the
+          VAT alert: sales passed {formatZARShort(vat.alert_cents)} in the last 12 months. VAT
+          registration is compulsory from {formatZARShort(vat.compulsory_cents)}: speak to the
           accountant.
         </p>
       ) : null}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Figure
           label="Last 12 months"
-          value={formatZAR(vat.net_cents)}
+          value={formatZARShort(vat.net_cents)}
           note={`${vat.payments.toLocaleString("en-ZA")} ${vat.payments === 1 ? "payment" : "payments"}`}
         />
         <Figure
           label="VAT"
           value={VAT_STATUS[vat.vat_status]}
-          note={vat.alert ? undefined : `Alert at ${formatZAR(vat.alert_cents)}`}
+          note={vat.alert ? undefined : `Alert at ${formatZARShort(vat.alert_cents)}`}
         />
         <Figure
           label="Checkout drop-off, 30 days"
@@ -107,7 +107,7 @@ export function SalesSummary({ summary }: { summary: StaffSalesSummary | null })
                     {row.payments.toLocaleString("en-ZA")}
                   </td>
                   <td className="whitespace-nowrap py-2 text-right tabular-nums">
-                    {formatZAR(row.net_cents)}
+                    {formatZARShort(row.net_cents)}
                   </td>
                 </tr>
               ))}

@@ -1,5 +1,6 @@
 import { requireStaff } from "@/lib/auth/require-staff";
 import Link from "next/link";
+import { PageHeader } from "@/components/layout/page-header";
 import { notFound, redirect } from "next/navigation";
 import {
   OrganisationActionsForm,
@@ -115,27 +116,31 @@ export default async function OrganisationAdminDetailPage({
   const seatsLeft = Math.max(0, org.admin_limit - admins.length - openInvites.length);
 
   return (
-    <div className="space-y-6 p-4">
-      <div>
-        <Link href="/admin/organisations" className="text-sm underline">
-          ← Organisations
-        </Link>
-        <h1 className="mt-1 text-2xl font-bold">{org.name}</h1>
-        <p className="text-sm text-muted-foreground">
-          {org.programme_status.replace(/_/g, " ")} ·{" "}
-          {org.is_public ? (
-            <Link className="underline" href={`/organisation/${org.slug}`} target="_blank">
-              /organisation/{org.slug}
-            </Link>
-          ) : (
-            "private profile"
-          )}
-          {org.trial_ends_at ? ` · pilot ends ${date.format(new Date(org.trial_ends_at))}` : ""}
-          {org.logo_permission_at
-            ? ` · logo permission recorded (${org.logo_permission_reference ?? "no reference"})`
-            : " · no logo permission"}
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title={org.name}
+        description={
+          <>
+            {org.programme_status.replace(/_/g, " ")} ·{" "}
+            {org.is_public ? (
+              <Link className="underline" href={`/organisation/${org.slug}`} target="_blank">
+                /organisation/{org.slug}
+              </Link>
+            ) : (
+              "private profile"
+            )}
+            {org.trial_ends_at ? ` · pilot ends ${date.format(new Date(org.trial_ends_at))}` : ""}
+            {org.logo_permission_at
+              ? ` · logo permission recorded (${org.logo_permission_reference ?? "no reference"})`
+              : " · no logo permission"}
+          </>
+        }
+        breadcrumbs={[
+          { label: "Admin", href: "/admin" },
+          { label: "Organisations", href: "/admin/organisations" },
+          { label: org.name },
+        ]}
+      />
 
       <div className="grid gap-6 xl:grid-cols-2">
         <div className="space-y-6">
@@ -146,7 +151,7 @@ export default async function OrganisationAdminDetailPage({
             seatsLeft={seatsLeft}
           />
         </div>
-        <section className="space-y-3 rounded-xl border bg-card p-4">
+        <section className="space-y-3 rounded-xl border bg-card p-4 sm:p-5">
           <h2 className="text-base font-semibold">
             Administrators ({admins.length} / {org.admin_limit})
           </h2>
@@ -157,6 +162,9 @@ export default async function OrganisationAdminDetailPage({
                 <span className="text-muted-foreground">{row.user_id}</span>
               </li>
             ))}
+            {admins.length === 0 ? (
+              <li className="text-muted-foreground">No administrators yet</li>
+            ) : null}
           </ul>
           <h2 className="pt-2 text-base font-semibold">Programmes</h2>
           <ul className="text-sm">
@@ -192,11 +200,12 @@ export default async function OrganisationAdminDetailPage({
                 {n.note}
               </li>
             ))}
+            {notes.length === 0 ? <li className="text-muted-foreground">No notes yet</li> : null}
           </ul>
         </section>
       </div>
 
-      <section className="space-y-2 rounded-xl border bg-card p-4 text-sm">
+      <section className="space-y-2 rounded-xl border bg-card p-4 text-sm sm:p-5">
         <h2 className="text-base font-semibold">Members and agreement</h2>
         <p>
           {counts.affiliated} linked businesses · {counts.open} open requests. The organisation
@@ -225,7 +234,7 @@ export default async function OrganisationAdminDetailPage({
       <OrganisationProfileForm org={org} />
 
       <section className="space-y-2">
-        <h2 className="text-lg font-semibold">Audit history</h2>
+        <h2 className="text-base font-semibold">Audit history</h2>
         <ul className="space-y-1 text-sm">
           {audit.map((row) => (
             <li key={row.id}>
@@ -234,6 +243,9 @@ export default async function OrganisationAdminDetailPage({
               {row.reason ? ` — ${row.reason}` : ""}
             </li>
           ))}
+          {audit.length === 0 ? (
+            <li className="text-muted-foreground">Nothing recorded yet</li>
+          ) : null}
         </ul>
         <Link className="text-sm underline" href={`/admin/audit-log?target=${org.id}`}>
           Full audit log

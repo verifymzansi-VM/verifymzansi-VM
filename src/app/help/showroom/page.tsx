@@ -84,59 +84,63 @@ export default function ShowroomHelpPage() {
           }
         />
 
-        <div className="container-page max-w-4xl space-y-14 py-10 sm:py-14">
-          <section aria-labelledby="order-title">
-            <SectionHeading
-              id="order-title"
-              title="Who appears first"
-              lede="The order is worked out again every minute, so it keeps moving."
-            />
-            <ul className="mt-6 grid gap-3 sm:grid-cols-2">
-              {ORDER_RULES.map((rule) => (
-                <li key={rule.name} className="surface-card flex gap-4 p-5">
-                  <span className="icon-tile area-market-tile">
-                    <rule.icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <div>
-                    <h3 className="font-body text-base font-semibold text-foreground">
+        <div className="container-page py-10 sm:py-14">
+          <div className="max-w-4xl space-y-14">
+            <section aria-labelledby="order-title">
+              <SectionHeading
+                id="order-title"
+                title="Who appears first"
+                lede="The order is worked out again every minute, so it keeps moving."
+              />
+              <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+                {ORDER_RULES.map((rule) => (
+                  <li key={rule.name} className="surface-card flex gap-4 p-5">
+                    <span className="icon-tile area-market-tile">
+                      <rule.icon className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <div>
+                      <h3 className="font-body text-base font-semibold text-foreground">
+                        {rule.name}
+                      </h3>
+                      <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                        {rule.description}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section aria-labelledby="counting-title">
+              <SectionHeading
+                id="counting-title"
+                title="How views are counted"
+                lede="Every page that shows your post counts: the showrooms, home page rows, lists, your post's page and the full-screen viewer."
+              />
+              <ul className="mt-6 grid gap-3 md:grid-cols-3">
+                {COUNTING_RULES.map((rule) => (
+                  <li key={rule.name} className="surface-card p-5">
+                    <span className="icon-tile bg-muted text-foreground">
+                      <rule.icon className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <h3 className="mt-3 font-body text-base font-semibold text-foreground">
                       {rule.name}
                     </h3>
                     <p className="mt-1 text-sm leading-6 text-muted-foreground">
                       {rule.description}
                     </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section aria-labelledby="counting-title">
-            <SectionHeading
-              id="counting-title"
-              title="How views are counted"
-              lede="Every page that shows your post counts: the showrooms, home page rows, lists, your post's page and the full-screen viewer."
-            />
-            <ul className="mt-6 grid gap-3 md:grid-cols-3">
-              {COUNTING_RULES.map((rule) => (
-                <li key={rule.name} className="surface-card p-5">
-                  <span className="icon-tile bg-muted text-foreground">
-                    <rule.icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <h3 className="mt-3 font-body text-base font-semibold text-foreground">
-                    {rule.name}
-                  </h3>
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">{rule.description}</p>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-4 text-sm leading-6 text-muted-foreground">
-              On the home page, the rows under the showroom give each area&apos;s 48 newest posts
-              equal turns, in a new order on every visit. Your dashboard also shows{" "}
-              <strong>engaged views</strong>: people who watched for 30 seconds, or 90% of a shorter
-              video. A showroom appearance counts when your post sat at the front of the showroom
-              for a full second while the showroom was on screen.
-            </p>
-          </section>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-4 text-sm leading-6 text-muted-foreground">
+                On the home page, the rows under the showroom give each area&apos;s 48 newest posts
+                equal turns, in a new order on every visit. Your dashboard also shows{" "}
+                <strong>engaged views</strong>: people who watched for 30 seconds, or 90% of a
+                shorter video. A showroom appearance counts when your post sat at the front of the
+                showroom for a full second while the showroom was on screen.
+              </p>
+            </section>
+          </div>
         </div>
       </main>
 

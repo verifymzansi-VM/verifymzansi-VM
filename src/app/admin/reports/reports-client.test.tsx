@@ -35,8 +35,8 @@ describe("ReportsClient", () => {
   it("does not offer enforcement actions for resolved reports", () => {
     render(<ReportsClient reports={[createReport("1", "open"), createReport("2", "resolved")]} />);
 
-    expect(screen.getByText(/Open Reports \(1\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Resolved \/ Dismissed \(1\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Open reports \(1\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Resolved and dismissed \(1\)/)).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /Take Action/i })).toHaveLength(1);
   });
 });

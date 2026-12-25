@@ -3,6 +3,7 @@ import { BrandShield as ShieldCheck } from "@/components/shared/brand-shield";
 
 import { useState, useEffect, type ReactNode } from "react";
 import Link from "next/link";
+import { PostFormSkeleton } from "@/components/post/post-form-skeleton";
 import { MultiListingNudge } from "@/components/billing/multi-listing-nudge";
 import { usePathname } from "next/navigation";
 import { AlertTriangle, Loader2, Check, X } from "lucide-react";
@@ -37,6 +38,8 @@ interface PlanGateProps {
   freePosting?: boolean;
   /** Tourism & Events: offer the free event path while a plan or trial is still needed. */
   onChooseFreeEvent?: () => void;
+  /** The form's heading, shown while the plan is checked. */
+  title?: string;
 }
 
 /** Events never need a plan or trial, so the gate always offers them. */
@@ -134,21 +137,10 @@ function InlinePlanGrid({
       } gap-3 max-w-4xl mx-auto`}
     >
       {plans.map((plan) => {
-        const isPopular = plan.tier === "quarter";
-        const isPremium = plan.tier === "half_year";
         const features = planFeatureList(plan);
         return (
-          <Card
-            key={`${plan.area}-${plan.tier}`}
-            className={`relative rounded-2xl ${
-              isPopular
-                ? "border-brand-green-600/70 ring-4 ring-brand-green/10 elev-md dark:border-brand-green-500/70"
-                : isPremium
-                  ? "border-brand-gold/60"
-                  : "border-border/70"
-            }`}
-          >
-            {/* No "Popular" or "Best value" badge: slots have no discounts (posting-v4). */}
+          <Card key={`${plan.area}-${plan.tier}`} className="relative rounded-2xl border-border/70">
+            {/* No plan stands out: slots have no discounts (posting-v4). */}
             <CardContent className="p-4 pt-5 space-y-3">
               {/* Plan name + price */}
               <div className="text-center">
@@ -189,7 +181,7 @@ function InlinePlanGrid({
               {/* Subscribe button */}
               <Button
                 className="h-11 w-full gap-1.5 rounded-full text-sm"
-                variant={isPopular ? "trust-verified" : "outline"}
+                variant="outline"
                 disabled={subscribing !== null}
                 onClick={() => onSubscribe(plan)}
               >
@@ -219,6 +211,7 @@ export function PlanGate({
   onTrialSelected,
   freePosting = false,
   onChooseFreeEvent,
+  title,
 }: PlanGateProps) {
   const pathname = usePathname();
   const [loading, setLoading] = useState(true);
@@ -250,6 +243,8 @@ export function PlanGate({
 
     let cancelled = false;
     let readGeneration = 0;
+    // The account whose plan is on screen; null until one has loaded.
+    let loadedAccount: string | null = null;
 
     async function checkEntitlements() {
       const generation = ++readGeneration;
@@ -260,18 +255,19 @@ export function PlanGate({
           setError("no_profile");
           return;
         }
+        loadedAccount = facts.account_id;
         setError(null);
         setPlanInfo({
           ...restoredPostingPlanInfo(facts),
           plans: restoredPostingPlans(facts.catalogue, area),
         });
       } catch (error) {
-        if (!cancelled && generation === readGeneration)
-          setError(
-            error instanceof Error && error.message === "not_authenticated"
-              ? "not_authenticated"
-              : "failed"
-          );
+        if (cancelled || generation !== readGeneration) return;
+        const signedOut = error instanceof Error && error.message === "not_authenticated";
+        // A plan already loaded for this account stays: a failed re-read must
+        // not take the form (and what was typed) off the screen.
+        if (!signedOut && loadedAccount !== null) return;
+        setError(signedOut ? "not_authenticated" : "failed");
       } finally {
         if (!cancelled && generation === readGeneration) setLoading(false);
       }
@@ -304,6 +300,7 @@ export function PlanGate({
             }
             if (authAccount === next) return;
             authAccount = next;
+            loadedAccount = null;
             ++readGeneration;
             queueMicrotask(() => {
               if (!cancelled) {
@@ -336,13 +333,18 @@ export function PlanGate({
   // Loading state
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-8">
-        <div className="text-center space-y-3">
-          <Loader2 aria-hidden="true" className="mx-auto h-8 w-8 animate-spin text-link" />
-          <p role="status" className="text-sm text-muted-foreground">
-            Checking your plan…
-          </p>
-        </div>
+      <div className="space-y-4">
+        <p
+          role="status"
+          className="mx-auto flex max-w-3xl items-center gap-2 text-sm text-muted-foreground"
+        >
+          <Loader2
+            aria-hidden="true"
+            className="h-4 w-4 animate-spin text-link motion-reduce:animate-none"
+          />
+          Checking your plan…
+        </p>
+        <PostFormSkeleton title={title} />
       </div>
     );
   }

@@ -7,7 +7,15 @@ import { Button } from "@/components/ui/button";
 import { formatPlanPrice } from "@/lib/constants/pricing";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 import { withCsrfHeaders } from "@/lib/utils/csrf-client";
-import { ActionMessage, AdminCard, ReasonField, SubmitButton, readForm } from "./commercial-action";
+import {
+  ActionMessage,
+  AdminCard,
+  ReasonField,
+  SubmitButton,
+  askReason,
+  readForm,
+  type ActionOutcome,
+} from "./commercial-action";
 import { REFUND_REASON_LABELS, refundReasonOptions } from "./payment-actions";
 import { RefundAmountFields, readRefund, type RefundRoom } from "./refund-amount";
 
@@ -123,17 +131,18 @@ async function postRefundAction(payload: Record<string, unknown>) {
   return { ok: response.ok, reply };
 }
 
-/** Posts to the Ozow refunds route and refreshes the page. */
-function useOzowRefundAction() {
+/** Posts to the Ozow refunds route and refreshes the page. The outcome is
+ * handed to the list (`say`), which keeps it on screen when the form closes or
+ * the refresh removes the button. */
+function useOzowRefundAction(say: (outcome: ActionOutcome | null) => void) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
   async function run(
     payload: Record<string, unknown>,
-    success: (status: string, answered: boolean, sent: boolean) => string
+    outcome: (status: string, answered: boolean, sent: boolean) => ActionOutcome
   ) {
     setBusy(true);
-    setMessage(null);
+    say(null);
     try {
       const { ok, reply } = await postRefundAction(payload);
       if (!ok) {
@@ -144,22 +153,21 @@ function useOzowRefundAction() {
           router.push(staffVerifyHref("/staff/two-step", here));
           return false;
         }
-        setMessage({ tone: "error", text: reply.error ?? "The refund could not be recorded." });
+        say({ tone: "error", text: reply.error ?? "The refund could not be recorded." });
         router.refresh();
         return false;
       }
-      setMessage({
-        tone: "success",
-        text: success(
+      say(
+        outcome(
           String(reply.data?.status ?? ""),
           reply.data?.answered === true,
           reply.data?.sent === true
-        ),
-      });
+        )
+      );
       router.refresh();
       return true;
     } catch {
-      setMessage({
+      say({
         tone: "error",
         text: "Network error. Reload the page to see whether the refund was recorded before trying again.",
       });
@@ -168,7 +176,7 @@ function useOzowRefundAction() {
       setBusy(false);
     }
   }
-  return { run, busy, message };
+  return { run, busy };
 }
 
 function outcomeText(status: string, answered: boolean, sent: boolean) {
@@ -183,7 +191,16 @@ function outcomeText(status: string, answered: boolean, sent: boolean) {
     return "Ozow did not accept the refund. It is listed under 'Refunds that need staff'.";
   if (status === "failed")
     return "Nothing was sent to Ozow: the payment changed, or the 13 days for a refund through Ozow passed. It is listed under 'Refunds that need staff' with what to do.";
+  if (status === "returned")
+    return "The refund came back from the bank. It is listed under 'Refunds that need staff'.";
+  if (status === "declined") return "This refund was declined. Nothing was sent to Ozow.";
   return "Refund approved. It is sent to Ozow within 10 minutes.";
+}
+
+/** The answer in words, as an error when the refund did not go through. */
+function refundOutcome(status: string, answered: boolean, sent: boolean): ActionOutcome {
+  const refused = status === "failed" || status === "returned" || status === "declined";
+  return { tone: refused ? "error" : "success", text: outcomeText(status, answered, sent) };
 }
 
 /** The closed list of reasons (the same labels as the reference form). */
@@ -228,9 +245,12 @@ export function OzowRefundForm({
   onDone,
   requestId,
   onRecorded,
+  onOutcome,
 }: {
   target: OzowRefundTarget;
   onDone: () => void;
+  /** The list shows the outcome on the payment's row: this form closes. */
+  onOutcome: (outcome: ActionOutcome | null) => void;
   /** The request id of this payment or slot, kept by the list until the
    * refund is recorded: sent again after a lost answer, even when the form is
    * opened again, so Ozow is never sent a second refund. */
@@ -238,7 +258,7 @@ export function OzowRefundForm({
   /** The refund was recorded: the list forgets its request id. */
   onRecorded?: () => void;
 }) {
-  const { run, busy, message } = useOzowRefundAction();
+  const { run, busy } = useOzowRefundAction(onOutcome);
   const room = target.room;
   const [reasonCode, setReasonCode] = useState("");
   const [amountText, setAmountText] = useState(room ? (room.leftCents / 100).toFixed(2) : "");
@@ -283,11 +303,14 @@ export function OzowRefundForm({
             ...(Object.keys(read.extras).length > 0 ? { requestId } : {}),
           },
           dashboard
-            ? (status) =>
-                status === "awaiting_approval"
-                  ? "Dashboard refund recorded. It waits for another staff member's approval."
-                  : "Dashboard refund recorded. The payment is refunded."
-            : outcomeText
+            ? (status) => ({
+                tone: "success",
+                text:
+                  status === "awaiting_approval"
+                    ? "Dashboard refund recorded. It waits for another staff member's approval."
+                    : "Dashboard refund recorded. The payment is refunded.",
+              })
+            : refundOutcome
         );
         if (done) {
           onRecorded?.();
@@ -346,7 +369,6 @@ export function OzowRefundForm({
           {problem}
         </p>
       ) : null}
-      <ActionMessage message={message} />
       <div className="flex flex-wrap gap-2">
         <SubmitButton busy={busy}>
           {dashboard ? "Record dashboard refund" : "Refund through Ozow"}
@@ -364,31 +386,32 @@ export function OzowApproveButton({
   requestId,
   amountCents,
   disabled,
+  onOutcome,
 }: {
   requestId: string;
   amountCents: number;
   disabled: boolean;
+  /** The list shows the outcome on the payment's row: the refresh removes
+   * this button. */
+  onOutcome: (outcome: ActionOutcome | null) => void;
 }) {
-  const { run, busy, message } = useOzowRefundAction();
+  const { run, busy } = useOzowRefundAction(onOutcome);
   return (
-    <>
-      <Button
-        size="sm"
-        className="h-10"
-        disabled={disabled || busy}
-        onClick={() => {
-          if (
-            window.confirm(
-              `Approve this refund of ${formatPlanPrice(amountCents)}? It is sent to Ozow now.`
-            )
+    <Button
+      size="sm"
+      className="h-10"
+      disabled={disabled || busy}
+      onClick={() => {
+        if (
+          window.confirm(
+            `Approve this refund of ${formatPlanPrice(amountCents)}? It is sent to Ozow now.`
           )
-            void run({ action: "refund.approve", requestId }, outcomeText);
-        }}
-      >
-        Approve and send to Ozow
-      </Button>
-      <ActionMessage message={message} />
-    </>
+        )
+          void run({ action: "refund.approve", requestId }, refundOutcome);
+      }}
+    >
+      Approve and send to Ozow
+    </Button>
   );
 }
 
@@ -445,62 +468,105 @@ function closable(record: OzowRefundRow) {
   );
 }
 
-function OzowCloseButton({ record }: { record: OzowRefundRow }) {
-  const { run, busy, message } = useOzowRefundAction();
+function OzowCloseButton({
+  record,
+  onOutcome,
+}: {
+  record: OzowRefundRow;
+  onOutcome: (outcome: ActionOutcome | null) => void;
+}) {
+  const { run, busy } = useOzowRefundAction(onOutcome);
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button
-        size="sm"
-        variant="outline"
-        className="h-10"
-        disabled={busy}
-        onClick={() => {
-          if (
-            !window.confirm(
-              "Close this refund? Only do this after checking the Ozow dashboard: Ozow has no refund for it. The payment can then be refunded again."
-            )
+    <Button
+      size="sm"
+      variant="outline"
+      className="h-10"
+      disabled={busy}
+      onClick={() => {
+        if (
+          !window.confirm(
+            "Close this refund? Only do this after checking the Ozow dashboard: Ozow has no refund for it. The payment can then be refunded again."
           )
-            return;
-          const reason = (window.prompt("Reason (audited, 5–500 characters)") ?? "").trim();
-          if (reason.length >= 5)
-            void run(
-              { action: "refund.close", requestId: record.id, reason },
-              () => "Closed. Nothing was refunded; the payment can be refunded again."
-            );
-        }}
-      >
-        Close: never reached Ozow
-      </Button>
-      <ActionMessage message={message} />
-    </div>
+        )
+          return;
+        const reason = askReason();
+        if (reason)
+          void run({ action: "refund.close", requestId: record.id, reason }, () => ({
+            tone: "success",
+            text: "Closed. Nothing was refunded; the payment can be refunded again.",
+          }));
+      }}
+    >
+      Close: never reached Ozow
+    </Button>
   );
 }
 
+/** The id of a payment's row in the payments list, for links to it. */
+export const paymentRowId = (paymentId: string) => `payment-${paymentId}`;
+
 /** Ozow refunds that need staff: failed, came back, or stuck for a day. */
-export function OzowRefundAttention({ records }: { records: OzowRefundRow[] }) {
+export function OzowRefundAttention({
+  records,
+  listedPayments = [],
+}: {
+  records: OzowRefundRow[];
+  /** The payments listed on this page: their refunds link to them. */
+  listedPayments?: string[];
+}) {
+  // The outcome of closing a refund, by refund. A closed refund leaves the
+  // list on refresh: its outcome stays on screen, above the list.
+  const [outcomes, setOutcomes] = useState<
+    Record<string, { paymentId: string; outcome: ActionOutcome }>
+  >({});
+  const setOutcome = (record: OzowRefundRow, outcome: ActionOutcome | null) =>
+    setOutcomes(({ [record.id]: _previous, ...others }) =>
+      outcome ? { ...others, [record.id]: { paymentId: record.payment_id, outcome } } : others
+    );
+  const gone = Object.entries(outcomes).filter(([id]) => !records.some((r) => r.id === id));
+  const goneMessages = gone.map(([id, { paymentId, outcome }]) => (
+    <ActionMessage
+      key={id}
+      message={{ ...outcome, text: `Payment ${paymentId}: ${outcome.text}` }}
+    />
+  ));
   const ref = useRef<HTMLDivElement>(null);
   // Next.js gives up on a link's #refunds while the loading screen shows, so
   // the list brings itself into view once, when it first appears.
   useEffect(() => {
     if (window.location.hash === "#refunds") ref.current?.scrollIntoView();
   }, []);
-  if (records.length === 0) return null;
+  if (records.length === 0) return gone.length > 0 ? <div>{goneMessages}</div> : null;
   return (
     <div ref={ref} id="refunds" className="scroll-mt-20">
       <AdminCard
         title={`Refunds that need staff (${records.length})`}
         description="Ozow did not pay these refunds, the money came back, or Ozow has not answered for a day. Nothing was changed on the payment. Check the refund float and the payment in the Ozow dashboard, then refund again if the money is still owed."
       >
+        {goneMessages}
         <ul className="space-y-2 text-sm">
           {records.map((record) => (
             <li key={record.id} className="space-y-1 rounded-lg border p-3">
               <span className="block text-xs text-muted-foreground">
-                Payment {record.payment_id}
+                Payment{" "}
+                {listedPayments.includes(record.payment_id) ? (
+                  <a href={`#${paymentRowId(record.payment_id)}`} className="underline">
+                    {record.payment_id}
+                  </a>
+                ) : (
+                  record.payment_id
+                )}
               </span>
               <ul>
                 <RecordLine record={record} />
               </ul>
-              {closable(record) ? <OzowCloseButton record={record} /> : null}
+              {closable(record) ? (
+                <OzowCloseButton
+                  record={record}
+                  onOutcome={(outcome) => setOutcome(record, outcome)}
+                />
+              ) : null}
+              <ActionMessage message={outcomes[record.id]?.outcome ?? null} />
             </li>
           ))}
         </ul>

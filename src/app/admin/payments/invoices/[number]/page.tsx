@@ -40,7 +40,7 @@ export default async function StaffInvoicePage({
         title={`Invoice ${invoice.invoice_number}`}
         breadcrumbs={[
           { label: "Admin", href: "/admin" },
-          { label: "Payments & Refunds", href: "/admin/payments" },
+          { label: "Payments & refunds", href: "/admin/payments" },
           { label: "Invoice" },
         ]}
       />
@@ -93,13 +93,13 @@ export default async function StaffInvoicePage({
           {invoice.extra_payments.length === 1 ? "payment" : "payments"} of this invoice arrived
           after it was paid or voided. Nothing was delivered for{" "}
           {invoice.extra_payments.length === 1 ? "it" : "them"}; refund{" "}
-          {invoice.extra_payments.length === 1 ? "it" : "them"} on Payments &amp; Refunds (
+          {invoice.extra_payments.length === 1 ? "it" : "them"} on Payments &amp; refunds (
           {invoice.extra_payments.join(", ")}).
         </p>
       ) : null}
       {invoice.status !== "issued" ? null : invoice.transfer_waiting ? (
         <p role="status" className="no-print rounded-xl bg-muted/60 p-3 text-sm">
-          A bank transfer to this invoice waits for a second staff member on Payments &amp; Refunds.
+          A bank transfer to this invoice waits for a second staff member on Payments &amp; refunds.
           Confirming it pays the invoice.
         </p>
       ) : canRecord ? (

@@ -1521,7 +1521,7 @@ function CreateBusinessContent() {
       <Header isAuthenticated />
       <main id="main-content" className="flex-1">
         <div className="container-page py-6">
-          <PlanGate area="MZANSI_BUSINESS" onTrialSelected={setTrialDays}>
+          <PlanGate area="MZANSI_BUSINESS" title="Add your business" onTrialSelected={setTrialDays}>
             <form noValidate onSubmit={handleSubmit}>
               <PostFormScaffold
                 fullPreview={step === 3 ? renderReview() : null}
@@ -1529,7 +1529,7 @@ function CreateBusinessContent() {
                 description="Required fields are marked."
                 breadcrumbs={[
                   { label: "Dashboard", href: "/dashboard" },
-                  { label: "Create Post", href: "/post/create" },
+                  { label: "Create a post", href: "/post/create" },
                   { label: "Mzansi Business" },
                 ]}
                 badgeLabel="Mzansi Business"
@@ -1631,7 +1631,7 @@ function CreateBusinessContent() {
                     <PostFormSection title="Name and category">
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
-                          <Label htmlFor="businessName">Business Name *</Label>
+                          <Label htmlFor="businessName">Business name *</Label>
                           <span className="text-xs text-muted-foreground">
                             {businessName.length}/100
                           </span>
@@ -1862,7 +1862,7 @@ function CreateBusinessContent() {
                     <PostFormSection title="What you offer">
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
-                          <Label htmlFor="description">About Your Business *</Label>
+                          <Label htmlFor="description">About your business *</Label>
                           <span className="text-xs text-muted-foreground">
                             {description.length}/3000
                           </span>

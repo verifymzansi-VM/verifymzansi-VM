@@ -88,7 +88,7 @@ export function ActivityFeed({ entries, emptyMessage }: ActivityFeedProps) {
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-sm font-medium">{getActionLabel(entry.action)}</span>
               {entry.target_type && (
-                <Badge variant="outline" className="text-[10px]">
+                <Badge variant="outline">
                   {TARGET_LABELS[entry.target_type] ?? entry.target_type}
                 </Badge>
               )}
@@ -108,7 +108,7 @@ export function ActivityFeed({ entries, emptyMessage }: ActivityFeedProps) {
 /** Card wrapper version of ActivityFeed for use in dashboards */
 function _ActivityFeedCard({
   entries,
-  title = "Recent Activity",
+  title = "Recent activity",
 }: {
   entries: AuditEntry[];
   title?: string;

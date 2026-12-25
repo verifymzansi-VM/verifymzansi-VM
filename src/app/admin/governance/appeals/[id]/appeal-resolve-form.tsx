@@ -10,7 +10,12 @@ import { withCsrfHeaders } from "@/lib/utils/csrf-client";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 
 const RESOLUTION_OPTIONS = [
-  { value: "upheld", label: "Uphold the decision", effect: "Nothing changes." },
+  {
+    value: "upheld",
+    label: "Uphold the decision",
+    effect:
+      "The decision and everything it restricts stay in place. The member sees that the decision stands. Recorded as upheld.",
+  },
   {
     value: "overturned",
     label: "Overturn the decision",
@@ -22,7 +27,12 @@ const RESOLUTION_OPTIONS = [
     label: "Shorten the suspension",
     effect: "The suspension ends on the date you choose.",
   },
-  { value: "dismissed", label: "Dismiss the appeal", effect: "Nothing changes." },
+  {
+    value: "dismissed",
+    label: "Dismiss the appeal",
+    effect:
+      "The same effect as upholding: the decision stays in place and the member sees that it stands. Only the record differs: the appeal is recorded as dismissed.",
+  },
 ] as const;
 
 interface AppealResolveFormProps {
@@ -40,7 +50,7 @@ export function AppealResolveForm({
   const [isPending, startTransition] = useTransition();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [status, setStatus] = useState<string>("upheld");
+  const [status, setStatus] = useState<string>("");
   const [rationale, setRationale] = useState("");
   const [endDate, setEndDate] = useState("");
   const selected = RESOLUTION_OPTIONS.find((option) => option.value === status);
@@ -48,6 +58,10 @@ export function AppealResolveForm({
   async function handleResolve() {
     setError(null);
 
+    if (!status) {
+      setError("Choose an outcome.");
+      return;
+    }
     if (rationale.trim().length < 10) {
       setError("Explain the resolution in at least 10 characters.");
       return;
@@ -76,7 +90,12 @@ export function AppealResolveForm({
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         if (data.code === "step_up_required" || data.code === "mfa_required") {
-          router.push(staffVerifyHref("/staff/two-step", `/admin/governance/appeals/${appealId}`));
+          router.push(
+            staffVerifyHref(
+              data.code === "step_up_required" ? "/staff/two-step?confirm=1" : "/staff/two-step",
+              `/admin/governance/appeals/${appealId}`
+            )
+          );
           return;
         }
         throw new Error(data.error || "The appeal could not be resolved. Try again.");
@@ -107,6 +126,9 @@ export function AppealResolveForm({
           onChange={(e) => setStatus(e.target.value)}
           className="flex h-9 w-full rounded-md border border-input bg-muted px-3 py-1 text-sm"
         >
+          <option value="" disabled>
+            Choose an outcome…
+          </option>
           {RESOLUTION_OPTIONS.filter(
             (option) => canShorten || option.value !== "partially_overturned"
           ).map((option) => (

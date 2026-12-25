@@ -29,7 +29,7 @@ export function PackageConfirmed({ details }: { details: PackageConfirmation }) 
     ["Paid", `${formatPlanPrice(details.paidCents)} online`],
   ];
   return (
-    <div className="container-page max-w-lg">
+    <div className="mx-auto w-full max-w-lg px-4">
       <div className="rounded-3xl border border-border/70 bg-card p-6 elev-md sm:p-8">
         <div aria-live="polite" className="text-center">
           <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-green/10 text-link dark:bg-muted">

@@ -8,11 +8,31 @@ import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 
 export type CommercialPayload = Record<string, unknown> & { action: string };
 
+export type ActionOutcome = { tone: "error" | "success"; text: string };
+
+const REASON_MIN = 5;
+
+/** Asks for an audited reason in a pop-up. Null when it was cancelled, or was
+ * too short: then a pop-up says the minimum, and nothing is changed. */
+export function askReason(question = "Reason (audited, 5–500 characters)"): string | null {
+  return askText(question, REASON_MIN, "reason");
+}
+
+/** Asks for a short text in a pop-up, with a minimum length (see askReason). */
+export function askText(question: string, min: number, what: string): string | null {
+  const answer = window.prompt(question);
+  if (answer === null) return null;
+  const text = answer.trim();
+  if (text.length >= min) return text;
+  window.alert(`The ${what} must be at least ${min} characters. Nothing was changed.`);
+  return null;
+}
+
 /** Posts an audited change to /api/admin/commercial and refreshes the page. */
 export function useCommercialAction() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
+  const [message, setMessage] = useState<ActionOutcome | null>(null);
 
   async function run(
     payload: CommercialPayload,
@@ -54,11 +74,7 @@ export function useCommercialAction() {
   return { run, busy, message };
 }
 
-export function ActionMessage({
-  message,
-}: {
-  message: { tone: "error" | "success"; text: string } | null;
-}) {
+export function ActionMessage({ message }: { message: ActionOutcome | null }) {
   if (!message) return null;
   return (
     <p
@@ -80,7 +96,7 @@ export function ReasonField({ name = "reason" }: { name?: string }) {
         required
         minLength={5}
         maxLength={500}
-        className="mt-1 block w-full rounded-md border bg-background p-2"
+        className="mt-1 block w-full rounded-md border border-input bg-muted p-2 text-foreground"
         placeholder="Why is this change being made?"
       />
     </label>

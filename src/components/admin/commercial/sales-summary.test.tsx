@@ -26,7 +26,7 @@ describe("Sales and VAT on the staff payments page", () => {
   it("shows the 12-month total, the VAT status, the checkout drop-off and sales by product", () => {
     render(<SalesSummary summary={summary()} />);
     expect(screen.getByRole("heading", { name: "Sales and VAT" })).toBeInTheDocument();
-    expect(screen.getByText("Last 12 months").nextElementSibling).toHaveTextContent("R 429.00");
+    expect(screen.getByText("Last 12 months").nextElementSibling).toHaveTextContent("R429");
     expect(screen.getByText("5 payments")).toBeInTheDocument();
     expect(screen.getByText("Not registered")).toBeInTheDocument();
     expect(screen.getByText("50%")).toBeInTheDocument();
@@ -35,15 +35,15 @@ describe("Sales and VAT on the staff payments page", () => {
       screen.getByText(/Not paid: 1 failed · 1 cancelled · 1 expired · 1 still open/)
     ).toBeInTheDocument();
     const rows = within(screen.getByRole("table")).getAllByRole("row");
-    expect(rows[1]).toHaveTextContent(/Individual slot\s*30 days\s*2\s*R 207.00/);
-    expect(rows[2]).toHaveTextContent(/^Add-on\s*1\s*R 15.00$/);
+    expect(rows[1]).toHaveTextContent(/Individual slot\s*30 days\s*2\s*R207/);
+    expect(rows[2]).toHaveTextContent(/^Add-on\s*1\s*R15$/);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("raises the VAT alert at R1.8 million", () => {
     render(<SalesSummary summary={summary({ net_cents: 180000000, alert: true })} />);
     expect(screen.getByRole("alert")).toHaveTextContent(
-      /VAT alert: sales passed R 1 800 000.00 .* compulsory from R 2 300 000.00/
+      /VAT alert: sales passed R1 800 000 .* compulsory from R2 300 000/
     );
   });
 

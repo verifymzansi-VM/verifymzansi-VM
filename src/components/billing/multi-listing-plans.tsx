@@ -3,7 +3,6 @@ import { Button } from "@/components/ui/button";
 import { formatPlanPrice } from "@/lib/constants/pricing";
 import { BILLING_EMAIL } from "@/lib/billing/slot-checkout";
 import {
-  PACKAGE_MAX_ONLINE_SLOTS,
   PACKAGE_MIN_SLOTS,
   PACKAGE_POSTS_PER_SLOT_PER_30_DAYS,
   PACKAGE_QUICK_SIZES,
@@ -89,7 +88,7 @@ export function MultiListingPlans({
         ))}
       </ul>
       <p className="text-xs leading-5 text-muted-foreground">
-        {`${formatPlanPrice(PACKAGE_SLOT_PRICE_CENTS_PER_30_DAYS)} per slot per 30 days, from ${PACKAGE_MIN_SLOTS} slots (type any number at checkout). All slots end together and include templates, Copy post, bulk actions, and spreadsheet upload. Prepaid; does not renew automatically. Refunds only where the law requires — see Terms. Every seller's ID is reviewed and every post is reviewed before going live. Paid online up to Ozow's single-payment limit; above that, or more than ${PACKAGE_MAX_ONLINE_SLOTS} slots, by invoice at the same price.`}{" "}
+        {`${formatPlanPrice(PACKAGE_SLOT_PRICE_CENTS_PER_30_DAYS)} per slot per 30 days, from ${PACKAGE_MIN_SLOTS} slots (type any number at checkout). All slots end together and include templates, Copy post, bulk actions, and spreadsheet upload. Prepaid; does not renew automatically. Refunds only where the law requires — see Terms. Every seller's ID is reviewed and every post is reviewed before going live. You can pay up to ${onlineMaxCents === null ? "Ozow's single-payment limit" : formatPlanPrice(onlineMaxCents)} online in one payment. Above that, we send an invoice at the same price.`}{" "}
         <a
           href={`mailto:${BILLING_EMAIL}?subject=Invoice%20for%20a%20Multi-listing%20package`}
           className="font-semibold text-link underline-offset-4 hover:underline"
