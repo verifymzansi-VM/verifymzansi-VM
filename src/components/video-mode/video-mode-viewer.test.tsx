@@ -53,12 +53,14 @@ const isHidden = (element: Element | null) => Boolean(element?.closest("[inert]"
 async function renderPlaying() {
   // Start on a fixture post that opens on its video.
   const slides = buildFixtureSlides();
-  const first = slides.find((slide) => slide.media[0]?.kind === "video");
-  if (!first) throw new Error("fixtures need a post that opens on a video");
+  const opening = slides.find((slide) => slide.media[0]?.kind === "video");
+  if (!opening) throw new Error("fixtures need a post that opens on a video");
+  // With a website, so the post has a More button.
+  const first = { ...opening, website: "https://example.co.za" };
   render(
     <VideoModeViewer
       initialBrowse={defaultBrowse(first.vertical)}
-      fixtures={[first, ...slides.filter((slide) => slide !== first)]}
+      fixtures={[first, ...slides.filter((slide) => slide !== opening)]}
     />
   );
   await act(async () => {
@@ -91,6 +93,7 @@ describe("Video mode auto-hide", () => {
     expect(isHidden(screen.getByRole("link", { name: /^Details/ }))).toBe(false);
     expect(isHidden(screen.getByRole("group", { name: "Post actions" }))).toBe(false);
     expect(isHidden(screen.getByRole("button", { name: /Share this post/ }))).toBe(false);
+    expect(isHidden(screen.getByRole("button", { name: "Report this post" }))).toBe(false);
     expect(isHidden(screen.getByRole("heading", { level: 1 }))).toBe(false);
     expect(isHidden(screen.getByRole("slider", { name: "Seek playback" }))).toBe(false);
     expect(isHidden(screen.getByRole("button", { name: "Turn sound on" }))).toBe(false);

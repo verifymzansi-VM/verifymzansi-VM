@@ -106,6 +106,10 @@
     clip: rect(0 0 0 0);
     white-space: nowrap;
   }
+  /* Without its number the views icon says nothing; its room goes to Report. */
+  .vm-actions .vm-views {
+    display: none;
+  }
   .vm-actions,
   .vm-sections nav {
     gap: 8px;

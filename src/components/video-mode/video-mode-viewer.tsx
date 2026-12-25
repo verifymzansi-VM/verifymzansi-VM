@@ -15,6 +15,7 @@ import {
   CircleButton,
   ActionBar,
   FilterButton,
+  hasMoreOptions,
   MoreSheet,
   PostSummary,
   SECTION_ICONS,
@@ -1166,7 +1167,7 @@ export function VideoModeViewer({
         />
         <span className="sr-only">VerifyMzansi Video mode</span>
         <div className="ml-auto flex items-center gap-1">
-          {activeSlide && !ended ? (
+          {activeSlide && !ended && hasMoreOptions(activeSlide) ? (
             <CircleButton label="More options" onClick={() => setMoreOpen(true)}>
               <MoreHorizontal className={VM_GLYPH} aria-hidden="true" />
             </CircleButton>

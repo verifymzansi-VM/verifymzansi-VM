@@ -9,6 +9,7 @@ import {
   Check,
   ChevronRight,
   Eye,
+  Flag,
   Globe,
   Loader2,
   MapPin,
@@ -317,7 +318,7 @@ const RAIL_ITEM = cn("flex min-w-11 flex-col items-center gap-1 rounded-2xl p-0.
 
 /**
  * Views, like, then the ways to reach the poster that are not already the
- * action bar's main button (sideContacts), then share.
+ * action bar's main button (sideContacts), then share and report.
  */
 export function ActionRail({
   slide,
@@ -345,7 +346,7 @@ export function ActionRail({
       className="vm-actions relative flex flex-col items-center gap-2.5"
     >
       {/* First, in the same circle as Like; not a button: views only count. */}
-      <div className="flex min-w-11 flex-col items-center gap-1 p-0.5">
+      <div className="vm-views flex min-w-11 flex-col items-center gap-1 p-0.5">
         <span className={VM_CIRCLE} aria-hidden="true">
           <Eye className={VM_GLYPH} />
         </span>
@@ -479,6 +480,22 @@ export function ActionRail({
           <Share2 className={VM_GLYPH} aria-hidden="true" />
         )}
       </CircleButton>
+      <ReportDialog
+        targetId={slide.id}
+        targetType={slide.targetType}
+        targetName={slide.title}
+        contentClassName={VM_DIALOG_SHEET}
+        trigger={
+          <button type="button" aria-label="Report this post" className={RAIL_ITEM}>
+            <span className={VM_CIRCLE}>
+              <Flag className={VM_GLYPH} aria-hidden="true" />
+            </span>
+            <span className={RAIL_TEXT} aria-hidden="true">
+              Report
+            </span>
+          </button>
+        }
+      />
 
       <span
         className={
@@ -499,6 +516,11 @@ export function ActionRail({
 const ROW =
   "flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
+/** Whether the sheet has anything to show; without it there is no More button. */
+export function hasMoreOptions(slide: FeedSlide): boolean {
+  return Boolean(slide.mapUrl || slide.website);
+}
+
 export function MoreSheet({
   slide,
   open,
@@ -508,8 +530,8 @@ export function MoreSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  // WhatsApp, Call and Enquire are in the right column or the action bar, so
-  // the sheet keeps the rest: directions, website and reporting.
+  // WhatsApp, Call, Enquire and Report are in the right column or the action
+  // bar, so the sheet keeps the rest: directions and website.
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -518,7 +540,7 @@ export function MoreSheet({
       >
         <SheetHeader className="px-2 pb-2 text-left">
           <SheetTitle className="line-clamp-1 pr-10">{slide.title}</SheetTitle>
-          <SheetDescription>Directions, website and reporting.</SheetDescription>
+          <SheetDescription>Directions and website.</SheetDescription>
         </SheetHeader>
         <div className="space-y-1">
           {slide.mapUrl ? (
@@ -544,14 +566,6 @@ export function MoreSheet({
               Website
             </a>
           ) : null}
-          <ReportDialog
-            targetId={slide.id}
-            targetType={slide.targetType}
-            targetName={slide.title}
-            triggerLabel="Report this post"
-            className={cn(ROW, "h-auto justify-start [&_svg]:h-5 [&_svg]:w-5")}
-            contentClassName={VM_DIALOG_SHEET}
-          />
         </div>
       </SheetContent>
     </Sheet>
