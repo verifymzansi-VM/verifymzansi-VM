@@ -13,7 +13,10 @@
 set -uo pipefail
 
 mode="${1:-}"
-case "$mode" in open | close) ;; *) echo "usage: $0 open|close" >&2; exit 2 ;; esac
+if [ "$mode" != open ] && [ "$mode" != close ]; then
+  echo "usage: $0 open|close" >&2
+  exit 2
+fi
 
 if [ -z "${SUPABASE_NETWORK_TOKEN:-}" ]; then
   echo "::warning::Database logins are not limited to the backup's address: SUPABASE_NETWORK_TOKEN is not set in the backup environment (docs/RUNBOOK.md, 'Database login addresses')."
