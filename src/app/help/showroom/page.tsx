@@ -4,6 +4,7 @@ import { Eye, Heart, MapPin, PlayCircle, Shuffle, Sparkles, UserX } from "lucide
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { InfoHero, SectionHeading } from "@/components/safety/info-hero";
+import { brandGoldButtonClassName } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
@@ -77,7 +78,7 @@ export default function ShowroomHelpPage() {
           description="Fair turns for every post, and views counted honestly."
           breadcrumbs={[{ label: "Help" }, { label: "Showroom" }]}
           actions={
-            <Button asChild variant="trust-verified" size="lg">
+            <Button asChild variant="trust-gold" size="lg" className={brandGoldButtonClassName}>
               <Link href="/dashboard/metrics">See your post&apos;s turns</Link>
             </Button>
           }

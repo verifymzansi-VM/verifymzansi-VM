@@ -187,7 +187,8 @@ function getInitialSlideStyle(
 
 /** The round glass button used by the arrows. */
 const CONTROL_BUTTON_CLASSES = cn(
-  "absolute z-30 h-11 w-11 items-center justify-center rounded-full",
+  // Above every card: a slide's own z-index goes up to 100.
+  "absolute z-[110] h-11 w-11 items-center justify-center rounded-full",
   "border border-slate-900/10 bg-white/75 text-slate-800 shadow-[0_10px_30px_-12px_rgba(15,23,42,0.35)] backdrop-blur-md",
   "transition-all duration-200 hover:scale-105 hover:bg-white active:scale-95",
   "dark:border-white/15 dark:bg-slate-950/60 dark:text-white dark:hover:bg-slate-950/80",

@@ -5,6 +5,8 @@ import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { StatePanel, StatePanelPage } from "@/components/shared/state-panel";
 
+export const metadata = { title: "Page not found" };
+
 export default function NotFound() {
   return (
     <div className="flex min-h-screen flex-col bg-hero-mesh">

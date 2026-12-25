@@ -334,6 +334,25 @@ test("message rail opens a private enquiry and action labels stay plain", async 
   await expect(share).toContainText("0");
   await share.hover();
   await expect(share.locator(".viewer-action-label")).toHaveCSS("opacity", "1");
+  // The labels open beside the buttons, so they never cover a count,
+  // and the scrolling rail does not cut them off.
+  const misplaced = await actions.evaluate((rail) => {
+    const box = (element: Element) => element.getBoundingClientRect();
+    const counts = [...rail.querySelectorAll(".tabular-nums")].map(box);
+    const edge = box(rail.closest(".viewer-rail")!).left;
+    return [...rail.querySelectorAll(".viewer-action-label")]
+      .filter((label) => {
+        const a = box(label);
+        return (
+          a.left < edge ||
+          counts.some(
+            (b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+          )
+        );
+      })
+      .map((label) => label.textContent);
+  });
+  expect(misplaced).toEqual([]);
   await expect(share).not.toHaveAttribute("title");
   await page.getByRole("button", { name: "Next profile", exact: true }).click();
   const directions = actions.getByRole("link", { name: /in maps/ });

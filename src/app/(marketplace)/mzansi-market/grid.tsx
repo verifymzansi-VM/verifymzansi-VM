@@ -404,7 +404,8 @@ export function MzansiMarketGrid() {
         items={listings.map((listing) => ({ table: "listings" as const, id: listing.id }))}
         surface="market_list"
       />
-      <div className="flex items-center justify-between">
+      {/* On phones and tablets the filter tab rests on the right wall: stay clear of it. */}
+      <div className="flex items-center justify-between pr-4 lg:pr-0">
         <p className="text-sm text-muted-foreground" aria-live="polite" role="status">
           <span className="font-medium text-foreground">{totalCount}</span> listing
           {totalCount !== 1 ? "s" : ""} found
@@ -421,7 +422,7 @@ export function MzansiMarketGrid() {
           <button
             type="button"
             onClick={() => setViewMode("grid")}
-            className={`flex h-8 w-8 items-center justify-center rounded-full transition-all duration-200 ${
+            className={`flex h-11 w-11 items-center lg:h-8 lg:w-8 justify-center rounded-full transition-all duration-200 ${
               viewMode === "grid"
                 ? "bg-background text-brand-green shadow-sm ring-1 ring-black/5"
                 : "text-muted-foreground hover:text-foreground"
@@ -434,7 +435,7 @@ export function MzansiMarketGrid() {
           <button
             type="button"
             onClick={() => setViewMode("list")}
-            className={`flex h-8 w-8 items-center justify-center rounded-full transition-all duration-200 ${
+            className={`flex h-11 w-11 items-center lg:h-8 lg:w-8 justify-center rounded-full transition-all duration-200 ${
               viewMode === "list"
                 ? "bg-background text-brand-green shadow-sm ring-1 ring-black/5"
                 : "text-muted-foreground hover:text-foreground"

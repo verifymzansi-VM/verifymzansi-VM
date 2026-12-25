@@ -8,7 +8,6 @@ import { contactPhone, whatsappLink } from "@/lib/utils/contact-links";
 import Image from "next/image";
 import {
   Building2,
-  CalendarPlus,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -19,7 +18,6 @@ import {
   Music2,
   Play,
   Ticket,
-  Timer,
   Users,
   UtensilsCrossed,
 } from "lucide-react";
@@ -27,6 +25,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { EventCountdownPanel } from "@/components/listings/event-countdown";
 import { PromotionContactActions } from "@/components/listings/promotion-contact-actions";
 import { BusinessStickers } from "@/components/trust/business-stickers";
 import { ID_REVIEWED_TRUST_LEVEL } from "@/lib/business-verification/public";
@@ -158,88 +157,27 @@ const CONTACT_METHOD_LABELS: Record<string, string> = {
 /* ─── Countdown (isolated so the 1s tick doesn't re-render the whole page) ─── */
 function EventCountdown({
   targetDate,
-  label,
+  phase,
   calendarUrl,
 }: {
   targetDate: string | null;
-  label: string;
+  phase: "upcoming" | "ongoing";
   calendarUrl: string | null;
 }) {
-  const [timeLeft, setTimeLeft] = useState<{
-    days: number;
-    hours: number;
-    minutes: number;
-    seconds: number;
-  } | null>(null);
+  // Set in the browser only: the server's clock would not match.
+  const [remaining, setRemaining] = useState(0);
 
   useEffect(() => {
     if (!targetDate) return;
-
-    function compute() {
-      const diff = new Date(targetDate!).getTime() - Date.now();
-      if (diff <= 0) {
-        setTimeLeft(null);
-        return;
-      }
-      setTimeLeft({
-        days: Math.floor(diff / 86_400_000),
-        hours: Math.floor((diff % 86_400_000) / 3_600_000),
-        minutes: Math.floor((diff % 3_600_000) / 60_000),
-        seconds: Math.floor((diff % 60_000) / 1000),
-      });
-    }
-
+    const target = new Date(targetDate).getTime();
+    const compute = () => setRemaining(Math.max(0, target - Date.now()));
     compute();
     const interval = setInterval(compute, 1000);
     return () => clearInterval(interval);
   }, [targetDate]);
 
-  if (!timeLeft) return null;
-
-  return (
-    <div
-      role="timer"
-      className="grid gap-3 rounded-3xl bg-gradient-to-br from-[#063b31] to-[#052520] p-4 text-white shadow-sm"
-    >
-      <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-amber-300">
-        <Timer className="h-4 w-4" />
-        <span className="inline">{label}</span>
-      </div>
-      <div className="grid grid-cols-4 gap-2 text-center">
-        {[
-          { value: timeLeft.days, label: "Days" },
-          { value: timeLeft.hours, label: "Hours" },
-          { value: timeLeft.minutes, label: "Min" },
-          { value: timeLeft.seconds, label: "Sec" },
-        ].map((unit) => (
-          <div key={unit.label} className="rounded-xl bg-white/10 py-2 ring-1 ring-white/15">
-            <div className="text-2xl font-semibold tabular-nums sm:text-3xl">
-              {String(unit.value).padStart(2, "0")}
-            </div>
-            <div className="text-xs text-white/80">{unit.label}</div>
-          </div>
-        ))}
-      </div>
-      {calendarUrl && (
-        <Button
-          asChild
-          variant="outline"
-          size="sm"
-          className="min-h-11 w-full justify-center gap-1 text-sm text-foreground"
-        >
-          <a
-            href={calendarUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Add to Calendar"
-          >
-            <CalendarPlus className="h-3.5 w-3.5" />
-            <span>Add to calendar</span>
-          </a>
-        </Button>
-      )}
-    </div>
-  );
+  if (!targetDate) return null;
+  return <EventCountdownPanel remaining={remaining} phase={phase} calendarUrl={calendarUrl} />;
 }
 
 export function PromotionDetailContent({
@@ -699,7 +637,7 @@ export function PromotionDetailContent({
       >
         <EventCountdown
           targetDate={countdownTarget}
-          label={eventState === "upcoming" ? "Starts in" : "Ends in"}
+          phase={eventState === "upcoming" ? "upcoming" : "ongoing"}
           calendarUrl={calendarUrl}
         />
         {/* ═══ TITLE BAR — fallback when no media hero ═══ */}
