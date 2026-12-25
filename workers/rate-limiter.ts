@@ -139,9 +139,16 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
     { limit: 300, ttl: 3600 },
     { limit: 1000, ttl: 86400 },
   ],
+  // Changing a password and saving a new one from a reset link: per account.
+  // The address, which many people on one mobile network share, has the wider
+  // ceiling; a reset also needs the emailed link.
   "auth:change-password": [
     { limit: 5, ttl: 60 }, // 5 per minute
     { limit: 10, ttl: 3600 }, // 10 per hour
+  ],
+  "auth:change-password:address": [
+    { limit: 50, ttl: 60 },
+    { limit: 100, ttl: 3600 },
   ],
   // Each server-side check of the current password when a signed-in member
   // changes it (a sign-in without CAPTCHA), per account.
@@ -152,6 +159,12 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
   "auth:reset-password": [
     { limit: 5, ttl: 60 }, // 5 per minute
     { limit: 10, ttl: 3600 }, // 10 per hour
+  ],
+  // Twice the reset links one address can ask for in an hour, because an
+  // account with an authenticator sends the form again after its code.
+  "auth:reset-password:address": [
+    { limit: 50, ttl: 60 },
+    { limit: 300, ttl: 3600 },
   ],
   // Per address, with room for a busy mobile network. The guards for one
   // person are the CAPTCHA and the per-email limits below.
@@ -342,9 +355,11 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
     { limit: 30, ttl: 60 },
     { limit: 50, ttl: 3600 },
   ],
+  // Per network address, which many members share; the budgets for one member
+  // and one new address are below.
   "account:email-change": [
-    { limit: 3, ttl: 60 }, // 3 per minute
-    { limit: 5, ttl: 3600 }, // 5 per hour
+    { limit: 30, ttl: 60 },
+    { limit: 50, ttl: 3600 },
   ],
   // Foundation email changes (each sends two emails, no CAPTCHA): per
   // account, per account and new address, per new address and platform-wide.

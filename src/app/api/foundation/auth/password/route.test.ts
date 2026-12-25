@@ -116,6 +116,11 @@ it("checks canonical identity, account protection and breach status before one u
   const response = await POST(request());
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ ok: true });
+  expect(limit).toHaveBeenNthCalledWith(1, {
+    key: expect.any(String),
+    action: "auth:change-password:address",
+    degradedMode: "block",
+  });
   expect(limit).toHaveBeenLastCalledWith({
     key: "account:" + id,
     action: "auth:change-password",

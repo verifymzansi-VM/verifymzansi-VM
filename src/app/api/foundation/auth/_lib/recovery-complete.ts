@@ -49,16 +49,16 @@ export async function handleFoundationRecoveryCompletion(request: NextRequest, m
     return reply({ error: "Recovery is unavailable" }, 503);
   }
   try {
-    const reserve = async (key: string) => {
-      const limit = await checkRateLimit({
-        key,
-        action: mutate ? "auth:reset-password" : "profile:read",
-        degradedMode: "block",
-      });
+    const reserve = async (key: string, action: string) => {
+      const limit = await checkRateLimit({ key, action, degradedMode: "block" });
       if (limit.limited || limit.degraded)
         throw new FoundationPasswordUpdateError(limit.degraded ? 503 : 429, "unavailable");
     };
-    await reserve(getClientRateLimitIdentity(request).key);
+    // Many people share one mobile network address, so it has the wider ceiling.
+    await reserve(
+      getClientRateLimitIdentity(request).key,
+      mutate ? "auth:reset-password:address" : "profile:read:address"
+    );
     const caller = await context.authenticateCaller();
     if (!caller.recovery || !caller.resetPassword)
       return context.respond(
@@ -97,7 +97,7 @@ export async function handleFoundationRecoveryCompletion(request: NextRequest, m
     if (member === "unavailable") throw new FoundationSessionError(503);
     // The page needs only the answer; ids stay on the server.
     if (!mutate) return context.respond(reply({ valid: true }));
-    await reserve("account:" + caller.accountId);
+    await reserve("account:" + caller.accountId, "auth:reset-password");
     // The page asks for the authenticator code, then sends the form again.
     if (member === "code") throw new FoundationPasswordUpdateError(403, "mfa_required");
     const parsed = foundationRecoveryResetSchema.safeParse(
