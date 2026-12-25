@@ -230,7 +230,7 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
   // database's site-wide daily limit on codes caps the SMS cost.
   "otp:send:ip": [
     { limit: 100, ttl: 3600 }, // 100 per hour per address
-    { limit: 300, ttl: 86400 }, // 300 per day per address
+    { limit: 150, ttl: 86400 }, // 150 per day: under a third of the site-wide 500
   ],
   "otp:verify": [
     { limit: 60, ttl: 60 }, // 60 per minute per address
@@ -247,8 +247,14 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
   // ── Profile ──────────────────────────────────────────
   "profile:update": [{ limit: 10, ttl: 60 }],
   "profile:update:address": [{ limit: 100, ttl: 60 }],
-  "profile:avatar": [{ limit: 5, ttl: 60 }],
-  "profile:avatar:address": [{ limit: 50, ttl: 60 }],
+  "profile:avatar": [
+    { limit: 5, ttl: 60 },
+    { limit: 30, ttl: 86400 },
+  ],
+  "profile:avatar:address": [
+    { limit: 50, ttl: 60 },
+    { limit: 300, ttl: 86400 },
+  ],
   // The signed-in owner's own photo, shown in the top bar on every page.
   "profile:avatar:read": [{ limit: 120, ttl: 60 }],
   "profile:avatar:read:address": [{ limit: 1200, ttl: 60 }],
@@ -296,6 +302,7 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
   "verification:manual-location:address": [{ limit: 120, ttl: 60 }],
   // "Detect province and city": a suggestion only, kept apart from manual saving.
   "verification:location-detect": [{ limit: 10, ttl: 60 }],
+  "verification:location-detect:address": [{ limit: 120, ttl: 60 }],
   // Business verification (CIPC / Seen stickers). Submissions are keyed per
   // account + business: five a day is ample for honest retries.
   // The preview says whether a file looks like an original CIPC download; a
@@ -412,6 +419,10 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
     { limit: 1200, ttl: 60 },
     { limit: 6000, ttl: 3600 },
   ],
+  // Photos, not requests (one request holds up to ten), per account: each one
+  // is processed before it is stored. Room for a full 100-post package with ten
+  // photos a post, and half as many again for retries and changes.
+  "media:photo": [{ limit: 1500, ttl: 86400 }],
 
   // ── Contact ──────────────────────────────────────────
   // Tap-to-reveal of a poster's number: enough for real buyers, too slow to harvest.

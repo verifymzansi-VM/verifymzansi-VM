@@ -24,8 +24,9 @@ const log = createLogger("LocationSuggestion");
 /** Detection attempts per account per window, kept apart from manual saving
  * so using them up never blocks picking the province and city by hand. This
  * counter is in memory, so it holds per Worker instance only; the bulk control
- * is the shared per-client limit (action "verification:location-detect" in
- * workers/rate-limiter.ts) that handleFoundationOwnerRoute checks first. */
+ * is the shared limit handleFoundationOwnerRoute checks first: per account, with
+ * a wider ceiling for the network address (action "verification:location-detect"
+ * in workers/rate-limiter.ts). */
 const DETECTION_CAP = 10;
 
 type Suggestion = { detected: boolean; province: string | null; city: string | null };
@@ -73,6 +74,7 @@ export async function POST(request: NextRequest) {
     action: "verification:location-detect",
     mutate: false,
     requireCaller: true,
+    accountLimit: true,
     unavailableMessage: "Location detection is unavailable",
     signInMessage: "Sign in to manage verification",
     command: async (api, _input, caller) => {

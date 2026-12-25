@@ -195,7 +195,9 @@ export async function handleFoundationRecoveryCompletion(request: NextRequest, m
             error:
               error.reason === "mfa_required"
                 ? "Verify your authenticator before trying again"
-                : "Recovery could not be completed",
+                : error.status === 429
+                  ? "Too many attempts. Please wait a few minutes, then try again."
+                  : "Recovery could not be completed",
             code: error.reason === "mfa_required" ? "mfa_required" : "recovery_refused",
           },
           error.status

@@ -143,7 +143,9 @@ it.each(["auth:reset-password:address", "auth:reset-password"])(
     limit.mockImplementation(async ({ action }: { action: string }) => ({
       limited: action === used,
     }));
-    expect((await POST(request())).status).toBe(429);
+    const response = await POST(request());
+    expect(response.status).toBe(429);
+    expect((await response.json()).error).toMatch(/Please wait a few minutes/);
     expect(reset).not.toHaveBeenCalled();
   }
 );
