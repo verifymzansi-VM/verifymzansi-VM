@@ -19,13 +19,13 @@
     ],
     "notYetCompared": [],
     "howToCompare": "In the Supabase SQL editor (read-only), run `set search_path to \"$user\", public;` first, so pg_get_indexdef prints `extensions.gin_trgm_ops` as the replay does, then run database/foundation/fingerprint.sql unchanged and compare each row with categories below.",
-    "matchedThroughUpdate": "20261224050000_admin_home_growth_figures.sql",
+    "matchedThroughUpdate": "20261224061318_more_messages_per_post.sql",
     "matchedFingerprints": {
       "column_grants": "5e5623672e80b927048d8553487d5442",
       "columns": "2e17ebb25ebf0505c900e5c1fd5a793b",
       "constraints": "54b9a2b063862fd38246da73f98e748f",
       "event_triggers": "821f7d069c595c075754fad9309136ac",
-      "function_bodies": "623f586b80361c39fba0871bf2e24733",
+      "function_bodies": "62056a125440bccedc19301ab75f949d",
       "function_grants": "f86d6671e80e2b080218c72d7378b328",
       "function_metadata": "3571544665bdc011d3e1a9f56bc3f7bd",
       "indexes": "d152e3ef53e8bfde332938193de7143d",
@@ -33,9 +33,7 @@
       "row_level_security": "aa4ffb70e3cd7607aeadf7d216a45d58",
       "triggers": "c67e1bb52578ba2ff189eb216b8589cd"
     },
-    "pendingApplication": [
-      "20261224061318_more_messages_per_post.sql"
-    ]
+    "pendingApplication": []
   },
   "knownDifferences": [
     "Reference data is not fingerprinted. candidate.sql seeds posting-terms version posting-v2, which production does not hold: production has posting-v1 and posting-v3 (current since 20261109173012_posting_terms_v3.sql), and posting-v4 once 20261112122001_publish_posting_terms_v4.sql is applied (current from 20261112173841_switch_posting_terms_v4.sql).",
