@@ -405,7 +405,7 @@ export function MzansiMarketGrid() {
         surface="market_list"
       />
       {/* On phones and tablets the filter tab rests on the right wall: stay clear of it. */}
-      <div className="flex items-center justify-between pr-4 lg:pr-0">
+      <div className="flex items-center justify-between pr-8 lg:pr-0">
         <p className="text-sm text-muted-foreground" aria-live="polite" role="status">
           <span className="font-medium text-foreground">{totalCount}</span> listing
           {totalCount !== 1 ? "s" : ""} found

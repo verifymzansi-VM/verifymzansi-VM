@@ -16,7 +16,8 @@ export function EventCountdownPanel({
   phase: "upcoming" | "ongoing";
   calendarUrl: string | null;
 }) {
-  if (remaining <= 0) return null;
+  // Also covers a date that cannot be read (NaN).
+  if (!(remaining > 0)) return null;
   const label = phase === "upcoming" ? "Event starts in" : "Event ends in";
   const units = [
     { value: Math.floor(remaining / 86_400_000), label: "days" },

@@ -260,12 +260,12 @@
 .viewer-action-label {
   position: absolute;
   top: 24px;
-  right: calc(50% + 32px);
+  right: calc(50% + 30px);
   transform: translateY(-50%);
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
-  padding: 6px 8px;
+  padding: 6px 7px;
   border-radius: 9999px;
   font-size: 12px;
   line-height: 1;
@@ -300,9 +300,9 @@
 }
 
 /* The rail scrolls on short windows, which would cut off the labels beside its
-   buttons, so its box fills the gap up to the media (60px) without taking clicks. */
+   buttons, so its box fills the gap up to the media (60px) without taking clicks.
+   It stays unpositioned: the share message is placed against the whole slide. */
 .viewer-rail {
-  position: relative;
   z-index: 30;
   width: 164px;
   margin-left: -60px;
