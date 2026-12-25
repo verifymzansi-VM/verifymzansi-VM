@@ -1001,13 +1001,14 @@ test.describe("staff review with an authenticator", () => {
         .fill("Copied photos confirmed against the original seller's profile.");
       // Hiding asks once more before it is sent.
       await act.getByRole("button", { name: "Apply action" }).click();
-      await act.getByRole("button", { name: "Yes, hide this content" }).click();
+      const sure = admin.page.getByRole("dialog", { name: "Hide this content?" });
+      await sure.getByRole("button", { name: "Yes, hide this content" }).click();
       await expect.poll(() => admin.reply("/api/admin/flagging/action").length).toBe(1);
       expect(admin.reply("/api/admin/flagging/action")[0]).toMatchObject({
         status: 200,
         body: { success: true, action: "hide", status: "applied" },
       });
-      await expect(act).toBeHidden();
+      await expect(admin.page.getByRole("dialog")).toHaveCount(0);
       expect(admin.failures).toEqual([]);
       expect(admin.outside).toEqual([]);
     } finally {
