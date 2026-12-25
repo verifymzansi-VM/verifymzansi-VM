@@ -259,7 +259,8 @@ Production is the `verifymzansi` Cloudflare Worker on `verifymzansi.com` (see
 
   <!-- secrets:backup -->
   - `SUPABASE_BACKUP_DB_PASSWORD`, `BACKUP_R2_ACCESS_KEY_ID`,
-    `BACKUP_R2_SECRET_ACCESS_KEY`, `HEARTBEAT_URL_DATABASE_BACKUP`
+    `BACKUP_R2_SECRET_ACCESS_KEY`, `HEARTBEAT_URL_DATABASE_BACKUP`,
+    `SUPABASE_NETWORK_TOKEN` (optional; see "Database login addresses")
 
   <!-- /secrets:backup -->
 
@@ -1211,10 +1212,10 @@ Owner steps (the agent never changes live settings):
    `https://verifymzansi.com/auth/callback` (exact path). Under Authentication →
    Attack Protection: CAPTCHA on with Turnstile. Also switch on the Auth audit
    log copy in the database.
-2. Supabase → Account → Access Tokens → create a token named
-   `verifymzansi-release-check`. GitHub → Settings → Environments → `production`
-   → add the secret `SUPABASE_ACCESS_TOKEN` with that token. (A Supabase access
-   token could also change settings; this check only reads.)
+2. Supabase → Account → Access Tokens → create a scoped token named
+   `verifymzansi-release-check`, for the London project only, with only "Auth
+   config: Read only". GitHub → Settings → Environments → `production` → add the
+   secret `SUPABASE_ACCESS_TOKEN` with that token.
 3. Run Deploy once (or wait for the next release) and read the step summary of
    "Recheck live sign-in settings". Send the agent the names of any settings
    that differ or are not in the live answer, never their values.
@@ -1383,6 +1384,34 @@ fails, so the failure alert fires.
   email, so the optional `HEARTBEAT_URL_DATABASE_BACKUP` heartbeat (see
   [Monitoring and Alerts](#monitoring-and-alerts)) is what catches backups that
   silently stop once schedules are paused.
+
+### Database login addresses
+
+Only the backup job signs in to the database directly; the website uses the
+HTTPS API, which this list does not affect. With the secret
+`SUPABASE_NETWORK_TOKEN` in the `backup` environment, each run puts its own
+address on the project's network restrictions list, dumps, and leaves the list
+accepting nobody (`.github/backup/database-access.sh`; "nobody" is two
+documentation-only addresses, because an empty list accepts everyone). Without
+the secret the list is not touched and the run warns. If the list cannot be
+changed or confirmed, the backup is still stored when the login works, and the
+run then fails.
+
+Owner steps:
+
+1. Supabase > Account > Access Tokens: create a scoped token named
+   `verifymzansi-backup-network`, for the London project only, with only
+   "Network restrictions: Read and write".
+2. GitHub > Settings > Environments > `backup`: add it as
+   `SUPABASE_NETWORK_TOKEN`.
+3. Actions > Database Backup > Run workflow. The run must be green; then
+   Supabase > Project Settings > Database > Network Restrictions shows only
+   `192.0.2.1/32` and `2001:db8::1/128`.
+
+Each run replaces the whole list. To sign in from a computer, add its address
+there for the time it is needed. When the token expires, runs fail until it is
+replaced; to go back to accepting every address, delete the secret and choose
+"Allow all access" in the same place.
 
 ### Restoring
 
