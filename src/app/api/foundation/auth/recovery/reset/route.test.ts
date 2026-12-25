@@ -159,8 +159,8 @@ it("opens the page for an account with two-step sign-in and asks for its code be
 it.each([
   ["a closed account or ended session", true, { code: "42501", details: null }],
   [
-    "an authenticator app still to be set up",
-    false,
+    "an app to set up on an account whose verified session has one",
+    true,
     { code: "42501", details: "second_step_setup_required" },
   ],
   ["a code the verified session does not owe", false, codeRequired],
@@ -170,6 +170,17 @@ it.each([
   expect(await (await GET(check())).json()).toEqual({ valid: false });
   expect((await POST(request())).status).toBe(401);
   expect(reset).not.toHaveBeenCalled();
+});
+it("resets the password of an account that has not set up its authenticator app yet", async () => {
+  rpc.mockResolvedValue({
+    data: null,
+    error: { code: "42501", details: "second_step_setup_required" },
+  });
+  expect(await (await GET(check())).json()).toEqual({ valid: true });
+  expect((await POST(request(payload, APP, true, { binding: null }))).status).toBe(401);
+  expect(reset).not.toHaveBeenCalled();
+  expect((await POST(request())).status).toBe(200);
+  expect(reset).toHaveBeenCalledExactlyOnceWith(payload.password);
 });
 it("still checks the link itself for an account with two-step sign-in", async () => {
   authenticate.mockResolvedValue({ ...caller(), authenticatorStepMissing: true });
