@@ -347,6 +347,13 @@ describe("scheduled monitoring reports what it checked", () => {
         expect(step.run).toBe('rm -f "$RUNNER_TEMP/db-url"');
         continue;
       }
+      // Nor may a failed dump leave the runner's address listed. A failure
+      // here is recorded in problems.txt, which fails the run after the upload.
+      if (step.name === "Stop accepting database logins") {
+        expect(step.if).toBe("always()");
+        expect(step.run).toBe("bash .github/backup/database-access.sh close");
+        continue;
+      }
       expect(step.if).toBeUndefined();
       expect(step["continue-on-error"]).toBeUndefined();
       expect(step.run ?? "").not.toMatch(/\|\| true/);
@@ -522,6 +529,90 @@ describe("backup and alert scripts, run for real on sample inputs", () => {
   }
 
   const awkFile = (name: string) => posix(`.github/backup/${name}`);
+
+  // Runs database-access.sh with a stand-in curl that records what it is sent
+  // and answers from `replies` in turn ("" = the request failed).
+  function access(mode: "open" | "close", replies: string[], token = "test-token") {
+    return withDir((dir) => {
+      mkdirSync(path.join(dir, "bin"));
+      replies.forEach((reply, index) => writeFileSync(path.join(dir, `reply-${index + 1}`), reply));
+      writeFileSync(
+        path.join(dir, "bin", "curl"),
+        [
+          "#!/usr/bin/env bash",
+          'case "$*" in *cdn-cgi/trace*) printf "fl=1\\nip=203.0.113.9\\n"; exit 0 ;; esac',
+          'cat >> "$FAKE/stdin"; printf "%s\\n" "$*" >> "$FAKE/calls"',
+          'n=$(wc -l < "$FAKE/calls" | tr -d " ")',
+          '[ -s "$FAKE/reply-$n" ] || exit 22',
+          'cat "$FAKE/reply-$n"',
+        ].join("\n"),
+        { mode: 0o755 }
+      );
+      const result = sh(
+        dir,
+        `export PATH="$PWD/bin:$PATH" FAKE="$PWD" RUNNER_TEMP="$PWD"; bash "${posix(".github/backup/database-access.sh")}" ${mode}`,
+        {
+          SUPABASE_NETWORK_TOKEN: token,
+          SUPABASE_PROJECT_REF: "ref",
+          RETRY_SECONDS: "0",
+          CONFIRM_TRIES: "3",
+        }
+      );
+      const read = (name: string) =>
+        existsSync(path.join(dir, name)) ? readFileSync(path.join(dir, name), "utf8") : "";
+      return {
+        ...result,
+        calls: read("calls"),
+        stdin: read("stdin"),
+        problems: read("backup/problems.txt"),
+      };
+    });
+  }
+  const listed = (status: string, v4: string[]) =>
+    JSON.stringify({
+      status,
+      config: { dbAllowedCidrs: v4, dbAllowedCidrsV6: ["2001:db8::1/128"] },
+    });
+  const NOBODY = "192.0.2.1/32";
+  const RUNNER = "203.0.113.9/32";
+
+  it("accepts database logins from the runner only, then from nobody", () => {
+    const open = access("open", [
+      listed("stored", [RUNNER, NOBODY]),
+      listed("applied", [RUNNER, NOBODY]),
+    ]);
+    expect(open.status, open.log).toBe(0);
+    expect(open.problems).toBe("");
+    expect(open.calls).toContain(`"dbAllowedCidrs":["${NOBODY}","${RUNNER}"]`);
+    const close = access("close", [listed("applied", [NOBODY])]);
+    expect(close.status, close.log).toBe(0);
+    expect(close.problems).toBe("");
+    // Never an empty list, which would accept every address.
+    expect(close.calls).toContain(
+      `{"dbAllowedCidrs":["${NOBODY}"],"dbAllowedCidrsV6":["2001:db8::1/128"]}`
+    );
+    // The token is sent on stdin, never on a command line or to the log.
+    for (const run of [open, close]) {
+      expect(run.stdin).toContain("Bearer test-token");
+      expect(run.calls + run.log).not.toContain("test-token");
+    }
+  });
+
+  it("records a login list it could not change or confirm and lets the backup go on", () => {
+    const refused = access("close", ["", "", ""]);
+    expect(refused.status, refused.log).toBe(0);
+    expect(refused.problems).toContain("not changed (close");
+    const unconfirmed = access("close", Array(4).fill(listed("applied", [NOBODY, RUNNER])));
+    expect(unconfirmed.status, unconfirmed.log).toBe(0);
+    expect(unconfirmed.problems).toContain("not confirmed (close");
+  });
+
+  it("changes nothing about database logins without its token", () => {
+    const run = access("open", [], "");
+    expect(run.status, run.log).toBe(0);
+    expect(run.calls + run.problems).toBe("");
+    expect(run.log).toContain("::warning::");
+  });
 
   it("counts one row per COPY line, escaped newlines included", () =>
     withDir((dir) => {

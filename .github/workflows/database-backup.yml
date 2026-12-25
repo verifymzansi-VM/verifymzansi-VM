@@ -84,11 +84,29 @@ jobs:
           printf '%s' "postgresql://postgres.${SUPABASE_PROJECT_REF}:${encoded}@${SUPABASE_POOLER_HOST}:5432/postgres" \
             > "$RUNNER_TEMP/db-url"
 
+      # Lists this runner's address for database logins; "Stop accepting
+      # database logins" takes it off again. A problem here is recorded and the
+      # dump is still tried.
+      - name: Accept database logins from this runner only
+        id: open-logins
+        env:
+          SUPABASE_NETWORK_TOKEN: ${{ secrets.SUPABASE_NETWORK_TOKEN }}
+        run: bash .github/backup/database-access.sh open
+
       - name: Dump roles, schema and data
+        env:
+          PGSSLMODE: require
+          PGCONNECT_TIMEOUT: "15"
         run: |
           DB_URL=$(cat "$RUNNER_TEMP/db-url")
           mkdir -p "$RUNNER_TEMP/backup"
           cd "$RUNNER_TEMP/backup"
+          # A new address can take a moment to be accepted. The dump below
+          # reports the error if it never is.
+          for _ in 1 2 3 4; do
+            if psql "$DB_URL" --no-psqlrc --quiet --command 'select 1' > /dev/null 2>&1; then break; fi
+            sleep 15
+          done
           echo "DUMP_STARTED_UTC=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
           supabase db dump --db-url "$DB_URL" -f roles.sql --role-only
           supabase db dump --db-url "$DB_URL" --schema "$BACKUP_SCHEMAS" -f schema.sql
@@ -227,6 +245,13 @@ jobs:
       - name: Forget the connection string
         if: always()
         run: rm -f "$RUNNER_TEMP/db-url"
+
+      - name: Stop accepting database logins
+        id: close-logins
+        if: always()
+        env:
+          SUPABASE_NETWORK_TOKEN: ${{ secrets.SUPABASE_NETWORK_TOKEN }}
+        run: bash .github/backup/database-access.sh close
 
       - name: Write the manifest
         run: |

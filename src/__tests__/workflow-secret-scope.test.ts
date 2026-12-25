@@ -244,6 +244,8 @@ const ALLOWED: Record<string, Allow> = {
       environment: "backup",
       steps: {
         "db-url": ["SUPABASE_BACKUP_DB_PASSWORD"],
+        "open-logins": ["SUPABASE_NETWORK_TOKEN"],
+        "close-logins": ["SUPABASE_NETWORK_TOKEN"],
         upload: BACKUP_STORAGE,
         heartbeat: ["HEARTBEAT_URL_DATABASE_BACKUP"],
       },
