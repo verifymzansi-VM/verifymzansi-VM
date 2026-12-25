@@ -1253,7 +1253,8 @@ export function VideoModeViewer({
           bottom: title and price, then the action bar ── */}
       {activeSlide && !ended ? (
         <>
-          <div className="absolute bottom-[calc(env(safe-area-inset-bottom)+84px)] right-[max(8px,env(safe-area-inset-right))] z-20">
+          {/* From just under the top bar down to the action bar, so the column never covers Close. */}
+          <div className="pointer-events-none absolute bottom-[calc(env(safe-area-inset-bottom)+84px)] right-[max(8px,env(safe-area-inset-right))] top-[calc(env(safe-area-inset-top)+64px)] z-20 flex flex-col justify-end">
             <ActionRail
               key={activeSlide.key}
               slide={activeSlide}

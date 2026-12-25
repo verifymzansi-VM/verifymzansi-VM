@@ -111,6 +111,7 @@
     display: none;
   }
   .vm-actions,
+  .vm-actions-list,
   .vm-sections nav {
     gap: 8px;
   }

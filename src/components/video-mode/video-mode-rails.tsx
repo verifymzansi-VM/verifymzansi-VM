@@ -318,7 +318,8 @@ const RAIL_ITEM = cn("flex min-w-11 flex-col items-center gap-1 rounded-2xl p-0.
 
 /**
  * Views, like, then the ways to reach the poster that are not already the
- * action bar's main button (sideContacts), then share and report.
+ * action bar's main button (sideContacts), then share and report. A column too
+ * tall for the screen scrolls, with Report always in sight under it.
  */
 export function ActionRail({
   slide,
@@ -343,150 +344,152 @@ export function ActionRail({
       role="group"
       aria-label="Post actions"
       data-vm-control
-      className="vm-actions relative flex flex-col items-center gap-2.5"
+      className="vm-actions pointer-events-auto relative flex max-h-full flex-col items-center gap-2.5"
     >
-      {/* First, in the same circle as Like; not a button: views only count. */}
-      <div className="vm-views flex min-w-11 flex-col items-center gap-1 p-0.5">
-        <span className={VM_CIRCLE} aria-hidden="true">
-          <Eye className={VM_GLYPH} />
-        </span>
-        <span className={RAIL_TEXT} aria-hidden="true">
-          {formatCompactCount(views)}
-        </span>
-        <span className="sr-only">{views === 1 ? "1 view" : `${views} views`}</span>
-      </div>
+      <div className="vm-actions-list flex min-h-0 flex-col items-center gap-2.5 overflow-y-auto overscroll-contain p-0.5 [scrollbar-width:none] [&>*]:shrink-0">
+        {/* First, in the same circle as Like; not a button: views only count. */}
+        <div className="vm-views flex min-w-11 flex-col items-center gap-1 p-0.5">
+          <span className={VM_CIRCLE} aria-hidden="true">
+            <Eye className={VM_GLYPH} />
+          </span>
+          <span className={RAIL_TEXT} aria-hidden="true">
+            {formatCompactCount(views)}
+          </span>
+          <span className="sr-only">{views === 1 ? "1 view" : `${views} views`}</span>
+        </div>
 
-      <ContentLikeButton
-        key={slide.key}
-        variant="rail"
-        className="vm-like"
-        targetId={slide.id}
-        targetType={slide.targetType}
-        initialLikeCount={slide.engagement.likes}
-        initialLiked={slide.engagement.viewerHasLiked}
-      />
-
-      {contacts.map((item) => {
-        if (item.kind === "enquiry")
-          return (
-            <ContentEnquiryAction
-              key="enquiry"
-              config={feedContactConfig(slide)}
-              contentClassName={VM_DIALOG_SHEET}
-              renderTrigger={(open) => (
-                <button
-                  type="button"
-                  onClick={open}
-                  aria-label="Send a private enquiry"
-                  className={RAIL_ITEM}
-                >
-                  <span className={VM_CIRCLE}>
-                    <MessageSquare className={VM_GLYPH} aria-hidden="true" />
-                  </span>
-                  <span className={RAIL_TEXT} aria-hidden="true">
-                    Enquire
-                  </span>
-                </button>
-              )}
-            />
-          );
-        const whatsapp = item.kind === "whatsapp";
-        const label = whatsapp ? "WhatsApp" : "Call";
-        const channel: ReachChannel = item.kind;
-        const href = item.reveal ? reach.href(channel) : item.href;
-        const inner = (
-          <>
-            <span className={VM_CIRCLE}>
-              {reach.busy === channel ? (
-                <Loader2 className={cn(VM_GLYPH, "animate-spin")} aria-hidden="true" />
-              ) : whatsapp ? (
-                <WhatsAppIcon className="h-[22px] w-[22px] text-[#25D366]" />
-              ) : (
-                <Phone className={VM_GLYPH} aria-hidden="true" />
-              )}
-            </span>
-            <span className={RAIL_TEXT} aria-hidden="true">
-              {label}
-            </span>
-          </>
-        );
-        const ariaLabel =
-          item.kind === "call" && item.phone
-            ? `Call ${slide.owner.name} on ${item.phone}`
-            : `${label} ${slide.owner.name}`;
-        // A private seller's number: fetched on the tap, then the app opens.
-        return !href ? (
-          <button
-            key={item.kind}
-            type="button"
-            onClick={() => reach.reach(channel)}
-            aria-label={ariaLabel}
-            aria-busy={reach.busy === channel}
-            data-contact-action={whatsapp ? "whatsapp_click" : "phone_click"}
-            className={RAIL_ITEM}
-          >
-            {inner}
-          </button>
-        ) : (
-          <a
-            key={item.kind}
-            href={href}
-            aria-label={ariaLabel}
-            className={RAIL_ITEM}
-            {...(whatsapp ? { target: "_blank", rel: "noopener noreferrer nofollow ugc" } : {})}
-          >
-            {inner}
-          </a>
-        );
-      })}
-
-      {contacts.some((item) => item.kind !== "enquiry" && item.reveal) ? (
-        <ReachSheet
-          owner={reach}
-          name={slide.owner.name}
-          revealable={slide.contact.revealable ?? null}
-          contentClassName={VM_DIALOG_SHEET}
+        <ContentLikeButton
+          key={slide.key}
+          variant="rail"
+          className="vm-like"
+          targetId={slide.id}
+          targetType={slide.targetType}
+          initialLikeCount={slide.engagement.likes}
+          initialLiked={slide.engagement.viewerHasLiked}
         />
-      ) : null}
 
-      {slide.mapUrl && (
-        <a
-          className={RAIL_ITEM}
-          href={slide.mapUrl}
-          target="_blank"
-          rel="noopener noreferrer nofollow ugc"
-          data-contact-action="directions_click"
-          aria-label="Open map"
-        >
-          <MapPin className={VM_GLYPH} />
-          <span className="text-xs">Map</span>
-        </a>
-      )}
-      <CircleButton
-        label={
-          copied
-            ? "Link copied"
-            : shareCount
-              ? `Share this post. ${shareCount} recorded shares`
-              : "Share this post"
-        }
-        text={shareCount ? formatCompactCount(shareCount) : "Share"}
-        onClick={() => void share()}
-        disabled={sharing}
-      >
-        {copied ? (
-          <Check className={cn(VM_GLYPH, "text-emerald-300")} aria-hidden="true" />
-        ) : (
-          <Share2 className={VM_GLYPH} aria-hidden="true" />
+        {contacts.map((item) => {
+          if (item.kind === "enquiry")
+            return (
+              <ContentEnquiryAction
+                key="enquiry"
+                config={feedContactConfig(slide)}
+                contentClassName={VM_DIALOG_SHEET}
+                renderTrigger={(open) => (
+                  <button
+                    type="button"
+                    onClick={open}
+                    aria-label="Send a private enquiry"
+                    className={RAIL_ITEM}
+                  >
+                    <span className={VM_CIRCLE}>
+                      <MessageSquare className={VM_GLYPH} aria-hidden="true" />
+                    </span>
+                    <span className={RAIL_TEXT} aria-hidden="true">
+                      Enquire
+                    </span>
+                  </button>
+                )}
+              />
+            );
+          const whatsapp = item.kind === "whatsapp";
+          const label = whatsapp ? "WhatsApp" : "Call";
+          const channel: ReachChannel = item.kind;
+          const href = item.reveal ? reach.href(channel) : item.href;
+          const inner = (
+            <>
+              <span className={VM_CIRCLE}>
+                {reach.busy === channel ? (
+                  <Loader2 className={cn(VM_GLYPH, "animate-spin")} aria-hidden="true" />
+                ) : whatsapp ? (
+                  <WhatsAppIcon className="h-[22px] w-[22px] text-[#25D366]" />
+                ) : (
+                  <Phone className={VM_GLYPH} aria-hidden="true" />
+                )}
+              </span>
+              <span className={RAIL_TEXT} aria-hidden="true">
+                {label}
+              </span>
+            </>
+          );
+          const ariaLabel =
+            item.kind === "call" && item.phone
+              ? `Call ${slide.owner.name} on ${item.phone}`
+              : `${label} ${slide.owner.name}`;
+          // A private seller's number: fetched on the tap, then the app opens.
+          return !href ? (
+            <button
+              key={item.kind}
+              type="button"
+              onClick={() => reach.reach(channel)}
+              aria-label={ariaLabel}
+              aria-busy={reach.busy === channel}
+              data-contact-action={whatsapp ? "whatsapp_click" : "phone_click"}
+              className={RAIL_ITEM}
+            >
+              {inner}
+            </button>
+          ) : (
+            <a
+              key={item.kind}
+              href={href}
+              aria-label={ariaLabel}
+              className={RAIL_ITEM}
+              {...(whatsapp ? { target: "_blank", rel: "noopener noreferrer nofollow ugc" } : {})}
+            >
+              {inner}
+            </a>
+          );
+        })}
+
+        {contacts.some((item) => item.kind !== "enquiry" && item.reveal) ? (
+          <ReachSheet
+            owner={reach}
+            name={slide.owner.name}
+            revealable={slide.contact.revealable ?? null}
+            contentClassName={VM_DIALOG_SHEET}
+          />
+        ) : null}
+
+        {slide.mapUrl && (
+          <a
+            className={RAIL_ITEM}
+            href={slide.mapUrl}
+            target="_blank"
+            rel="noopener noreferrer nofollow ugc"
+            data-contact-action="directions_click"
+            aria-label="Open map"
+          >
+            <MapPin className={VM_GLYPH} />
+            <span className="text-xs">Map</span>
+          </a>
         )}
-      </CircleButton>
+        <CircleButton
+          label={
+            copied
+              ? "Link copied"
+              : shareCount
+                ? `Share this post. ${shareCount} recorded shares`
+                : "Share this post"
+          }
+          text={shareCount ? formatCompactCount(shareCount) : "Share"}
+          onClick={() => void share()}
+          disabled={sharing}
+        >
+          {copied ? (
+            <Check className={cn(VM_GLYPH, "text-emerald-300")} aria-hidden="true" />
+          ) : (
+            <Share2 className={VM_GLYPH} aria-hidden="true" />
+          )}
+        </CircleButton>
+      </div>
       <ReportDialog
         targetId={slide.id}
         targetType={slide.targetType}
         targetName={slide.title}
         contentClassName={VM_DIALOG_SHEET}
         trigger={
-          <button type="button" aria-label="Report this post" className={RAIL_ITEM}>
+          <button type="button" aria-label="Report this post" className={cn(RAIL_ITEM, "shrink-0")}>
             <span className={VM_CIRCLE}>
               <Flag className={VM_GLYPH} aria-hidden="true" />
             </span>

@@ -256,7 +256,8 @@ test("Back closes a sheet before it leaves Video mode", async ({ page }) => {
   await expect(heading(page)).toHaveText(business[0].title);
   await page.getByRole("button", { name: "More options" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
-  // Report has its own button, so the sheet does not repeat it.
+  // Only what has no button of its own: no contacts, tickets or Report.
+  await expect(page.getByRole("dialog").getByRole("link")).toHaveText(["Directions", "Website"]);
   await expect(page.getByRole("dialog").getByRole("button", { name: /report/i })).toHaveCount(0);
   await page.goBack();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -290,6 +291,37 @@ for (const [width, height] of [[320, 568], ...sizes]) {
     await page.goBack();
     await expect(dialog).toHaveCount(0);
     await expect(heading(page)).toHaveText(business[0].title);
+  });
+}
+
+for (const [width, height] of [[320, 568], ...sizes]) {
+  test(`the longest column leaves Close alone at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/dev/video-mode?v=business");
+    await expect(heading(page)).toHaveText(business[0].title);
+    // Three more buttons: a post with every contact beside a full action bar.
+    await page.locator(".vm-actions-list").evaluate((list) => {
+      const share = list.lastElementChild!;
+      for (let extra = 0; extra < 3; extra++) list.insertBefore(share.cloneNode(true), share);
+    });
+    for (const name of ["Close Video mode", "More options", "Report this post"]) {
+      const button = page.getByRole("button", { name });
+      await expect(button).toBeInViewport({ ratio: 1 });
+      // The button itself is what a thumb hits.
+      const hit = await button.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        return [0.15, 0.5, 0.85].every((part) =>
+          element.contains(
+            document.elementFromPoint(box.x + box.width / 2, box.y + box.height * part)
+          )
+        );
+      });
+      expect(hit, name).toBe(true);
+    }
+    // What does not fit is reached by scrolling the column.
+    const share = page.getByRole("button", { name: /^Share this post/ }).last();
+    await share.scrollIntoViewIfNeeded();
+    await expect(share).toBeInViewport({ ratio: 1 });
   });
 }
 
@@ -359,11 +391,8 @@ test("tickets stay in view and are not repeated under More", async ({ page }) =>
   await page.goto("/dev/video-mode?v=tourism&kind=events");
   const tickets = page.getByRole("link", { name: /tickets/i }).first();
   await expect(tickets).toBeVisible();
-  const more = page.getByRole("button", { name: "More options" });
-  if (await more.count()) {
-    await more.click();
-    await expect(page.getByRole("dialog").getByRole("link", { name: /tickets/i })).toHaveCount(0);
-  }
+  // The event has no map or website, so there is nothing to put under More.
+  await expect(page.getByRole("button", { name: "More options" })).toHaveCount(0);
 });
 
 test("controls brought back with a tap fade again 4 s later", async ({ page }) => {
