@@ -134,11 +134,19 @@ describe("uploadFoundationMediaRequest", () => {
       action: "media:upload:address",
       degradedMode: "block",
     });
-    expect(checkRateLimit).toHaveBeenLastCalledWith({
-      key: object(0).object_id,
-      action: "media:upload",
-      degradedMode: "block",
-    });
+    // The request once per account, then each photo.
+    expect(
+      vi
+        .mocked(checkRateLimit)
+        .mock.calls.slice(1)
+        .map(([options]) => options)
+    ).toEqual(
+      ["media:upload", "media:photo", "media:photo"].map((action) => ({
+        key: object(0).object_id,
+        action,
+        degradedMode: "block",
+      }))
+    );
     expect(vi.mocked(readBoundedRequestFormData).mock.calls[0]![1]).toBe(
       50 * 1024 * 1024 + 1024 * 1024
     );
@@ -182,6 +190,34 @@ describe("uploadFoundationMediaRequest", () => {
     const response = await uploadFoundationMediaRequest(request([file("a.png")]));
     expect(await json(response)).toEqual({ status, body: { error }, cache: "private, no-store" });
     expect(uploadFoundationMedia).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ limited: true }, 429, /today's limit for photo uploads/],
+    [{ limited: true, degraded: true }, 503, /not available right now/],
+  ])("processes no photo once the daily photo count says %o", async (limit, status, message) => {
+    vi.mocked(checkRateLimit).mockImplementation(async ({ action }) =>
+      action === "media:photo" ? limit : { limited: false }
+    );
+    const response = await uploadFoundationMediaRequest(request([file("a.png"), file("b.png")]));
+    const answer = await json(response);
+    expect(answer.status).toBe(status);
+    expect(answer.body.errors).toEqual([expect.stringMatching(message)]);
+    expect(uploadFoundationMedia).not.toHaveBeenCalled();
+  });
+
+  it("keeps the photos stored before the daily count ran out", async () => {
+    let photos = 0;
+    vi.mocked(checkRateLimit).mockImplementation(async ({ action }) => ({
+      limited: action === "media:photo" && ++photos > 1,
+    }));
+    const response = await uploadFoundationMediaRequest(
+      request([file("a.png"), file("b.png"), file("c.png")])
+    );
+    const answer = await json(response);
+    expect(answer.status).toBe(207);
+    expect(answer.body).toMatchObject({ success: false, objects: [object(1)] });
+    expect(answer.body.errors).toHaveLength(1);
   });
 
   it("returns 413 for a body over the bound", async () => {

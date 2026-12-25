@@ -263,6 +263,18 @@ describe("rate-limiter worker", () => {
     expect((await check("account:user-2")).status).toBe(200);
   });
 
+  it.each(["auth:reset-password:address", "auth:change-password:address", "account:email-change"])(
+    "lets twenty people behind one mobile network address through %s in an hour",
+    async (action) => {
+      const { env } = createWorkerEnv();
+      for (let person = 0; person < 20; person++)
+        expect(
+          (await rateLimiterWorker.fetch(createWorkerRequest(action, "203.0.113.9"), env as never))
+            .status
+        ).toBe(200);
+    }
+  );
+
   it("keeps a platform-wide budget for password setup emails", async () => {
     const { env } = createWorkerEnv();
     for (let attempt = 0; attempt < 30; attempt++)

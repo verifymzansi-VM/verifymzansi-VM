@@ -127,6 +127,28 @@ it("returns a private binding only for signed, live recovery", async () => {
   expect(await response.json()).toEqual({ valid: true });
   expect(reset).not.toHaveBeenCalled();
 });
+it("counts a reset per account, and the shared network address under its wider ceiling", async () => {
+  expect((await POST(request())).status).toBe(200);
+  expect(limit.mock.calls.map(([options]) => options)).toEqual([
+    { key: expect.any(String), action: "auth:reset-password:address", degradedMode: "block" },
+    { key: "account:" + id, action: "auth:reset-password", degradedMode: "block" },
+  ]);
+  limit.mockClear();
+  await GET(check());
+  expect(limit.mock.calls.map(([options]) => options.action)).toEqual(["profile:read:address"]);
+});
+it.each(["auth:reset-password:address", "auth:reset-password"])(
+  "saves nothing once %s is used up",
+  async (used) => {
+    limit.mockImplementation(async ({ action }: { action: string }) => ({
+      limited: action === used,
+    }));
+    const response = await POST(request());
+    expect(response.status).toBe(429);
+    expect((await response.json()).error).toMatch(/Please wait a few minutes/);
+    expect(reset).not.toHaveBeenCalled();
+  }
+);
 it("refuses an ordinary session even with client recovery markers", async () => {
   authenticate.mockResolvedValue({ ...caller(), recovery: null, resetPassword: null });
   expect(await (await GET(check())).json()).toEqual({ valid: false });

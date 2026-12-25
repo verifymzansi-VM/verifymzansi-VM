@@ -139,9 +139,16 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
     { limit: 300, ttl: 3600 },
     { limit: 1000, ttl: 86400 },
   ],
+  // Changing a password and saving a new one from a reset link: per account.
+  // The address, which many people on one mobile network share, has the wider
+  // ceiling; a reset also needs the emailed link.
   "auth:change-password": [
     { limit: 5, ttl: 60 }, // 5 per minute
     { limit: 10, ttl: 3600 }, // 10 per hour
+  ],
+  "auth:change-password:address": [
+    { limit: 50, ttl: 60 },
+    { limit: 100, ttl: 3600 },
   ],
   // Each server-side check of the current password when a signed-in member
   // changes it (a sign-in without CAPTCHA), per account.
@@ -152,6 +159,12 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
   "auth:reset-password": [
     { limit: 5, ttl: 60 }, // 5 per minute
     { limit: 10, ttl: 3600 }, // 10 per hour
+  ],
+  // Twice the reset links one address can ask for in an hour, because an
+  // account with an authenticator sends the form again after its code.
+  "auth:reset-password:address": [
+    { limit: 50, ttl: 60 },
+    { limit: 300, ttl: 3600 },
   ],
   // Per address, with room for a busy mobile network. The guards for one
   // person are the CAPTCHA and the per-email limits below.
@@ -217,7 +230,7 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
   // database's site-wide daily limit on codes caps the SMS cost.
   "otp:send:ip": [
     { limit: 100, ttl: 3600 }, // 100 per hour per address
-    { limit: 300, ttl: 86400 }, // 300 per day per address
+    { limit: 150, ttl: 86400 }, // 150 per day: under a third of the site-wide 500
   ],
   "otp:verify": [
     { limit: 60, ttl: 60 }, // 60 per minute per address
@@ -234,8 +247,14 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
   // ── Profile ──────────────────────────────────────────
   "profile:update": [{ limit: 10, ttl: 60 }],
   "profile:update:address": [{ limit: 100, ttl: 60 }],
-  "profile:avatar": [{ limit: 5, ttl: 60 }],
-  "profile:avatar:address": [{ limit: 50, ttl: 60 }],
+  "profile:avatar": [
+    { limit: 5, ttl: 60 },
+    { limit: 30, ttl: 86400 },
+  ],
+  "profile:avatar:address": [
+    { limit: 50, ttl: 60 },
+    { limit: 300, ttl: 86400 },
+  ],
   // The signed-in owner's own photo, shown in the top bar on every page.
   "profile:avatar:read": [{ limit: 120, ttl: 60 }],
   "profile:avatar:read:address": [{ limit: 1200, ttl: 60 }],
@@ -283,6 +302,7 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
   "verification:manual-location:address": [{ limit: 120, ttl: 60 }],
   // "Detect province and city": a suggestion only, kept apart from manual saving.
   "verification:location-detect": [{ limit: 10, ttl: 60 }],
+  "verification:location-detect:address": [{ limit: 120, ttl: 60 }],
   // Business verification (CIPC / Seen stickers). Submissions are keyed per
   // account + business: five a day is ample for honest retries.
   // The preview says whether a file looks like an original CIPC download; a
@@ -342,9 +362,11 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
     { limit: 30, ttl: 60 },
     { limit: 50, ttl: 3600 },
   ],
+  // Per network address, which many members share; the budgets for one member
+  // and one new address are below.
   "account:email-change": [
-    { limit: 3, ttl: 60 }, // 3 per minute
-    { limit: 5, ttl: 3600 }, // 5 per hour
+    { limit: 30, ttl: 60 },
+    { limit: 50, ttl: 3600 },
   ],
   // Foundation email changes (each sends two emails, no CAPTCHA): per
   // account, per account and new address, per new address and platform-wide.
@@ -397,6 +419,10 @@ const ACTION_LIMITS: Record<string, { limit: number; ttl: number }[]> = {
     { limit: 1200, ttl: 60 },
     { limit: 6000, ttl: 3600 },
   ],
+  // Photos, not requests (one request holds up to ten), per account: each one
+  // is processed before it is stored. Room for a full 100-post package with ten
+  // photos a post, and half as many again for retries and changes.
+  "media:photo": [{ limit: 1500, ttl: 86400 }],
 
   // ── Contact ──────────────────────────────────────────
   // Tap-to-reveal of a poster's number: enough for real buyers, too slow to harvest.

@@ -8295,16 +8295,16 @@
     {
       "id": "LIM-RL-account-email-change",
       "title": "Shared rate limit for \"account:email-change\"",
-      "value": "3 per minute, 5 per hour",
+      "value": "30 per minute, 50 per hour",
       "category": "rate",
       "action": "account:email-change",
       "tiers": [
         {
-          "limit": 3,
+          "limit": 30,
           "ttl": 60
         },
         {
-          "limit": 5,
+          "limit": 50,
           "ttl": 3600
         }
       ],
@@ -8739,6 +8739,36 @@
       ]
     },
     {
+      "id": "LIM-RL-auth-change-password-address",
+      "title": "Shared rate limit for \"auth:change-password:address\"",
+      "value": "50 per minute, 100 per hour",
+      "category": "rate",
+      "action": "auth:change-password:address",
+      "tiers": [
+        {
+          "limit": 50,
+          "ttl": 60
+        },
+        {
+          "limit": 100,
+          "ttl": 3600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"auth:change-password:address\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-auth-change-password-verify",
       "title": "Shared rate limit for \"auth:change-password:verify\"",
       "value": "5 per hour, 10 per day",
@@ -9131,6 +9161,36 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"auth:reset-password\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-auth-reset-password-address",
+      "title": "Shared rate limit for \"auth:reset-password:address\"",
+      "value": "50 per minute, 300 per hour",
+      "category": "rate",
+      "action": "auth:reset-password:address",
+      "tiers": [
+        {
+          "limit": 50,
+          "ttl": 60
+        },
+        {
+          "limit": 300,
+          "ttl": 3600
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"auth:reset-password:address\": ["
         }
       ],
       "tests": [
@@ -10371,6 +10431,32 @@
       ]
     },
     {
+      "id": "LIM-RL-media-photo",
+      "title": "Shared rate limit for \"media:photo\"",
+      "value": "1,500 per day",
+      "category": "rate",
+      "action": "media:photo",
+      "tiers": [
+        {
+          "limit": 1500,
+          "ttl": 86400
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"media:photo\": ["
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
       "id": "LIM-RL-organisation-apply",
       "title": "Shared rate limit for \"organisation:apply\"",
       "value": "5 per minute, 20 per day",
@@ -10705,7 +10791,7 @@
     {
       "id": "LIM-RL-otp-send-ip",
       "title": "Shared rate limit for \"otp:send:ip\"",
-      "value": "100 per hour, 300 per day",
+      "value": "100 per hour, 150 per day",
       "category": "rate",
       "action": "otp:send:ip",
       "tiers": [
@@ -10714,7 +10800,7 @@
           "ttl": 3600
         },
         {
-          "limit": 300,
+          "limit": 150,
           "ttl": 86400
         }
       ],
@@ -10937,20 +11023,24 @@
     {
       "id": "LIM-RL-profile-avatar",
       "title": "Shared rate limit for \"profile:avatar\"",
-      "value": "5 per minute",
+      "value": "5 per minute, 30 per day",
       "category": "rate",
       "action": "profile:avatar",
       "tiers": [
         {
           "limit": 5,
           "ttl": 60
+        },
+        {
+          "limit": 30,
+          "ttl": 86400
         }
       ],
       "enforcedAt": [
         {
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
-          "contains": "\"profile:avatar\": [{ limit: 5, ttl: 60 }],"
+          "contains": "\"profile:avatar\": ["
         }
       ],
       "tests": [
@@ -10963,13 +11053,17 @@
     {
       "id": "LIM-RL-profile-avatar-address",
       "title": "Shared rate limit for \"profile:avatar:address\"",
-      "value": "50 per minute",
+      "value": "50 per minute, 300 per day",
       "category": "rate",
       "action": "profile:avatar:address",
       "tiers": [
         {
           "limit": 50,
           "ttl": 60
+        },
+        {
+          "limit": 300,
+          "ttl": 86400
         }
       ],
       "enforcedAt": [
@@ -11471,6 +11565,32 @@
           "file": "workers/rate-limiter.ts",
           "symbol": "ACTION_LIMITS",
           "contains": "\"verification:location-detect\": [{ limit: 10, ttl: 60 }],"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "LIM-RL-verification-location-detect-address",
+      "title": "Shared rate limit for \"verification:location-detect:address\"",
+      "value": "120 per minute",
+      "category": "rate",
+      "action": "verification:location-detect:address",
+      "tiers": [
+        {
+          "limit": 120,
+          "ttl": 60
+        }
+      ],
+      "enforcedAt": [
+        {
+          "file": "workers/rate-limiter.ts",
+          "symbol": "ACTION_LIMITS",
+          "contains": "\"verification:location-detect:address\": ["
         }
       ],
       "tests": [

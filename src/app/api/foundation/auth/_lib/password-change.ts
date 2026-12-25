@@ -48,7 +48,7 @@ export async function handleFoundationPasswordChange(request: NextRequest) {
       if (result.limited)
         throw new FoundationPasswordUpdateError(result.degraded ? 503 : 429, "unavailable");
     };
-    await limit(getClientRateLimitIdentity(request).key);
+    await limit(getClientRateLimitIdentity(request).key, "auth:change-password:address");
     const caller = await context.authenticateCaller();
     // A session opened by a reset link sets a password only on the reset page,
     // where that link's binding is checked; here it could skip that check

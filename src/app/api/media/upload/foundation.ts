@@ -127,6 +127,24 @@ export async function uploadFoundationMediaRequest(request: NextRequest) {
         : undefined;
       try {
         for (const file of files) {
+          // Counted before the photo is processed, which happens before the
+          // database checks the storage allowance.
+          if (isReencodableImageType(file.type)) {
+            const photo = await checkRateLimit({
+              key: caller.accountId,
+              action: "media:photo",
+              degradedMode: "block",
+            });
+            if (photo.limited) {
+              status = photo.degraded ? 503 : 429;
+              errors.push(
+                photo.degraded
+                  ? "Uploads are not available right now. Please try again in a few minutes."
+                  : "You have reached today's limit for photo uploads. Please try again tomorrow."
+              );
+              break;
+            }
+          }
           try {
             objects.push(
               await uploadFoundationMedia(
