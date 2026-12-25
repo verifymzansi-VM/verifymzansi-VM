@@ -129,7 +129,7 @@ export default async function OperationsHealthPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Scheduled jobs</CardTitle>
+          <CardTitle className="text-lg">Scheduled jobs</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
@@ -171,7 +171,7 @@ export default async function OperationsHealthPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Stuck emails</CardTitle>
+          <CardTitle className="text-lg">Stuck emails</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="text-sm text-muted-foreground">
@@ -200,7 +200,7 @@ export default async function OperationsHealthPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Stuck notices</CardTitle>
+          <CardTitle className="text-lg">Stuck notices</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="text-sm text-muted-foreground">
@@ -233,7 +233,7 @@ export default async function OperationsHealthPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Payment problems</CardTitle>
+          <CardTitle className="text-lg">Payment problems</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="text-sm text-muted-foreground">
@@ -277,7 +277,7 @@ export default async function OperationsHealthPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Blocked deletions</CardTitle>
+          <CardTitle className="text-lg">Blocked deletions</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="text-sm text-muted-foreground">
@@ -306,7 +306,7 @@ export default async function OperationsHealthPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Evidence retention</CardTitle>
+          <CardTitle className="text-lg">Evidence retention</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
@@ -330,7 +330,7 @@ export default async function OperationsHealthPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Open incidents</CardTitle>
+          <CardTitle className="text-lg">Open incidents</CardTitle>
         </CardHeader>
         <CardContent>
           {!incidents.items.length ? (

@@ -30,7 +30,7 @@ const log = createLogger("AdminPayments");
 
 const PAGE_SIZE = 50;
 
-export const metadata = { title: "Payments & refunds" };
+export const metadata = { title: "Payments & refunds — Admin" };
 export const dynamic = "force-dynamic";
 
 export default async function PaymentsAdminPage({

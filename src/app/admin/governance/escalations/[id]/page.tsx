@@ -10,7 +10,7 @@ import { formatDateTime } from "@/lib/utils/format";
 import { governanceLabel, shortId, timelineLines } from "../../labels";
 
 export const metadata = {
-  title: "Decision detail — Governance",
+  title: "Decision detail — Admin",
 };
 
 interface Props {

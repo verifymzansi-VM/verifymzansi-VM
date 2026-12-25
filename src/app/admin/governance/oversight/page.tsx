@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BarChart3, AlertTriangle, CheckCircle } from "lucide-react";
 
 export const metadata = {
-  title: "Oversight — Governance",
+  title: "Oversight — Admin",
   description: "Oversight analytics for governance controllers.",
 };
 

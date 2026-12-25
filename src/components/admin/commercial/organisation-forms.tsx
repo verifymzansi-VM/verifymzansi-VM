@@ -95,7 +95,7 @@ function ProfileFields({ org }: { org?: AdminOrganisation }) {
         />
       </label>
       <label className="text-sm">
-        Public URL slug
+        Web address name (small letters, numbers and dashes)
         <input
           name="slug"
           required
@@ -250,7 +250,7 @@ function ProfileFields({ org }: { org?: AdminOrganisation }) {
         </>
       ) : (
         <label className="text-sm">
-          Sponsored business cohort
+          Number of businesses to sponsor
           <input
             name="sponsoredCapacity"
             type="number"
@@ -297,7 +297,7 @@ export function OrganisationCreateForm() {
   return (
     <AdminCard
       title="Invite an organisation"
-      description="Creates a private profile in the Invited state. Record the authority check and logo permission; the organisation's page is listed once its administrator accepts the agreement."
+      description="Creates a private profile, shown as invited. Record the authority check and logo permission; the organisation's page is listed once its administrator accepts the agreement."
     >
       <form
         className="space-y-3"

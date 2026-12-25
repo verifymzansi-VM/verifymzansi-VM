@@ -17,7 +17,7 @@ import { FoundationStaffCommandError } from "@/lib/foundation/staff-command";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 
 export const metadata = {
-  title: "Staff roles — Governance",
+  title: "Staff roles — Admin",
   description: "Manage staff role assignments with independent approval and a full audit trail.",
 };
 
@@ -152,7 +152,7 @@ export default async function GovernanceRolesPage({
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
+          <CardTitle className="flex items-center gap-2 text-lg">
             <Hourglass className="h-5 w-5" />
             Waiting for approval
           </CardTitle>
@@ -206,7 +206,7 @@ export default async function GovernanceRolesPage({
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
+          <CardTitle className="flex items-center gap-2 text-lg">
             <Shield className="h-5 w-5" />
             Current staff
           </CardTitle>
@@ -275,7 +275,7 @@ export default async function GovernanceRolesPage({
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
+          <CardTitle className="flex items-center gap-2 text-lg">
             <Clock className="h-5 w-5" />
             Role change history
           </CardTitle>

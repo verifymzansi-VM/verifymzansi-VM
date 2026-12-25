@@ -96,7 +96,7 @@ export function ReasonField({ name = "reason" }: { name?: string }) {
         required
         minLength={5}
         maxLength={500}
-        className="mt-1 block w-full rounded-md border bg-background p-2"
+        className="mt-1 block w-full rounded-md border border-input bg-muted p-2 text-foreground"
         placeholder="Why is this change being made?"
       />
     </label>

@@ -11,7 +11,7 @@ import { formatSaLongDate } from "@/lib/utils/format";
 import { governanceLabel } from "../labels";
 
 export const metadata = {
-  title: "Escalations — Governance",
+  title: "Escalations — Admin",
   description: "Review escalated decisions requiring governance approval.",
 };
 
@@ -94,7 +94,7 @@ export default async function GovernanceEscalationsPage() {
       {/* Decision queue */}
       <Card>
         <CardHeader>
-          <CardTitle>Decision queue</CardTitle>
+          <CardTitle className="text-lg">Decision queue</CardTitle>
         </CardHeader>
         <CardContent>
           {pendingDecisions.length === 0 ? (

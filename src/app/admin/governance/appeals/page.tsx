@@ -13,7 +13,7 @@ import { formatSaLongDate } from "@/lib/utils/format";
 import { governanceLabel } from "../labels";
 
 export const metadata = {
-  title: "Appeals — Governance",
+  title: "Appeals — Admin",
   description: "Review and decide on submitted appeals.",
 };
 
@@ -60,7 +60,7 @@ export default async function GovernanceAppealsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Appeals queue</CardTitle>
+          <CardTitle className="text-lg">Appeals queue</CardTitle>
         </CardHeader>
         <CardContent>
           {appeals.length === 0 ? (

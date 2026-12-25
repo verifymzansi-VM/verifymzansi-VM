@@ -17,7 +17,7 @@ export default async function FeatureFlagsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Feature flags"
-        description="Toggle features for phased rollouts."
+        description="Switch features on or off for some or all members."
         breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Feature flags" }]}
       />
 

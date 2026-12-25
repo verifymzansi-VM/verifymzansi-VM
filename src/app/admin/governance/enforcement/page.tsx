@@ -17,7 +17,7 @@ import { FoundationStaffCommandError } from "@/lib/foundation/staff-command";
 import { staffVerifyHref } from "@/lib/auth/staff-mfa-links";
 
 export const metadata = {
-  title: "Restrictions — Governance",
+  title: "Restrictions — Admin",
   description: "Active suspensions and bans, and recent enforcement actions.",
 };
 
@@ -109,7 +109,7 @@ export default async function GovernanceEnforcementPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Active restrictions</CardTitle>
+          <CardTitle className="text-lg">Active restrictions</CardTitle>
         </CardHeader>
         <CardContent>
           {restrictions.length === 0 ? (
@@ -173,7 +173,7 @@ export default async function GovernanceEnforcementPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Recent enforcement actions</CardTitle>
+          <CardTitle className="text-lg">Recent enforcement actions</CardTitle>
         </CardHeader>
         <CardContent>
           {!data.recent.length ? (

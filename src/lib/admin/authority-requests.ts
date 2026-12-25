@@ -63,7 +63,7 @@ export const LOOKUP_KINDS = [
   {
     value: "post",
     label: "Post link",
-    placeholder: "verifymzansi.co.za/listing/…",
+    placeholder: "verifymzansi.com/listing/…",
     inputMode: "url",
   },
   { value: "id_number", label: "ID number", placeholder: "13 digits", inputMode: "numeric" },

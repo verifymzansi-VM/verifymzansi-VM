@@ -14,7 +14,7 @@ import { governanceLabel, shortId } from "../../labels";
 import { z } from "zod";
 
 export const metadata = {
-  title: "Appeal — Governance",
+  title: "Appeal — Admin",
 };
 
 interface Props {

@@ -11,7 +11,7 @@ import {
   type AdminPartner,
 } from "@/components/admin/commercial/partners-panel";
 
-export const metadata = { title: "Partners & commission" };
+export const metadata = { title: "Partners & commission — Admin" };
 export const dynamic = "force-dynamic";
 
 async function readNativePartners(actorId: string) {

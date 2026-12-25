@@ -91,7 +91,7 @@ export function PhoneReleasesCard({ data }: { data: PhoneReleases | null }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Blocked phone numbers</CardTitle>
+        <CardTitle className="text-lg">Blocked phone numbers</CardTitle>
         <CardDescription>
           Free one number a ban blocks, for example when the network gave it to someone else. The
           person&apos;s ID ban stays. A different staff member approves.
