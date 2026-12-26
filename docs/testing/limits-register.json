@@ -18235,6 +18235,215 @@
           "file": "src/__tests__/limits/rate-limiter-limits.test.ts"
         }
       ]
+    },
+    {
+      "id": "LIM-F-get_posting_route_settings",
+      "title": "internal.get_posting_route_settings: the latest 10 setting changes",
+      "value": 10,
+      "category": "cap",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/get_posting_route_settings.sql",
+          "symbol": "internal.get_posting_route_settings",
+          "contains": "into changes from (select * from private.posting_route_mode_events x order by x.changed_at desc,x.id desc limit 10) e;"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/limits-sql-cases.test.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-F-set_posting_route_mode",
+      "title": "internal.set_posting_route_mode: posting route mode reason required",
+      "value": "5 to 500",
+      "category": "length",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/functions/internal/set_posting_route_mode.sql",
+          "symbol": "internal.set_posting_route_mode",
+          "contains": "if clean_reason is null or char_length(clean_reason) not between 5 and 500"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/limits-sql-cases.test.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-T-posting_route_mode_events_reason_check",
+      "title": "private.posting_route_mode_events: char_length(reason) >= 5 AND char_length(reason) <= 500",
+      "value": ">= 5, <= 500",
+      "category": "length",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/tables/private/posting_route_mode_events.sql",
+          "symbol": "private.posting_route_mode_events (posting_route_mode_events_reason_check)",
+          "contains": "constraint posting_route_mode_events_reason_check CHECK (char_length(reason) >= 5 AND char_length(reason) <= 500)"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "scripts/limits-sql.test.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-T-posting_route_permission_events_reason_check",
+      "title": "private.posting_route_permission_events: char_length(reason) >= 5 AND char_length(reason) <= 500",
+      "value": ">= 5, <= 500",
+      "category": "length",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/tables/private/posting_route_permission_events.sql",
+          "symbol": "private.posting_route_permission_events (posting_route_permission_events_reason_check)",
+          "contains": "constraint posting_route_permission_events_reason_check CHECK ((reason IS NOT NULL OR (event = ANY (ARRAY['granted'::text, 'renewed'::text]))) AND (reason IS NULL OR char_length(reason) >= 5 AND char_length(reason) <= 500))"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "scripts/limits-sql.test.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-T-posting_route_permissions_name_check",
+      "title": "private.posting_route_permissions: char_length(approved_name) >= 2 AND char_length(approved_name) <= 120",
+      "value": ">= 2, <= 120",
+      "category": "length",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/tables/private/posting_route_permissions.sql",
+          "symbol": "private.posting_route_permissions (posting_route_permissions_name_check)",
+          "contains": "constraint posting_route_permissions_name_check CHECK (approved_name = btrim(approved_name) AND char_length(approved_name) >= 2 AND char_length(approved_name) <= 120 AND approved_name !~ '[[:cntrl:]]'::text)"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "scripts/limits-sql.test.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-T-posting_route_permissions_email_check",
+      "title": "private.posting_route_permissions: char_length(sign_in_email) >= 3 AND char_length(sign_in_email) <= 254",
+      "value": ">= 3, <= 254",
+      "category": "length",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/tables/private/posting_route_permissions.sql",
+          "symbol": "private.posting_route_permissions (posting_route_permissions_email_check)",
+          "contains": "constraint posting_route_permissions_email_check CHECK (sign_in_email IS NULL OR sign_in_email = lower(btrim(sign_in_email)) AND char_length(sign_in_email) >= 3 AND char_length(sign_in_email) <= 254 AND sign_in_email ~ '^[^@[:space:][:cntrl:]]+@[^@[:space:][:cntrl:]]+[.][^@[:space:][:cntrl:]]+$'::text)"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "scripts/limits-sql.test.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-T-posting_route_permissions_address_check",
+      "title": "private.posting_route_permissions: char_length(address_text) >= 5 AND char_length(address_text) <= 300 AND char_length(address_key) >= 5",
+      "value": ">= 5, <= 300, >= 5",
+      "category": "length",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/tables/private/posting_route_permissions.sql",
+          "symbol": "private.posting_route_permissions (posting_route_permissions_address_check)",
+          "contains": "constraint posting_route_permissions_address_check CHECK (address_text IS NULL OR address_text = btrim(address_text) AND char_length(address_text) >= 5 AND char_length(address_text) <= 300 AND address_text !~ '[[:cntrl:]]'::text AND char_length(address_key) >= 5)"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "scripts/limits-sql.test.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-T-posting_route_permissions_pause_check",
+      "title": "private.posting_route_permissions: char_length(pause_reason) >= 5 AND char_length(pause_reason) <= 500",
+      "value": ">= 5, <= 500",
+      "category": "length",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/tables/private/posting_route_permissions.sql",
+          "symbol": "private.posting_route_permissions (posting_route_permissions_pause_check)",
+          "contains": "constraint posting_route_permissions_pause_check CHECK ((paused_at IS NULL) = (pause_reason IS NULL) AND (pause_reason IS NULL OR char_length(pause_reason) >= 5 AND char_length(pause_reason) <= 500))"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "scripts/limits-sql.test.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-T-posting_route_permissions_term_check",
+      "title": "private.posting_route_permissions: an approval lasts at most 12 months and 7 days from its start",
+      "value": "12 months 7 days",
+      "category": "expiry",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/tables/private/posting_route_permissions.sql",
+          "symbol": "private.posting_route_permissions (posting_route_permissions_term_check)",
+          "contains": "constraint posting_route_permissions_term_check CHECK ((expires_at AT TIME ZONE 'UTC'::text) <= ((granted_at AT TIME ZONE 'UTC'::text) + '1 year 7 days'::interval))"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-posting-route-base.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-T-posting_route_permissions_stop_check",
+      "title": "private.posting_route_permissions: char_length(stop_reason) >= 5 AND char_length(stop_reason) <= 500",
+      "value": ">= 5, <= 500",
+      "category": "length",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/tables/private/posting_route_permissions.sql",
+          "symbol": "private.posting_route_permissions (posting_route_permissions_stop_check)",
+          "contains": "constraint posting_route_permissions_stop_check CHECK ((stopped_at IS NULL) = (stop_reason IS NULL) AND (stop_reason IS NULL OR char_length(stop_reason) >= 5 AND char_length(stop_reason) <= 500))"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "scripts/limits-sql.test.mjs"
+        }
+      ]
+    },
+    {
+      "id": "LIM-T-posting_route_permissions_end_check",
+      "title": "private.posting_route_permissions: char_length(end_reason) >= 5 AND char_length(end_reason) <= 500",
+      "value": ">= 5, <= 500",
+      "category": "length",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/tables/private/posting_route_permissions.sql",
+          "symbol": "private.posting_route_permissions (posting_route_permissions_end_check)",
+          "contains": "constraint posting_route_permissions_end_check CHECK ((ended_at IS NULL) = (end_reason IS NULL) AND (end_reason IS NULL OR char_length(end_reason) >= 5 AND char_length(end_reason) <= 500))"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "register",
+          "file": "scripts/limits-sql.test.mjs"
+        }
+      ]
     }
   ],
   "notLimits": [

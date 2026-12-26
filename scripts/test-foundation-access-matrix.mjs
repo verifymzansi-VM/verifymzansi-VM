@@ -365,6 +365,14 @@ const OWNER_TABLES = [
   // and setting changes A made as staff.
   ["identity_checks", "owner_id=$1"],
   ["identity_check_mode_events", "changed_by=$1"],
+  // Posting routes (20261226024500_posting_route_base): A's approvals, those A
+  // gathered or approved as staff, their history, and setting changes A made.
+  ["posting_route_permissions", "owner_id=$1 or gathered_by=$1 or approved_by=$1"],
+  [
+    "posting_route_permission_events",
+    "actor_id=$1 or permission_id in (select id from private.posting_route_permissions where owner_id=$1)",
+  ],
+  ["posting_route_mode_events", "changed_by=$1"],
   // Authority requests (20261121043124_identity_record_disclosure): an opening
   // that names A, or one A opened as staff, and every later look at them.
   ["identity_disclosures", "$1=any(subject_ids) or opened_by=$1"],

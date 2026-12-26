@@ -60,6 +60,13 @@ export type Capability =
    * identity_check:configure: admins, authenticator code from the last 15
    * minutes). */
   | "identity_check:configure"
+  /** Posting routes (database capabilities posting_route:configure: admins,
+   * posting_route:review: every staff role, posting_route:decide: governors and
+   * admins; configure and decide need an authenticator code from the last 15
+   * minutes). */
+  | "posting_route:configure"
+  | "posting_route:review"
+  | "posting_route:decide"
   /** Posts whose posters said we may share them on our social media
    * (database capability social:share: admins). */
   | "social:share";
@@ -78,6 +85,7 @@ export const ROLE_CAPABILITIES: Record<StaffRole, ReadonlySet<Capability>> = {
     "case:recommend",
     "case:escalate",
     "case:add_note",
+    "posting_route:review",
   ]),
   /* 2nd — Governance Controller: decisions, oversight, appeals, enforcement */
   governance_controller: new Set<Capability>([
@@ -98,6 +106,8 @@ export const ROLE_CAPABILITIES: Record<StaffRole, ReadonlySet<Capability>> = {
     "audit:view",
     "dsar:manage",
     "identity:disclose",
+    "posting_route:review",
+    "posting_route:decide",
   ]),
   /* 1st — Admin: super-role — ALL platform capabilities */
   admin: new Set<Capability>([
@@ -120,6 +130,8 @@ export const ROLE_CAPABILITIES: Record<StaffRole, ReadonlySet<Capability>> = {
     "oversight:view",
     "dsar:manage",
     "identity:disclose",
+    "posting_route:review",
+    "posting_route:decide",
     // Admin-exclusive: role management
     "role:assign",
     "role:revoke",
@@ -139,6 +151,8 @@ export const ROLE_CAPABILITIES: Record<StaffRole, ReadonlySet<Capability>> = {
     "free_credit:give",
     // Admin-exclusive: where members' ID checks go (manual or Didit).
     "identity_check:configure",
+    // Admin-exclusive: the posting route settings.
+    "posting_route:configure",
     // Admin-exclusive: posts we may share on our social media.
     "social:share",
   ]),

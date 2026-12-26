@@ -97,6 +97,48 @@ preflight then reports the database ahead, and a forward fix is preferred.
   fails) and `pnpm db:foundation:lint` (plpgsql_check; no new errors, no more
   warnings than `../lint-baseline.json`). CI runs all four.
 
+## Posting routes: settings and records, switched off, 26 December 2026
+
+`20261226024500_posting_route_base.sql` is pending: it has NOT been applied to
+any hosted project (see the [applied register](#applied-register)). It adds the
+base for two further ways to be allowed to post, `shop_visit` and `company`.
+Both are off, and nobody's right to post changes.
+
+- **Settings.** `private.posting_route_settings` (no row means `off`) and the
+  append-only `private.posting_route_mode_events`. Check constraints on both
+  tables accept only `off`, so `existing_only` and `on` cannot be stored, not
+  even by the table's owner, until a later update replaces them.
+- **Approvals.** `private.posting_route_permissions` and the append-only
+  `private.posting_route_permission_events`. The key of an approval is random.
+  The person who gathered the details, the person who approved them and the
+  owner are three different accounts. One approval that has not ended per
+  account, address and company. Names and reasons refuse invisible and
+  direction-changing characters. Addresses are compared without accents,
+  capitals and punctuation, and other alphabets are refused. An approval ends at
+  most 12 months and 7 days after `granted_at`, so a longer one needs a new
+  start. No command writes to these tables yet.
+- **Readers without any grant.** `internal.posting_route_mode(text)` and
+  `internal.posting_permission_key(uuid,uuid)`. The second gives what
+  `internal.current_verified_identity` gives; only without an accepted ID review
+  does it look at an approval, and only on an open route. No function calls it.
+- **Commands.** `api.get_posting_route_settings()` and
+  `api.set_posting_route_mode(text,text,text)` ask for `posting_route:configure`
+  (admins, authenticator code from the last 15 minutes). Any mode but `off` is
+  refused with `posting_route_not_ready`.
+- **Capabilities for later updates.** `posting_route:review` (every staff role)
+  and `posting_route:decide` (governors and admins, recent code).
+
+**Order:** apply first, then merge: the website in use works with it unchanged,
+and the deploy preflight probes both new commands. Read-only preflight:
+`../preflight/20261226024500_posting_route_base.check.sql` ("update not applied"
+before, "already applied" after). Rollback:
+`../rollback/20261226024500_posting_route_base.down.sql`, which refuses once an
+approval, a history entry or a setting other than `off` exists, when one of the
+six functions has another body, or when another function uses the base. A
+repeated run of the update refuses the same later bodies, a replaced mode check
+and changed capabilities. Behaviour test:
+`scripts/test-foundation-posting-route-base.mjs`.
+
 ## Figures for the admin Home, 24 December 2026
 
 `20261224050000_admin_home_growth_figures.sql` is applied (see the
@@ -11184,5 +11226,6 @@ Dates and times must be real (CI rejects, for example, `2026-02-30`).
   `update not applied`; production fingerprint read at 14:58 UTC
   (fingerprint.sql, read-only) matched the full replay (except the known schema
   grant difference)
+- `20261226024500_posting_route_base.sql`: pending
 
 <!-- applied-register:end -->
