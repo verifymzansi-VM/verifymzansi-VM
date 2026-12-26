@@ -20,10 +20,12 @@ export function DocumentViewer({
   file,
   opened,
   onOpened,
+  onUnavailable,
 }: {
   file: DocumentFile;
   opened: boolean;
   onOpened: () => void;
+  onUnavailable: () => void;
 }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -45,7 +47,13 @@ export function DocumentViewer({
       {file.purged_at || file.quarantined ? (
         <span className="ml-auto text-destructive">Unavailable</span>
       ) : (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog
+          open={open}
+          onOpenChange={(next) => {
+            if (next) onUnavailable();
+            setOpen(next);
+          }}
+        >
           <DialogTrigger asChild>
             <Button size="sm" variant="outline" className="ml-auto" aria-label={"View " + label}>
               View
@@ -56,7 +64,15 @@ export function DocumentViewer({
             className="flex h-[94dvh] max-w-6xl flex-col gap-0 overflow-hidden p-0 sm:p-0"
           >
             <DialogTitle className="px-5 py-4 pr-14 text-base">{label}</DialogTitle>
-            {open && <DocumentPreview file={file} label={label} onOpened={onOpened} />}
+            {open && (
+              <DocumentPreview
+                file={file}
+                label={label}
+                onOpened={onOpened}
+                onPending={onUnavailable}
+                onFailure={onUnavailable}
+              />
+            )}
           </DialogContent>
         </Dialog>
       )}

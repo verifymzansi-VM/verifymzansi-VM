@@ -491,7 +491,7 @@ export function EvidenceDeskClient({
                       onPreviewReady={() =>
                         setReadyImages((prev) => ({ ...prev, [idArtifact.id]: true }))
                       }
-                      onPreviewFailure={() =>
+                      onPreviewUnavailable={() =>
                         setReadyImages((prev) => ({ ...prev, [idArtifact.id]: false }))
                       }
                     />
@@ -500,7 +500,7 @@ export function EvidenceDeskClient({
                       onPreviewReady={() =>
                         setReadyImages((prev) => ({ ...prev, [selfieArtifact.id]: true }))
                       }
-                      onPreviewFailure={() =>
+                      onPreviewUnavailable={() =>
                         setReadyImages((prev) => ({ ...prev, [selfieArtifact.id]: false }))
                       }
                       artifact={selfieArtifact}

@@ -428,10 +428,10 @@ Before each refund, remember the rules:
 Removed (owner decision, 20 November 2026). The old provider callback,
 `/api/webhooks/kyc/provider`, only wrote to the retired source backend and was
 deleted together with its `KYC_WEBHOOK_SECRET` and
-`ENABLE_DEV_KYC_WEBHOOK_BYPASS` settings. Identity checks are reviewed by staff
-on the live backend. A provider integration (Didit) will be built fresh, with
-its own route and secret. The `KYC_WEBHOOK_SECRET` value left in the GitHub
-`production` environment and on the Worker is no longer read and can be deleted.
+`ENABLE_DEV_KYC_WEBHOOK_BYPASS` settings. Foundation settings control manual and
+Didit routing. The current `/api/webhooks/didit` route uses
+`DIDIT_WEBHOOK_SECRET`. Keep that secret in place when removing the retired
+`KYC_WEBHOOK_SECRET`.
 
 ### R2 (Cloudflare Storage) Keys
 
@@ -1942,11 +1942,10 @@ legacy `KYC_PROVIDER` validation does not report that setting.
 
 ### Adding a New KYC Provider
 
-A provider integration will be built fresh (see `docs/kyc-audit-guide.md`): its
-own module and routes on the live backend, its keys as production secrets (see
-Secret Rotation), the launch check updated for its `KYC_PROVIDER` value, and
-staff review kept for every result it cannot decide. Test it on a non-production
-project before enabling it.
+For an additional provider, implement its module and routes on the foundation
+backend, store its keys as production secrets and update the foundation mode
+selector and launch checks. Keep staff review for every result it cannot decide.
+Test it on a non-production project before enabling it.
 
 ### Monitoring KYC Queue
 

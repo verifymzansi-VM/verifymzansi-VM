@@ -293,11 +293,12 @@ export async function writeSecurityEvent(input: SecurityEventInput): Promise<voi
   if (suppressRepeat(record, Date.now())) return;
   log.info("security_event", { ...record });
   const store = securityStore();
+  if ((store || process.env.ENVIRONMENT === "production") && !fingerprintKey())
+    log.error("security_fingerprint_unconfigured");
   if (!store) {
     if (process.env.ENVIRONMENT === "production") log.error("security_archive_unconfigured");
     return;
   }
-  if (!fingerprintKey()) log.error("security_fingerprint_unconfigured");
   try {
     await store.client.send(
       new PutObjectCommand({

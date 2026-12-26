@@ -219,10 +219,7 @@ export function KycPreviewLightbox({
             receiveInspected(cachedBlob);
             const cachedUrl =
               cachedBlob.type === "application/pdf" ? cachedBlob : URL.createObjectURL(cachedBlob);
-            setPreview((prev) => {
-              if (typeof prev === "string") URL.revokeObjectURL(prev);
-              return cachedUrl;
-            });
+            setPreview(cachedUrl);
           }
           return;
         }
@@ -317,10 +314,7 @@ export function KycPreviewLightbox({
         if (!cancelled) {
           receiveInspected(blob);
           const url = blob.type === "application/pdf" ? blob : URL.createObjectURL(blob);
-          setPreview((prev) => {
-            if (typeof prev === "string") URL.revokeObjectURL(prev);
-            return url;
-          });
+          setPreview(url);
         }
       } catch (err) {
         if (!cancelled && !controller.signal.aborted) {
@@ -343,14 +337,12 @@ export function KycPreviewLightbox({
     };
   }, [open, artifact.id, artifact.step_type, reviewScope, step.user_id, visibilityReloadToken]);
 
-  // Revoke blob when lightbox closes
+  // The queue may unmount the lightbox without passing open=false.
   useEffect(() => {
-    if (!open && preview) {
-      queueMicrotask(() => {
-        if (typeof preview === "string") URL.revokeObjectURL(preview);
-        setPreview(null);
-      });
-    }
+    if (typeof preview === "string") return () => URL.revokeObjectURL(preview);
+  }, [preview]);
+  useEffect(() => {
+    if (!open && preview) queueMicrotask(() => setPreview(null));
   }, [open, preview]);
 
   // Clear the visible URL while backgrounded, then reload automatically when
@@ -358,7 +350,6 @@ export function KycPreviewLightbox({
   useEffect(() => {
     function handleVisibility() {
       if (document.hidden && preview) {
-        if (typeof preview === "string") URL.revokeObjectURL(preview);
         setPreview(null);
         setError(null);
       } else if (!document.hidden && open) {
@@ -376,7 +367,6 @@ export function KycPreviewLightbox({
 
   const retryDocumentLoad = useCallback(() => {
     if (preview) {
-      if (typeof preview === "string") URL.revokeObjectURL(preview);
       setPreview(null);
     }
     setError(null);

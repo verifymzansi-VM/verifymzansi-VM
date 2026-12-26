@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import {
   activeVersionIds,
   inspectSecretBindings,
+  requiredArchiveSecrets,
   withPendingSecretBindings,
 } from "./lib/cloudflare-deployment-bindings.mjs";
 import { runWranglerJson } from "./lib/cloudflare-wrangler.mjs";
@@ -44,14 +45,7 @@ const requiredSecrets = [
   "R2_ACCESS_KEY_ID",
   "R2_SECRET_ACCESS_KEY",
   "IP_HASH_SECRET",
-  ...(targetEnv === "staging"
-    ? []
-    : [
-        "SECURITY_LOG_BUCKET",
-        "SECURITY_LOG_HASH_KEY",
-        "SECURITY_LOG_R2_ACCESS_KEY_ID",
-        "SECURITY_LOG_R2_SECRET_ACCESS_KEY",
-      ]),
+  ...requiredArchiveSecrets(targetEnv),
   "RATE_LIMITER_API_KEY",
   "OPS_JOBS_SECRET",
   "INTERNAL_JOBS_SECRET",

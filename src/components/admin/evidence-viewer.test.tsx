@@ -36,14 +36,27 @@ function installFetch(evidence: Answer, csrf?: Answer) {
 const evidenceCalls = (fetchMock: ReturnType<typeof installFetch>) =>
   fetchMock.mock.calls.filter(([url]) => url === EVIDENCE_PATH);
 
+const imageObjects = vi.hoisted(() => vi.fn<() => [string, unknown][]>(() => []));
 const renderPage = vi.hoisted(() => vi.fn(async () => {}));
+beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, "clientWidth", "get").mockReturnValue(500);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 vi.mock("unpdf/pdfjs", () => ({
   getDocument: () => ({
     destroy: vi.fn(),
     promise: Promise.resolve({
       numPages: 2,
       getPage: async () => ({
-        getViewport: () => ({ width: 500, height: 700 }),
+        objs: imageObjects(),
+        commonObjs: [],
+        getViewport: ({ scale }: { scale: number }) => ({
+          width: 500 * scale,
+          height: 700 * scale,
+        }),
         render: () => ({ promise: renderPage(), cancel: vi.fn() }),
       }),
     }),
@@ -129,12 +142,14 @@ describe("EvidenceViewer", () => {
     const ready = vi.fn();
     render(<EvidenceViewer artifact={artifact} onPreviewReady={ready} />);
     expect(ready).not.toHaveBeenCalled();
-    await waitFor(() => expect(ready).toHaveBeenCalledTimes(1));
+    await screen.findByText(/1 of 2 displayed/);
+    expect(ready).not.toHaveBeenCalled();
     expect(screen.getByRole("img", { name: "Page 1" }).tagName).toBe("CANVAS");
     expect(document.querySelector("iframe")).toBeNull();
     expect(URL.createObjectURL).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     expect(await screen.findByRole("img", { name: "Page 2" })).toBeInTheDocument();
+    await waitFor(() => expect(ready).toHaveBeenCalledTimes(1));
   });
 
   it("clears approval readiness if a later page cannot be displayed", async () => {
@@ -142,14 +157,27 @@ describe("EvidenceViewer", () => {
     const ready = vi.fn();
     const failure = vi.fn();
     render(
-      <EvidenceViewer artifact={artifact} onPreviewReady={ready} onPreviewFailure={failure} />
+      <EvidenceViewer artifact={artifact} onPreviewReady={ready} onPreviewUnavailable={failure} />
     );
-    await waitFor(() => expect(ready).toHaveBeenCalledTimes(1));
-    renderPage.mockRejectedValueOnce(new Error("render failed"));
+    await screen.findByText(/1 of 2 displayed/);
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
-    await waitFor(() => expect(failure).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(ready).toHaveBeenCalledTimes(1));
+    failure.mockClear();
+    renderPage.mockRejectedValueOnce(new Error("render failed"));
+    fireEvent.click(screen.getByRole("button", { name: "Previous page" }));
+    expect(failure).toHaveBeenCalled();
+    await screen.findByRole("alert");
     expect(ready).toHaveBeenCalledTimes(1);
     expect(document.querySelector("iframe")).toBeNull();
+  });
+
+  it("rejects a successful render with an omitted scan", async () => {
+    installFetch(() => staffEvidenceBytes("%PDF-1.4\n", "application/pdf"));
+    imageObjects.mockReturnValueOnce([["img_p0_1", null]]);
+    const ready = vi.fn();
+    render(<EvidenceViewer artifact={artifact} onPreviewReady={ready} />);
+    await screen.findByText(/could not display this file/i);
+    expect(ready).not.toHaveBeenCalled();
   });
 
   it("refuses evidence served to a different staff account", async () => {

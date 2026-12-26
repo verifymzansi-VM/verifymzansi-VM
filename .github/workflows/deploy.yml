@@ -459,10 +459,10 @@ jobs:
           NORMALIZED_KYC_PROVIDER="$(printf '%s' "$RAW_KYC_PROVIDER" | tr '[:upper:]' '[:lower:]')"
           if [ -z "$NORMALIZED_KYC_PROVIDER" ]; then
             NORMALIZED_KYC_PROVIDER="manual"
-            echo "::notice::KYC_PROVIDER secret is missing; defaulting production deploy to manual review"
+            echo "::notice::Missing legacy KYC_PROVIDER defaults to manual. Foundation settings control identity checks."
           elif [ "$NORMALIZED_KYC_PROVIDER" = "stub" ]; then
             NORMALIZED_KYC_PROVIDER="manual"
-            echo "::notice::KYC_PROVIDER=stub is not allowed for production deploys; normalizing to manual review"
+            echo "::notice::Normalizing legacy KYC_PROVIDER=stub to manual. Foundation settings control identity checks."
           fi
 
           echo "NEXT_PUBLIC_SUPABASE_URL=$NORMALIZED_SUPABASE_URL" >> "$GITHUB_ENV"

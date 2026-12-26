@@ -666,6 +666,7 @@ export function CaseReview({
       key={f.id}
       file={f}
       opened={opened.includes(f.id)}
+      onUnavailable={() => setOpened((list) => list.filter((id) => id !== f.id))}
       onOpened={() => setOpened((list) => (list.includes(f.id) ? list : [...list, f.id]))}
     />
   );

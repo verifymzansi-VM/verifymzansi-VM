@@ -194,9 +194,26 @@ describe("security events", () => {
     for (const ip of ["203.0.113.3", "203.0.113.4"])
       await writeSecurityEvent({ event: "request.rate_limited", reason: "auth:login", ip });
     expect(mockInfo).toHaveBeenCalledTimes(2);
+    expect(mockError).toHaveBeenCalledWith("security_fingerprint_unconfigured");
     expect(mockError).toHaveBeenCalledWith("security_archive_unconfigured");
     expect(mockSend).not.toHaveBeenCalled();
   });
+
+  it.each(["", "short"])(
+    "warns about an unusable fingerprint key with working storage (%s)",
+    async (key) => {
+      vi.stubEnv("ENVIRONMENT", "production");
+      vi.stubEnv("R2_ACCOUNT_ID", "account");
+      vi.stubEnv("SECURITY_LOG_BUCKET", "verifymzansi-security-logs");
+      vi.stubEnv("SECURITY_LOG_R2_ACCESS_KEY_ID", "id");
+      vi.stubEnv("SECURITY_LOG_R2_SECRET_ACCESS_KEY", "secret");
+      vi.stubEnv("SECURITY_LOG_HASH_KEY", key);
+      await writeSecurityEvent({ event: "auth.sign_in.failed", email: EMAIL });
+      expect(mockError).toHaveBeenCalledWith("security_fingerprint_unconfigured");
+      expect(mockSend).toHaveBeenCalledTimes(1);
+      expect(mockSend.mock.calls[0][0].input.Body).not.toContain(EMAIL.toLowerCase());
+    }
+  );
 
   it("refuses to write the archive with a media credential", async () => {
     vi.stubEnv("ENVIRONMENT", "production");

@@ -663,6 +663,7 @@ function ComparisonSession({
                       pdfBlob={preview}
                       label={getStepLabel(artifact.step_type)}
                       onOpened={markReady}
+                      onPending={() => setLoaded((prev) => ({ ...prev, [artifact.id]: false }))}
                       onFailure={failedPreview}
                     />
                   )}

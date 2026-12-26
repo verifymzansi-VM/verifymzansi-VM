@@ -9,32 +9,34 @@ import { fetchStaffEvidence } from "@/lib/auth/staff-evidence-fetch";
 function PdfPage({
   pdf,
   page,
-  zoom,
+  onPending,
   onReady,
   onError,
 }: {
   pdf: PDFDocumentProxy;
   page: number;
-  zoom: number;
+  onPending?: () => void;
   onReady: () => void;
   onError: () => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const pending = useEffectEvent(() => onPending?.());
   const ready = useEffectEvent(onReady);
   const fail = useEffectEvent(onError);
   useEffect(() => {
     const canvas = ref.current!;
-    let cancelled = false;
+    let generation = 0;
+    let lastWidth = 0;
     let task: RenderTask | undefined;
-    async function draw() {
+    async function draw(renderId: number, displayWidth: number) {
       const source = await pdf.getPage(page);
-      if (cancelled) return;
+      if (renderId !== generation) return;
       const { width, height } = source.getViewport({ scale: 1 });
       if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)
         throw new Error("Invalid page dimensions");
       // Limit memory even for large scans and high-density displays.
       const scale = Math.min(
-        (canvas.clientWidth * window.devicePixelRatio) / width,
+        (displayWidth * window.devicePixelRatio) / width,
         Math.sqrt(12_000_000 / (width * height)),
         8192 / Math.max(width, height)
       );
@@ -43,16 +45,41 @@ function PdfPage({
       canvas.height = Math.ceil(viewport.height);
       task = source.render({ canvas, viewport });
       await task.promise;
-      if (!cancelled) ready();
+      if (renderId !== generation) return;
+      // PDF.js can resolve a failed scan decoder to a null object and finish
+      // painting the rest of the page. Never accept that partial preview.
+      for (const objects of [source.objs, source.commonObjs]) {
+        for (const [, value] of objects) {
+          if (value === null) throw new Error("Incomplete page");
+        }
+      }
+      if (!canvas.clientWidth) {
+        lastWidth = 0;
+        return;
+      }
+      ready();
     }
-    void draw().catch(() => {
-      if (!cancelled) fail();
-    });
+    function measure() {
+      const width = canvas.clientWidth;
+      // The comparison layout can hide a document while it is opening.
+      if (!width || width === lastWidth) return;
+      if (lastWidth) pending();
+      lastWidth = width;
+      const renderId = ++generation;
+      task?.cancel();
+      void draw(renderId, width).catch(() => {
+        if (renderId === generation) fail();
+      });
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(canvas);
+    measure();
     return () => {
-      cancelled = true;
+      generation++;
+      observer.disconnect();
       task?.cancel();
     };
-  }, [pdf, page, zoom]);
+  }, [pdf, page]);
   return (
     <canvas
       ref={ref}
@@ -68,10 +95,12 @@ export function DocumentPreview({
   pdfBlob,
   label,
   onOpened,
+  onPending,
   onFailure,
 }: {
   label: string;
   onOpened?: () => void;
+  onPending?: () => void;
   onFailure?: () => void;
 } & (
   | { file: { id: string; content_type: string | null }; pdfBlob?: never }
@@ -83,6 +112,8 @@ export function DocumentPreview({
   const [loading, setLoading] = useState(true);
   const [zoom, setZoom] = useState(100);
   const [page, setPage] = useState(1);
+  const displayed = useRef(new Set<number>());
+  const [pageCount, setPageCount] = useState(0);
   const area = useRef<HTMLDivElement>(null);
   const fail = () => {
     setError("Could not display this file. Close it and try again.");
@@ -90,6 +121,11 @@ export function DocumentPreview({
   };
   const ready = () => {
     setLoading(false);
+    if (pdf) {
+      displayed.current.add(page);
+      setPageCount(displayed.current.size);
+      if (displayed.current.size !== pdf.numPages) return;
+    }
     onOpened?.();
   };
   const loadFailed = useEffectEvent(fail);
@@ -125,7 +161,11 @@ export function DocumentPreview({
           maxImageSize: 24_000_000,
         });
         const doc = await task.promise;
-        if (!signal.aborted) setPdf(doc);
+        if (!signal.aborted) {
+          displayed.current.clear();
+          setPageCount(0);
+          setPdf(doc);
+        }
       } else {
         const blob = await res.blob();
         if (signal.aborted) return;
@@ -143,7 +183,13 @@ export function DocumentPreview({
     };
   }, [file?.id, file?.content_type, pdfBlob]);
 
+  function changeZoom(next: number) {
+    if (next === zoom) return;
+    if (pdf) onPending?.();
+    setZoom(next);
+  }
   function changePage(next: number) {
+    onPending?.();
     setLoading(true);
     setPage(next);
     if (area.current) area.current.scrollTop = 0;
@@ -164,7 +210,7 @@ export function DocumentPreview({
             size="icon"
             aria-label="Zoom out"
             disabled={zoom <= 50}
-            onClick={() => setZoom(zoom - 25)}
+            onClick={() => changeZoom(zoom - 25)}
           >
             <Minus size={18} />
           </Button>
@@ -177,11 +223,11 @@ export function DocumentPreview({
             size="icon"
             aria-label="Zoom in"
             disabled={zoom >= 300}
-            onClick={() => setZoom(zoom + 25)}
+            onClick={() => changeZoom(zoom + 25)}
           >
             <Plus size={18} />
           </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={() => setZoom(100)}>
+          <Button type="button" variant="ghost" size="sm" onClick={() => changeZoom(100)}>
             Fit width
           </Button>
         </div>
@@ -213,6 +259,11 @@ export function DocumentPreview({
           </div>
         )}
       </div>
+      {onOpened && pdf && pdf.numPages > 1 && pageCount < pdf.numPages && (
+        <p className="px-2 py-1 text-center text-sm" aria-live="polite">
+          Review all pages before approval. {pageCount} of {pdf.numPages} displayed.
+        </p>
+      )}
       <div
         ref={area}
         tabIndex={0}
@@ -227,7 +278,14 @@ export function DocumentPreview({
         )}
         <div className="mx-auto" style={{ width: zoom + "%" }}>
           {pdf && (
-            <PdfPage key={page} pdf={pdf} page={page} zoom={zoom} onReady={ready} onError={fail} />
+            <PdfPage
+              key={`${page}-${zoom}`}
+              pdf={pdf}
+              page={page}
+              onPending={onPending}
+              onReady={ready}
+              onError={fail}
+            />
           )}
           {image && (
             // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/no-noninteractive-element-interactions -- Private blob URL with load and decode error handling.

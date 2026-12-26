@@ -55,11 +55,11 @@ export function EvidenceViewer({
   artifact,
   onInspected,
   onPreviewReady,
-  onPreviewFailure,
+  onPreviewUnavailable,
 }: {
   artifact: Artifact;
   onPreviewReady?: () => void;
-  onPreviewFailure?: () => void;
+  onPreviewUnavailable?: () => void;
   onInspected?: (artifact: Artifact) => void;
 }) {
   const [preview, setPreview] = useState<string | Blob | null>(null);
@@ -76,6 +76,8 @@ export function EvidenceViewer({
     onInspected?.(inspected);
   });
 
+  const invalidatePreview = useEffectEvent(() => onPreviewUnavailable?.());
+
   // Fetch decrypted evidence via server proxy
   useEffect(() => {
     let cancelled = false;
@@ -83,6 +85,7 @@ export function EvidenceViewer({
     let createdUrl: string | null = null;
 
     async function loadEvidence() {
+      invalidatePreview();
       setLoading(true);
       setError(null);
       setPreview(null);
@@ -133,6 +136,7 @@ export function EvidenceViewer({
   useEffect(() => {
     function handleVisibilityChange() {
       if (document.hidden && preview) {
+        invalidatePreview();
         if (typeof preview === "string") URL.revokeObjectURL(preview);
         setPreview(null);
         setError("Evidence cleared for security. Click Retry to reload.");
@@ -197,7 +201,7 @@ export function EvidenceViewer({
                 {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/no-noninteractive-element-interactions -- Local blob load completion gates approval. */}
                 <img
                   onLoad={onPreviewReady}
-                  onError={onPreviewFailure}
+                  onError={onPreviewUnavailable}
                   src={preview}
                   alt={`Evidence: ${artifact.step_type}`}
                   className="max-h-[500px] w-full rounded-md border border-border object-contain bg-muted select-none"
@@ -223,7 +227,8 @@ export function EvidenceViewer({
                       pdfBlob={preview}
                       label={`Evidence: ${artifact.step_type}`}
                       onOpened={onPreviewReady}
-                      onFailure={onPreviewFailure}
+                      onPending={onPreviewUnavailable}
+                      onFailure={onPreviewUnavailable}
                     />
                   )}
                 </div>

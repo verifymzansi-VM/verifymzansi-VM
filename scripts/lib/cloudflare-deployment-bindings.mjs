@@ -1,3 +1,15 @@
+/** @param {string} targetEnv */
+export function requiredArchiveSecrets(targetEnv) {
+  return targetEnv === "staging"
+    ? []
+    : [
+        "SECURITY_LOG_BUCKET",
+        "SECURITY_LOG_HASH_KEY",
+        "SECURITY_LOG_R2_ACCESS_KEY_ID",
+        "SECURITY_LOG_R2_SECRET_ACCESS_KEY",
+      ];
+}
+
 /** @param {Array<{created_on: string, versions: Array<{version_id: string, percentage: number}>}>} deployments */
 export function activeVersionIds(deployments) {
   if (!Array.isArray(deployments) || deployments.length === 0) {
