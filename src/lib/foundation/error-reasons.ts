@@ -249,6 +249,7 @@ export const FOUNDATION_ERROR_REASONS = {
   post_report_open: ["PT409"],
   post_request_changed: ["PT409"],
   post_unavailable: ["PT404"],
+  posting_route_not_ready: ["PT409"],
   posting_terms_changed: ["PT409"],
   posting_terms_required: ["PT409"],
   posting_terms_unavailable: ["PT503"],

@@ -81,6 +81,7 @@
     "get_owner_verification_readiness",
     "get_payment_limits",
     "get_payment_receipt",
+    "get_posting_route_settings",
     "get_public_contact_channels",
     "get_public_frontend_business_affiliations",
     "get_public_frontend_business_cipc",

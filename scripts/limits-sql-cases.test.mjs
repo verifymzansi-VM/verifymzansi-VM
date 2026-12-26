@@ -521,3 +521,23 @@ describe("automatic ID check settings", () => {
     assert.equal(changes.length, 5);
   });
 });
+
+describe("posting route settings", () => {
+  test("LIM-F-set_posting_route_mode: a reason of 5 to 500 characters", async () => {
+    const admin = await h.staff("route-mode");
+    const set = (reason) =>
+      h.asStaff(admin, `select api.set_posting_route_mode('company','off',${lit(reason)}) as r`);
+    for (const reason of ["a".repeat(5), "a".repeat(500)]) await set(reason);
+    for (const reason of ["a".repeat(4), "a".repeat(501)])
+      await refused(set(reason), "22023", /posting route mode reason required/);
+  });
+
+  test("LIM-F-get_posting_route_settings: the 10 latest setting changes", async () => {
+    const admin = await h.staff("route-settings");
+    await h.seed(`insert into private.posting_route_mode_events(route,to_mode,changed_by,reason,changed_at)
+      select 'shop_visit','off',${lit(admin.id)},'Synthetic mode reason',now()-make_interval(mins=>n) from generate_series(1,11) n;`);
+    const changes = (await h.asStaff(admin, `select api.get_posting_route_settings() as r`))[0].r
+      .recent_changes;
+    assert.equal(changes.length, 10);
+  });
+});

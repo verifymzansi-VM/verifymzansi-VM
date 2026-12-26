@@ -768,6 +768,11 @@ export type FoundationRuntimeAuthenticatedDatabase = {
         Args: { p_mode: string; p_reason: string };
         Returns: Json;
       };
+      get_posting_route_settings: { Args: Record<never, never>; Returns: Json };
+      set_posting_route_mode: {
+        Args: { p_route: string; p_mode: string; p_reason: string };
+        Returns: Json;
+      };
       get_identity_check_for_case: {
         Args: { p_case: string };
         Returns: Json;

@@ -199,6 +199,21 @@
     },
     {
       "role": "admin",
+      "capability": "posting_route:configure",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "posting_route:decide",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "admin",
+      "capability": "posting_route:review",
+      "requiresRecentMfa": false
+    },
+    {
+      "role": "admin",
       "capability": "queue:claim",
       "requiresRecentMfa": false
     },
@@ -334,6 +349,16 @@
     },
     {
       "role": "governor",
+      "capability": "posting_route:decide",
+      "requiresRecentMfa": true
+    },
+    {
+      "role": "governor",
+      "capability": "posting_route:review",
+      "requiresRecentMfa": false
+    },
+    {
+      "role": "governor",
       "capability": "queue:claim",
       "requiresRecentMfa": false
     },
@@ -381,6 +406,11 @@
       "role": "moderator",
       "capability": "post:moderate",
       "requiresRecentMfa": true
+    },
+    {
+      "role": "moderator",
+      "capability": "posting_route:review",
+      "requiresRecentMfa": false
     },
     {
       "role": "moderator",

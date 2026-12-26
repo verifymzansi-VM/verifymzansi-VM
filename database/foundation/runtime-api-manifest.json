@@ -6100,6 +6100,48 @@
       "authority": "Admin (identity_check:configure) with an authenticator code from the last 15 minutes: sets the automatic ID check setting with a reason of 5 to 500 characters (no control or direction characters); a change is logged append-only and setting a mode, even the current one, ends a pause. Accepts manual, staff_final and automatic (20261122022323_identity_keep_for)."
     },
     {
+      "name": "get_posting_route_settings",
+      "updates": ["updates/20261226024500_posting_route_base.sql"],
+      "arguments": [],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Admin (posting_route:configure) with an authenticator code from the last 15 minutes: the mode of each posting route (shop_visit, company; off when nothing is stored) and the latest 10 setting changes (who, when, from, to, why). Read only."
+    },
+    {
+      "name": "set_posting_route_mode",
+      "updates": ["updates/20261226024500_posting_route_base.sql"],
+      "arguments": [
+        {
+          "name": "p_route",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_mode",
+          "sqlType": "text",
+          "optional": false
+        },
+        {
+          "name": "p_reason",
+          "sqlType": "text",
+          "optional": false
+        }
+      ],
+      "returns": "jsonb",
+      "volatility": "v",
+      "execute": {
+        "anon": false,
+        "authenticated": true,
+        "service_role": false
+      },
+      "authority": "Admin (posting_route:configure) with an authenticator code from the last 15 minutes: sets the mode of one posting route with a reason of 5 to 500 characters, logged. Only off is accepted; existing_only and on are refused (PT409 posting_route_not_ready) until the update that opens a route."
+    },
+    {
       "name": "get_identity_check_for_case",
       "updates": [
         "updates/20261121094003_automatic_identity_checks.sql",
