@@ -15,6 +15,7 @@ create table private.posting_route_mode_events (
   constraint posting_route_mode_events_pkey PRIMARY KEY (id),
   constraint posting_route_mode_events_reason_check CHECK (char_length(reason) >= 5 AND char_length(reason) <= 500),
   constraint posting_route_mode_events_route_check CHECK (route = ANY (ARRAY['shop_visit'::text, 'company'::text])),
+  constraint posting_route_mode_events_text_check CHECK (reason !~ '^[ \u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]|[ \u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]$|[\u0001-\u001F\u007F-\u009F\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u2028-\u202E\u2060-\u206F\u2800\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF9-\uFFFB\U000E0000-\U000E0FFF]'::text),
   constraint posting_route_mode_events_to_mode_check CHECK (to_mode = 'off'::text)
 );
 alter table private.posting_route_mode_events owner to postgres;

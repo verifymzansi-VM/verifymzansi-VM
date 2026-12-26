@@ -114,6 +114,24 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin,
     assert.match(kit.preflight()[0][1], NOT_APPLIED);
   });
 
+  await check("a first run refuses a part of the update and a capability with another flag", () => {
+    q(
+      "create function internal.posting_route_mode(text) returns text language sql as 'select null::text';"
+    );
+    assert.match(kit.preflight()[0][1], /unexpected state/);
+    assert.match(fails(kit.step.sql, "55000"), /1 of 10 objects exist/);
+    q("drop function internal.posting_route_mode(text);");
+    q(`insert into private.staff_capabilities(role,capability,requires_recent_mfa)
+      values('admin','posting_route:configure',false);`);
+    assert.match(kit.preflight()[0][1], /unexpected state/);
+    assert.match(
+      fails(kit.step.sql, "55000"),
+      /capability posting_route:configure of admin was changed/
+    );
+    q("delete from private.staff_capabilities where capability='posting_route:configure';");
+    assert.match(kit.preflight()[0][1], NOT_APPLIED);
+  });
+
   await applyAndProveRollback(kit, database, check, {
     label: LABEL,
     applied: APPLIED,
@@ -184,6 +202,139 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin,
     );
   });
 
+  const definition = (signature) => q(`select pg_get_functiondef('${signature}'::regprocedure);`);
+  const bodyOf = (signature) =>
+    q(`select md5(prosrc) from pg_proc where oid='${signature}'::regprocedure;`);
+  const intact = () => {
+    assert.equal(kit.preflight().length, 1);
+    assert.match(kit.preflight()[0][1], APPLIED);
+  };
+
+  await check("a repeated run and the rollback refuse a later body of each function", () => {
+    for (const signature of [...READERS, ...COMMANDS]) {
+      const live = definition(signature);
+      q(
+        `do $$begin execute replace(pg_get_functiondef('${signature}'::regprocedure),'AS $function$','AS $function$ '); end$$;`
+      );
+      const later = bodyOf(signature);
+      assert.match(fails(kit.step.sql, "55000"), /has another body than this update gives it/);
+      assert.match(fails(kit.rollbackSql, "55000"), /is not the body of this update/);
+      assert.equal(bodyOf(signature), later, "the later body is kept");
+      assert.match(kit.preflight()[0][1], /unexpected state/);
+      q(`${live};`);
+    }
+    intact();
+  });
+
+  await check("the rollback refuses while another function uses the base", () => {
+    const gate = "internal.assert_posting_verification_ready(uuid,boolean)";
+    const live = definition(gate);
+    const later = live.replace(
+      "internal.current_verified_identity(owner)",
+      "internal.posting_permission_key(owner,p_post_id)"
+    );
+    assert.notEqual(later, live);
+    q(`${later};`);
+    assert.ok(
+      fails(kit.rollbackSql, "55000").includes(
+        `other functions use the posting route base: ${gate}`
+      )
+    );
+    q(`${live};`);
+    q(
+      "create function api.synthetic_reader() returns text language sql begin atomic select internal.posting_route_mode('company'); end;"
+    );
+    assert.match(fails(kit.rollbackSql, "55000"), /synthetic_reader/);
+    q("drop function api.synthetic_reader();");
+    intact();
+  });
+
+  await check("a repeated run refuses changed capabilities and a replaced mode check", () => {
+    const flag =
+      "from private.staff_capabilities where role='admin' and capability='posting_route:review'";
+    q(
+      "update private.staff_capabilities set requires_recent_mfa=true where role='admin' and capability='posting_route:review';"
+    );
+    assert.match(
+      fails(kit.step.sql, "55000"),
+      /capability posting_route:review of admin was changed/
+    );
+    assert.equal(q(`select requires_recent_mfa ${flag};`), "t");
+    q(`delete ${flag};`);
+    assert.match(
+      fails(kit.step.sql, "55000"),
+      /capability posting_route:review of admin was changed/
+    );
+    assert.equal(q(`select count(*) ${flag};`), "0");
+    q(
+      "insert into private.staff_capabilities(role,capability,requires_recent_mfa) values('admin','posting_route:review',false);"
+    );
+    const modeCheck = (rule) =>
+      q(`alter table private.posting_route_settings drop constraint posting_route_settings_mode_check,
+        add constraint posting_route_settings_mode_check check (${rule});`);
+    modeCheck("mode in ('off','on')");
+    assert.match(fails(kit.step.sql, "55000"), /a later update replaced the mode check/);
+    assert.match(kit.preflight()[0][1], /unexpected state/);
+    modeCheck("mode = 'off'");
+    intact();
+  });
+
+  await check("the preflight names every missing or changed part", () => {
+    const trigger = "posting_route_mode_events_append_only";
+    const index = "posting_route_permissions_address_open_idx";
+    const parts = [
+      [
+        "delete from private.staff_capabilities where role='governor' and capability='posting_route:decide';",
+        "insert into private.staff_capabilities(role,capability,requires_recent_mfa) values('governor','posting_route:decide',true);",
+        "the capability posting_route:decide of governor",
+      ],
+      [
+        `alter table private.posting_route_mode_events disable trigger ${trigger};`,
+        `alter table private.posting_route_mode_events enable trigger ${trigger};`,
+        `the trigger ${trigger}`,
+      ],
+      [
+        `drop trigger ${trigger} on private.posting_route_mode_events;`,
+        `${q(`select pg_get_triggerdef(oid) from pg_trigger where tgname='${trigger}';`)};`,
+        `the trigger ${trigger}`,
+      ],
+      [
+        `drop index private.${index};`,
+        `${q(`select pg_get_indexdef('private.${index}'::regclass);`)};`,
+        `the unique index ${index}`,
+      ],
+      // An event trigger refuses this one, so it is switched off for the damage.
+      ...TABLES.map((table) => [
+        `set event_triggers=off; alter table private.${table} disable row level security;`,
+        `alter table private.${table} enable row level security;`,
+        `row security of private.${table}`,
+      ]),
+      ...["select", "select(id)"].map((right) => [
+        `grant ${right} on private.posting_route_permissions to authenticated;`,
+        `revoke ${right} on private.posting_route_permissions from authenticated;`,
+        "the grants of private.posting_route_permissions",
+      ]),
+      [
+        `grant execute on function ${READERS[1]} to authenticated;`,
+        `revoke execute on function ${READERS[1]} from authenticated;`,
+        `the grants of ${READERS[1]}`,
+      ],
+      [
+        `grant execute on function ${COMMANDS[3]} to anon;`,
+        `revoke execute on function ${COMMANDS[3]} from anon;`,
+        `the grants of ${COMMANDS[3]}`,
+      ],
+    ];
+    for (const [damage, repair, name] of parts) {
+      q(damage);
+      const [summary, ...problems] = kit.preflight();
+      assert.match(summary[1], /unexpected state/, name);
+      assert.deepEqual(problems, [["problem", `${name} is missing or changed`]]);
+      q(repair);
+      intact();
+    }
+  });
+
   const GET = "select api.get_posting_route_settings();";
   const setSql = (route, mode, reason = REASON) =>
     `select api.set_posting_route_mode(${[route, mode, reason].map((v) => (v === null ? "null" : sqlLiteral(v))).join(",")});`;
@@ -246,8 +397,21 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin,
       ["company", "off", null],
       ["company", "off", "four"],
       ["company", "off", "a line\nbreak"],
+      ["company", "off", "turned \u202Eround"],
+      ["company", "off", "isolated \u2066text"],
+      ["company", "off", "hidden\u200Bspace"],
+      ["company", "off", "\u00A0\u00A0\u00A0\u00A0\u00A0"],
     ])
       fails(staff(admin, setSql(route, mode, reason)), "22023");
+    const direct = (
+      from,
+      reason
+    ) => `insert into private.posting_route_mode_events(route,from_mode,to_mode,changed_by,reason)
+      values('company',${from},'off','${admin.id}',${sqlLiteral(reason)});`;
+    fails(direct("'on'", REASON), "23514", /from_mode_check/);
+    fails(direct("'off'", REASON), "23514", /change_check/);
+    for (const reason of ["     ", " padded", "turned \u202Eround"])
+      fails(direct("null", reason), "23514", /text_check/);
     assert.deepEqual(json(staff(admin, setSql("company", "off", `  ${REASON} `))), {
       route: "company",
       mode: "off",
@@ -275,6 +439,9 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin,
   });
 
   // ------------------------------------------------------------ approvals
+  const otherCity = q(
+    "select id from private.cities where id<>'gp_johannesburg' and province_id='gp' order by id limit 1;"
+  );
   const approvalSql = (person, input = {}) => {
     const row = {
       owner_id: person.id,
@@ -287,9 +454,10 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin,
       approved_by: governor.id,
       ...input,
     };
-    const names = Object.keys(row).filter((name) => row[name] !== null);
+    const names = Object.keys(row).filter((name) => row[name] !== null && name !== "expires_at");
+    const expiry = row.expires_at ? sqlLiteral(row.expires_at) : "now()+interval '12 months'";
     return `insert into private.posting_route_permissions(${names.join(",")},expires_at)
-      values(${names.map((name) => sqlLiteral(row[name])).join(",")},now()+interval '12 months')`;
+      values(${names.map((name) => sqlLiteral(row[name])).join(",")},${expiry})`;
   };
   const approve = (person, input) => q(`${approvalSql(person, input)} returning id;`);
   const COMPANY = {
@@ -325,6 +493,85 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin,
     assert.equal(kit.count("private.posting_route_permissions"), 0);
   });
 
+  /** What the approval stores in `column`; the row is not kept. */
+  const stored = (input, column) =>
+    q(`begin; ${approvalSql(shop, input)} returning ${column}; rollback;`);
+  const refused = (input, constraint) => fails(`${approvalSql(shop, input)};`, "23514", constraint);
+
+  await check("an approved name is visible text; accents and local letters work", () => {
+    for (const name of [
+      "Café Môreson",
+      "Zoë's Kitchen & Sons",
+      "Ma\u2019Dlamini Tuckshop",
+      "Vhavenḓa Ṱhohoyanḓou Ṅwana Ḽivhuwani",
+      "Šebata Bakery (Pty) Ltd",
+      "\u0149 Lekker Plek",
+      "24/7 Spares #1",
+    ])
+      assert.equal(stored({ approved_name: name }, "approved_name"), name);
+    for (const code of [
+      0x85, 0xad, 0x61c, 0x200b, 0x200c, 0x200d, 0x200e, 0x200f, 0x2028, 0x202a, 0x202e, 0x2060,
+      0x2066, 0x2069, 0x3164, 0xfe0f, 0xfeff, 0xe0041,
+    ])
+      refused({ approved_name: `Corner${String.fromCodePoint(code)}Store` }, /name(_text)?_check/);
+    for (const space of ["\u00A0", "\u2003", "\u202F", "\u3000"]) {
+      refused({ approved_name: space + space }, /name_text_check/);
+      refused({ approved_name: `${space}Corner Store` }, /name_text_check/);
+      refused({ approved_name: `Corner Store${space}` }, /name_text_check/);
+    }
+    refused({ approved_name: "Corner\nStore" }, /name_check/);
+  });
+
+  await check("an address keeps every letter in its tidied form, or is refused", () => {
+    const key = (address) => stored({ address_text: address }, "address_key");
+    for (const [address, tidied] of [
+      ["12 Môrelig Straat", "12 morelig straat"],
+      ["12 Mo\u0302relig Straat", "12 morelig straat"],
+      ["3 Ṱhohoyanḓou Road", "3 thohoyandou road"],
+      ["\uFF11\uFF12 Example Street", "12 example street"],
+      ["12\u00A0Example\u2013Street", "12 example street"],
+      ["5 O\u2019Reilly Road", "5 o reilly road"],
+      ["5 O'Reilly Road", "5 o reilly road"],
+    ])
+      assert.equal(key(address), tidied, address);
+    for (const address of [
+      "12 Exa\u200Bmple Street",
+      "12 Exa\u2060mple Street",
+      "12 Exa\u034Fmple Street",
+      "12 Ex\u0430mple Street",
+      "12 Ex\u03B1mple Street",
+      "12 Example \u0405treet",
+      "12 Example Stra\u00DFe",
+      "\u00A012 Example Street",
+      "\u0661\u0662 Example Street",
+    ])
+      refused({ address_text: address }, /address_text_check/);
+  });
+
+  await check("an approval's times are possible and its reasons are text", () => {
+    const start = { granted_at: "2026-01-01T00:00:00Z", expires_at: "2027-01-08T00:00:00Z" };
+    assert.equal(stored(start, "route"), "shop_visit");
+    // LIM-T-posting_route_permissions_term_check: 12 months and 7 days.
+    refused({ ...start, expires_at: "2027-01-08T00:00:01Z" }, /term_check/);
+    refused({ ...start, expires_at: "2126-01-01T00:00:00Z" }, /term_check/);
+    refused({ ...start, expires_at: start.granted_at }, /expiry_check/);
+    refused({ ...start, expires_at: "2025-12-31T00:00:00Z" }, /expiry_check/);
+    refused({ ...start, expires_at: "infinity" }, /expiry_check/);
+    for (const [time, reason, text] of [
+      ["paused_at", "pause_reason", /pause_text_check/],
+      ["stopped_at", "stop_reason", /stop_text_check/],
+      ["ended_at", "end_reason", /end_text_check/],
+    ]) {
+      const state = (at, why = REASON) => ({ ...start, [time]: at, [reason]: why });
+      assert.equal(stored(state(start.granted_at), "route"), "shop_visit");
+      for (const at of ["2025-12-31T23:59:59Z", "infinity", "-infinity"])
+        refused(state(at), /times_check/);
+      for (const why of ["     ", " padded", "padded ", "\u00A0padded", "turned \u202Eround"])
+        refused(state(start.granted_at, why), text);
+    }
+    assert.equal(kit.count("private.posting_route_permissions"), 0);
+  });
+
   await check("one open approval per account, tidied address and company; keys are random", () => {
     const id = approve(shop);
     const companyId = approve(company, COMPANY);
@@ -338,6 +585,13 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin,
       `${approvalSql(plain, { ...COMPANY, sign_in_email: plain.email })};`,
       "23505",
       /company_open_idx/
+    );
+    // The same address in another city is another address; the city must exist.
+    q(`begin; ${approvalSql(plain, { city_id: otherCity })}; rollback;`);
+    fails(
+      `${approvalSql(plain, { address_text: "1 Third Avenue", city_id: "gp_unknown" })};`,
+      "23503",
+      /city_id_fkey/
     );
     const keyOf = (row) =>
       q(`select route_key from private.posting_route_permissions where id='${row}';`);
@@ -361,6 +615,7 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin,
       `update private.posting_route_permissions set stopped_at=now(),stop_reason='Stopped by staff' where id='${second}';`
     );
     fails(`${approvalSql(shop)};`, "23505");
+    fails(`${approvalSql(plain)};`, "23505", /address_open_idx/);
     q(
       `update private.posting_route_permissions set ended_at=now(),end_reason='Ended by staff' where id='${second}';`
     );
@@ -385,6 +640,8 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin,
     fails(event("granted", null, null), "23514");
     fails(event("stopped", governor, null), "23514");
     fails(event("deleted", governor, REASON), "23514");
+    fails(event("stopped", governor, "     "), "23514", /text_check/);
+    fails(event("stopped", governor, "turned \u202Eround"), "23514", /text_check/);
     for (const table of ["posting_route_mode_events", "posting_route_permission_events"]) {
       fails(`update private.${table} set reason='Another reason';`, "23514", /append-only/);
       fails(`delete from private.${table};`, "23514", /append-only/);
@@ -457,6 +714,13 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin,
       assert.equal(keyAfter(plain, null, "", mode), "none");
     }
     assert.equal(keyAfter(shop, null, "", "off"), "none");
+    // Each route opens only its own approvals.
+    const closed = (route) =>
+      `update private.posting_route_settings set mode='off' where route='${route}';`;
+    assert.equal(keyAfter(shop, null, closed("company")), shopKey);
+    assert.equal(keyAfter(company, null, closed("company")), "none");
+    assert.equal(keyAfter(company, null, closed("shop_visit")), companyKey);
+    assert.equal(keyAfter(shop, null, closed("shop_visit")), "none");
     const approval = (person, change) =>
       `update private.posting_route_permissions set ${change} where owner_id='${person.id}' and ended_at is null;`;
     for (const change of [
@@ -464,9 +728,16 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin,
       "stopped_at=now(),stop_reason='Stopped by staff'",
       "ended_at=now(),end_reason='Ended normally'",
       "granted_at=now()-interval '2 days',expires_at=now()-interval '1 day'",
+      "granted_at=now()+interval '1 day'",
       "phone='+27830000099'",
     ])
-      assert.equal(keyAfter(shop, null, approval(shop, change)), "none", change);
+      for (const [person, key] of [
+        [shop, shopKey],
+        [company, companyKey],
+      ]) {
+        assert.equal(keyAfter(person, null), key);
+        assert.equal(keyAfter(person, null, approval(person, change)), "none", change);
+      }
     for (const change of [
       `update private.verification_phone_proofs set revoked_at=now() where owner_id='${shop.id}';`,
       `delete from private.verification_localities where owner_id='${shop.id}';`,
@@ -477,9 +748,6 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin,
     // Posts: the owner's own business post in the approved city only.
     assert.equal(keyAfter(shop, shopListing), "none");
     assert.equal(keyAfter(shop, reviewedPost), "none");
-    const otherCity = q(
-      "select id from private.cities where id<>'gp_johannesburg' and province_id='gp' order by id limit 1;"
-    );
     for (const city of [`'${otherCity}'`, "null"])
       assert.equal(
         keyAfter(
@@ -501,8 +769,19 @@ await runTwoAdminUpdateCheck(SETUP, async ({ database, check, kit, world, admin,
       ),
       "none"
     );
+    // That post must be the owner's own business post too.
+    for (const original of [reviewedPost, shopListing])
+      assert.equal(
+        keyAfter(
+          shop,
+          second,
+          `update private.posts set city_id='gp_johannesburg' where id='${original}';
+          update private.posts set edit_of='${original}' where id='${second}';`
+        ),
+        "none"
+      );
     // A company: the confirmed sign-in email must still be the one checked,
-    // and posts wait for approved branches.
+    // and its posts get no key.
     assert.equal(keyAfter(company, companyPost), "none");
     for (const change of ["email='other@example.invalid'", "email_confirmed_at=null"])
       assert.equal(

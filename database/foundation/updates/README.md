@@ -112,7 +112,11 @@ Both are off, and nobody's right to post changes.
   `private.posting_route_permission_events`. The key of an approval is random.
   The person who gathered the details, the person who approved them and the
   owner are three different accounts. One approval that has not ended per
-  account, address and company. No command writes to these tables yet.
+  account, address and company. Names and reasons refuse invisible and
+  direction-changing characters. Addresses are compared without accents,
+  capitals and punctuation, and other alphabets are refused. An approval ends at
+  most 12 months and 7 days after `granted_at`, so a longer one needs a new
+  start. No command writes to these tables yet.
 - **Readers without any grant.** `internal.posting_route_mode(text)` and
   `internal.posting_permission_key(uuid,uuid)`. The second gives what
   `internal.current_verified_identity` gives; only without an accepted ID review
@@ -129,7 +133,10 @@ and the deploy preflight probes both new commands. Read-only preflight:
 `../preflight/20261226024500_posting_route_base.check.sql` ("update not applied"
 before, "already applied" after). Rollback:
 `../rollback/20261226024500_posting_route_base.down.sql`, which refuses once an
-approval, a history entry or a setting other than `off` exists. Behaviour test:
+approval, a history entry or a setting other than `off` exists, when one of the
+six functions has another body, or when another function uses the base. A
+repeated run of the update refuses the same later bodies, a replaced mode check
+and changed capabilities. Behaviour test:
 `scripts/test-foundation-posting-route-base.mjs`.
 
 ## Figures for the admin Home, 24 December 2026

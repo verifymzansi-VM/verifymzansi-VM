@@ -15,7 +15,7 @@ begin
   if p_mode is null or p_mode not in('off','existing_only','on') then
     raise exception 'posting route mode required' using errcode='22023'; end if;
   if clean_reason is null or char_length(clean_reason) not between 5 and 500
-    or clean_reason ~ U&'[\0001-\001F\007F\202A-\202E\2066-\2069\FEFF]' then
+    or clean_reason ~ '^[ \u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]|[ \u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]$|[\u0001-\u001F\u007F-\u009F\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u2028-\u202E\u2060-\u206F\u2800\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF9-\uFFFB\U000E0000-\U000E0FFF]' then
     raise exception 'posting route mode reason required' using errcode='22023'; end if;
   if p_mode<>'off' then
     raise exception 'this posting route is not available yet' using errcode='PT409',

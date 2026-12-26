@@ -50,11 +50,11 @@
     },
     "columns": {
       "items": 1711,
-      "fingerprint": "7c8a6219ad99b7ab50c4419cca2035bd"
+      "fingerprint": "8f67740adeb0d0c6441bec0aeb7d04d0"
     },
     "constraints": {
-      "items": 1468,
-      "fingerprint": "3a3fe403569910507b846a2126d05740"
+      "items": 1477,
+      "fingerprint": "1138bb1ed130763d5e3063435976ac83"
     },
     "event_triggers": {
       "items": 1,
@@ -62,7 +62,7 @@
     },
     "function_bodies": {
       "items": 1366,
-      "fingerprint": "7b7cebf9b7e080951f720cb779a93ddd"
+      "fingerprint": "4c7703c06f5337a0284da240d19d737e"
     },
     "function_grants": {
       "items": 980,

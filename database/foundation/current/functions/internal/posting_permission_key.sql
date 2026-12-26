@@ -10,11 +10,12 @@ AS $function$
   -- running approval on an open route, while the account, phone, area and (for
   -- a company) sign-in email are still the ones checked. A post must be the
   -- owner's business post in the approved city, and so must the post it edits.
-  -- Company posts wait for the update that links them to approved branches.
+  -- Company posts get no key here.
   select coalesce(internal.current_verified_identity(p_owner),(
     select r.route_key from private.posting_route_permissions r
     where r.owner_id=p_owner and internal.posting_route_mode(r.route) in ('existing_only','on')
-      and r.ended_at is null and r.stopped_at is null and r.paused_at is null and r.expires_at>clock_timestamp()
+      and r.ended_at is null and r.stopped_at is null and r.paused_at is null
+      and r.granted_at<=clock_timestamp() and r.expires_at>clock_timestamp()
       and exists(select 1 from private.current_account_access a where a.id=p_owner)
       and exists(select 1 from private.verification_phone_proofs h where h.owner_id=p_owner and h.revoked_at is null
         and h.phone=r.phone)

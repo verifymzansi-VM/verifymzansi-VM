@@ -18389,6 +18389,25 @@
       ]
     },
     {
+      "id": "LIM-T-posting_route_permissions_term_check",
+      "title": "private.posting_route_permissions: an approval lasts at most 12 months and 7 days from its start",
+      "value": "12 months 7 days",
+      "category": "expiry",
+      "enforcedAt": [
+        {
+          "file": "database/foundation/current/tables/private/posting_route_permissions.sql",
+          "symbol": "private.posting_route_permissions (posting_route_permissions_term_check)",
+          "contains": "constraint posting_route_permissions_term_check CHECK ((expires_at AT TIME ZONE 'UTC'::text) <= ((granted_at AT TIME ZONE 'UTC'::text) + '1 year 7 days'::interval))"
+        }
+      ],
+      "tests": [
+        {
+          "kind": "behaviour",
+          "file": "scripts/test-foundation-posting-route-base.mjs"
+        }
+      ]
+    },
+    {
       "id": "LIM-T-posting_route_permissions_stop_check",
       "title": "private.posting_route_permissions: char_length(stop_reason) >= 5 AND char_length(stop_reason) <= 500",
       "value": ">= 5, <= 500",
