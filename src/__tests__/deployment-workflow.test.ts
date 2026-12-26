@@ -244,6 +244,12 @@ describe("production deployment wiring", () => {
       "${{ !cancelled() && steps.security-settings.outcome != 'skipped' }}"
     );
     expect(steps[check].run).toBe("pnpm auth:settings:check");
+    expect(steps[at("public-browser")].if).toBe(
+      "${{ !cancelled() && steps.auth-settings.outcome != 'skipped' }}"
+    );
+    expect(steps[at("public-verify")].if).toBe(
+      "${{ !cancelled() && steps.public-browser.outcome == 'success' }}"
+    );
     expect(steps[check].env).toEqual({
       SUPABASE_ACCESS_TOKEN: "${{ secrets.SUPABASE_ACCESS_TOKEN }}",
     });

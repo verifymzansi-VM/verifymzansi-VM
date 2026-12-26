@@ -249,7 +249,7 @@ Production is the `verifymzansi` Cloudflare Worker on `verifymzansi.com` (see
     `HEALTH_DIAGNOSTIC_TOKEN`, `RATE_LIMITER_API_KEY`, `CLOUDFLARE_API_TOKEN`,
     `DEPLOY_HEALTHCHECK_URL`, `VIDEO_COPIES_SECRET` (the video copies job's own
     key; the website accepts it on the video copies routes only),
-    `SUPABASE_ACCESS_TOKEN` (optional; read only by the sign-in settings check,
+    `SUPABASE_ACCESS_TOKEN` (required, read only by the sign-in settings check,
     "Live sign-in settings check")
 
   <!-- /secrets:production -->
@@ -260,7 +260,7 @@ Production is the `verifymzansi` Cloudflare Worker on `verifymzansi.com` (see
   <!-- secrets:backup -->
   - `SUPABASE_BACKUP_DB_PASSWORD`, `BACKUP_R2_ACCESS_KEY_ID`,
     `BACKUP_R2_SECRET_ACCESS_KEY`, `HEARTBEAT_URL_DATABASE_BACKUP`,
-    `SUPABASE_NETWORK_TOKEN` (optional; see "Database login addresses")
+    `SUPABASE_NETWORK_TOKEN` (required, see "Database login addresses")
 
   <!-- /secrets:backup -->
 
@@ -293,9 +293,9 @@ does not exist yet makes GitHub create it, empty and with no protection rules,
 so until the owner configures `production` and `backup` the workflows keep
 reading the repository-level copies exactly as before. Protection starts only
 once the environment is limited to `main` and its listed values are moved into
-it and deleted from the repository level. Move the backup values (and create the
-bucket token) before `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`: until then
-the backup jobs fall back to them at repository level.
+it and deleted from the repository level. Provision the dedicated backup token
+first. Confirm both an upload and a freshness check before removing the old
+repository credentials.
 
 Keep the canonical copy of each value in the owner's password manager. GitHub
 secrets cannot be read back; moving one means entering it again.
@@ -428,10 +428,10 @@ Before each refund, remember the rules:
 Removed (owner decision, 20 November 2026). The old provider callback,
 `/api/webhooks/kyc/provider`, only wrote to the retired source backend and was
 deleted together with its `KYC_WEBHOOK_SECRET` and
-`ENABLE_DEV_KYC_WEBHOOK_BYPASS` settings. Identity checks are reviewed by staff
-on the live backend. A provider integration (Didit) will be built fresh, with
-its own route and secret. The `KYC_WEBHOOK_SECRET` value left in the GitHub
-`production` environment and on the Worker is no longer read and can be deleted.
+`ENABLE_DEV_KYC_WEBHOOK_BYPASS` settings. Foundation settings control manual and
+Didit routing. The current `/api/webhooks/didit` route uses
+`DIDIT_WEBHOOK_SECRET`. Keep that secret in place when removing the retired
+`KYC_WEBHOOK_SECRET`.
 
 ### R2 (Cloudflare Storage) Keys
 
@@ -828,10 +828,17 @@ Kept outside the database, as GitHub keeps its security log
   (`SECURITY_LOG_HASH_KEY`). Never names, emails, phone numbers, ID numbers,
   codes, tokens or passwords.
 - **Where:** always the app Worker log line `security_event`. When the
-  `SECURITY_LOG_*` secrets are set, also one object per event under
-  `events/YYYY/MM/DD/HH/` in the private security log bucket, kept **180 days**
-  by the bucket's lifecycle rule and lock. Repeated failed sign-ins and
-  rate-limit hits from one source are recorded once a minute.
+  production Worker is deployed, the release check requires four Cloudflare
+  secrets. Set `SECURITY_LOG_BUCKET` to the private EU archive bucket,
+  `SECURITY_LOG_HASH_KEY` to an independent random 32-byte value encoded as hex,
+  and `SECURITY_LOG_R2_ACCESS_KEY_ID` and `SECURITY_LOG_R2_SECRET_ACCESS_KEY` to
+  an R2 credential restricted to that bucket. Do not reuse media or backup keys.
+  Verify a synthetic event and alert on `security_archive_unconfigured`,
+  `security_fingerprint_unconfigured` and `security_archive_write_failed`. The
+  archive stores one object per event under `events/YYYY/MM/DD/HH/` in the
+  private security log bucket, kept **180 days** by the bucket's lifecycle rule
+  and lock. Repeated failed sign-ins and rate-limit hits from one source are
+  recorded once a minute.
 - **Not here:** the authenticator code step runs in the browser against Supabase
   Auth; Supabase's Auth audit log records it (database copy switched on in
   Supabase, kept 30 days by the retention job). The complete staff role history
@@ -1181,7 +1188,7 @@ production deploy, the Deploy step "Recheck live sign-in settings"
 (`pnpm auth:settings:check`, `scripts/check-auth-settings.ts`) reads the live
 values with one read-only Management API request and compares them:
 
-- **Not checked** (a warning, the release passes) while the production secret
+- **Not checked** fails the release check when the production secret
   `SUPABASE_ACCESS_TOKEN` is missing.
 - **A setting differs**: the step fails and names each setting with its expected
   value; live values are never printed. The code is not rolled back (the step
@@ -1363,10 +1370,7 @@ fails, so the failure alert fires.
     leaked backup token cannot touch member media or ID evidence. The backup and
     the freshness check both use it.
   - `R2_ACCOUNT_ID` (repository level, shared with production validation).
-  - Transitional only: until the bucket token exists, both jobs use the app's
-    storage key (`R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`, repository level)
-    and warn on every run. Create the bucket token before moving the app's
-    storage key into the `production` environment, which these jobs cannot read.
+  - Both jobs require dedicated credentials. Set the pair before releasing.
 - **Decryption key:** only the owner holds the private key, offline (key
   fingerprint `CBADD845A4EEE95E8ADD376D8DD25F76A198D659`). Without it no backup
   can be restored. Never commit it or store it in GitHub, Cloudflare or
@@ -1393,9 +1397,9 @@ HTTPS API, which this list does not affect. With the secret
 address on the project's network restrictions list, dumps, and leaves the list
 accepting nobody (`.github/backup/database-access.sh`; "nobody" is two
 documentation-only addresses, because an empty list accepts everyone). Without
-the secret the list is not touched and the run warns. If the list cannot be
-changed or confirmed, the backup is still stored when the login works, and the
-run then fails.
+the secret the list is not touched and the run fails after the upload. If the
+list cannot be changed or confirmed, the backup is still stored when the login
+works, and the run then fails.
 
 Owner steps:
 
@@ -1932,19 +1936,16 @@ before changing code.
 
 ### Current Setup
 
-There is no KYC provider integration: every identity check goes to staff review.
-The deploy workflow turns a missing `KYC_PROVIDER` or `stub` into `manual`; the
-launch check refuses `stub` in production and warns about any other value except
-`manual`. The unused `src/lib/services/kyc-provider.ts` stub was removed on 20
-November 2026.
+The foundation identity-check setting controls routing between manual and Didit
+checks. Confirm the active mode in the authorised administration view. The
+legacy `KYC_PROVIDER` validation does not report that setting.
 
 ### Adding a New KYC Provider
 
-A provider integration will be built fresh (see `docs/kyc-audit-guide.md`): its
-own module and routes on the live backend, its keys as production secrets (see
-Secret Rotation), the launch check updated for its `KYC_PROVIDER` value, and
-staff review kept for every result it cannot decide. Test it on a non-production
-project before enabling it.
+For an additional provider, implement its module and routes on the foundation
+backend, store its keys as production secrets and update the foundation mode
+selector and launch checks. Keep staff review for every result it cannot decide.
+Test it on a non-production project before enabling it.
 
 ### Monitoring KYC Queue
 

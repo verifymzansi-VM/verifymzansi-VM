@@ -49,7 +49,19 @@ const FFMPEG_TIMEOUT_MS = { hd: 10 * 60_000, light: 2 * 60_000, cover: 60_000, c
 /** A cover picture is a photo: at most 5 MB, like every uploaded photo. */
 const MAX_COVER_BYTES = 5_242_880;
 
-const COMMON = ["-hide_banner", "-nostdin", "-loglevel", "error", "-y"];
+// Every input is a local ISO media file. Use the same demuxer and I/O
+// restrictions for metadata probes, thumbnails, clean copies and encodes.
+const LOCAL_INPUT = [
+  "-protocol_whitelist",
+  "file",
+  "-f",
+  "mov",
+  "-enable_drefs",
+  "0",
+  "-use_absolute_path",
+  "0",
+];
+const COMMON = ["-hide_banner", "-nostdin", "-loglevel", "error", "-y", ...LOCAL_INPUT];
 // prettier-ignore
 const OUTPUT = [
   "-map", "0:v:0", "-map", "0:a:0?",
@@ -133,6 +145,7 @@ function probeVideo(input) {
       "stream=color_transfer,color_primaries,color_space,avg_frame_rate",
       "-of",
       "default=noprint_wrappers=1",
+      ...LOCAL_INPUT,
       input,
     ],
     { encoding: "utf8", timeout: 30_000 }
@@ -157,7 +170,7 @@ function probeVideo(input) {
 function probeSeconds(input) {
   const probe = spawnSync(
     "ffprobe",
-    ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", input],
+    ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", ...LOCAL_INPUT, input],
     { encoding: "utf8", timeout: 30_000 }
   );
   return Number.parseFloat(probe.stdout ?? "") || 0;

@@ -209,6 +209,9 @@ service = "verifymzansi-rate-limiter"
 #   pnpm wrangler secret put R2_ACCESS_KEY_ID
 #   pnpm wrangler secret put R2_SECRET_ACCESS_KEY
 #   pnpm wrangler secret put IP_HASH_SECRET
+# Production only. Configure together on the Worker, never in build variables.
+# SECURITY_LOG_BUCKET, SECURITY_LOG_HASH_KEY, SECURITY_LOG_R2_ACCESS_KEY_ID,
+# SECURITY_LOG_R2_SECRET_ACCESS_KEY (EU jurisdiction, dedicated bucket only).
 #   pnpm wrangler secret put RATE_LIMITER_API_KEY
 # Optional (the app keeps working and logs instead when unset):
 #   pnpm wrangler secret put PAYMENT_ALERT_EMAILS   # staff payment alert addresses

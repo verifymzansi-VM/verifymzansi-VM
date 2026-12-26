@@ -1,13 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockSend, mockInfo, mockSchedule } = vi.hoisted(() => ({
+const { mockSend, mockInfo, mockSchedule, mockError, mockClient } = vi.hoisted(() => ({
   mockSend: vi.fn(),
+  mockError: vi.fn(),
+  mockClient: vi.fn(),
   mockInfo: vi.fn(),
   mockSchedule: vi.fn(),
 }));
 
 vi.mock("@aws-sdk/client-s3", () => ({
-  S3Client: vi.fn().mockImplementation(function () {
+  S3Client: vi.fn().mockImplementation(function (options: unknown) {
+    mockClient(options);
     return { send: mockSend };
   }),
   PutObjectCommand: vi.fn().mockImplementation(function (input: unknown) {
@@ -15,7 +18,7 @@ vi.mock("@aws-sdk/client-s3", () => ({
   }),
 }));
 vi.mock("@/lib/utils/logger", () => ({
-  createLogger: () => ({ info: mockInfo, warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
+  createLogger: () => ({ info: mockInfo, warn: vi.fn(), error: mockError, debug: vi.fn() }),
 }));
 vi.mock("@/lib/utils/background-task", () => ({ scheduleBackgroundTask: mockSchedule }));
 
@@ -152,6 +155,11 @@ describe("security events", () => {
     vi.stubEnv("SECURITY_LOG_R2_ACCESS_KEY_ID", "id");
     vi.stubEnv("SECURITY_LOG_R2_SECRET_ACCESS_KEY", "secret");
     await writeSecurityEvent({ event: "auth.sign_in.failed", email: EMAIL });
+    expect(mockClient).toHaveBeenCalledWith(
+      expect.objectContaining({
+        endpoint: "https://account.eu.r2.cloudflarestorage.com",
+      })
+    );
     expect(mockSend).toHaveBeenCalledTimes(1);
     const put = mockSend.mock.calls[0][0].input as { Bucket: string; Key: string; Body: string };
     expect(put.Bucket).toBe("verifymzansi-security-logs");
@@ -179,6 +187,46 @@ describe("security events", () => {
     expect(mockInfo).toHaveBeenCalledTimes(2);
   });
 
+  it("reports missing production storage and never merges unidentified sources", async () => {
+    vi.stubEnv("ENVIRONMENT", "production");
+    vi.stubEnv("SECURITY_LOG_HASH_KEY", "");
+    vi.stubEnv("SECURITY_LOG_BUCKET", "");
+    for (const ip of ["203.0.113.3", "203.0.113.4"])
+      await writeSecurityEvent({ event: "request.rate_limited", reason: "auth:login", ip });
+    expect(mockInfo).toHaveBeenCalledTimes(2);
+    expect(mockError).toHaveBeenCalledWith("security_fingerprint_unconfigured");
+    expect(mockError).toHaveBeenCalledWith("security_archive_unconfigured");
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it.each(["", "short"])(
+    "warns about an unusable fingerprint key with working storage (%s)",
+    async (key) => {
+      vi.stubEnv("ENVIRONMENT", "production");
+      vi.stubEnv("R2_ACCOUNT_ID", "account");
+      vi.stubEnv("SECURITY_LOG_BUCKET", "verifymzansi-security-logs");
+      vi.stubEnv("SECURITY_LOG_R2_ACCESS_KEY_ID", "id");
+      vi.stubEnv("SECURITY_LOG_R2_SECRET_ACCESS_KEY", "secret");
+      vi.stubEnv("SECURITY_LOG_HASH_KEY", key);
+      await writeSecurityEvent({ event: "auth.sign_in.failed", email: EMAIL });
+      expect(mockError).toHaveBeenCalledWith("security_fingerprint_unconfigured");
+      expect(mockSend).toHaveBeenCalledTimes(1);
+      expect(mockSend.mock.calls[0][0].input.Body).not.toContain(EMAIL.toLowerCase());
+    }
+  );
+
+  it("refuses to write the archive with a media credential", async () => {
+    vi.stubEnv("ENVIRONMENT", "production");
+    vi.stubEnv("R2_ACCOUNT_ID", "account");
+    vi.stubEnv("SECURITY_LOG_BUCKET", "verifymzansi-security-logs");
+    vi.stubEnv("SECURITY_LOG_R2_ACCESS_KEY_ID", "shared-id");
+    vi.stubEnv("R2_ACCESS_KEY_ID", "shared-id");
+    vi.stubEnv("SECURITY_LOG_R2_SECRET_ACCESS_KEY", "secret");
+    await writeSecurityEvent({ event: "auth.sign_in.succeeded" });
+    expect(mockError).toHaveBeenCalledWith("security_archive_unconfigured");
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
   it("files objects by UTC hour", () => {
     expect(
       securityEventObjectKey({ v: 1, event: "auth.sign_in.failed", at: "2026-10-22T09:05:01.250Z" })
@@ -198,7 +246,8 @@ describe("security events", () => {
     mockSend.mockRejectedValueOnce(new Error("R2 down"));
     expect(() => recordSecurityEvent({ event: "auth.sign_in.failed" })).not.toThrow();
     // scheduleBackgroundTask observes this rejection; it never reaches the request.
-    await expect(mockSchedule.mock.calls[0][0]).rejects.toThrow("R2 down");
+    await expect(mockSchedule.mock.calls[0][0]).rejects.toThrow("Security archive unavailable");
+    expect(mockError).toHaveBeenCalledWith("security_archive_write_failed");
     // The Worker log line is written before the bucket is tried.
     expect(mockInfo).toHaveBeenCalledWith(
       "security_event",

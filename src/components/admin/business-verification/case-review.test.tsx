@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { expect, it, vi, afterEach } from "vitest";
+import { expect, it, vi, afterEach, beforeEach } from "vitest";
 import { CaseReview } from "./case-review";
 import type { CaseDetail } from "@/lib/business-verification/admin-queries";
 import { fetchStaffEvidence } from "@/lib/auth/staff-evidence-fetch";
@@ -14,14 +14,27 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, "clientWidth", "get").mockReturnValue(500);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+const renderPage = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("unpdf/pdfjs", () => ({
   getDocument: () => ({
     destroy: vi.fn(),
     promise: Promise.resolve({
       numPages: 2,
       getPage: async () => ({
-        getViewport: () => ({ width: 500, height: 700 }),
-        render: () => ({ promise: Promise.resolve(), cancel: vi.fn() }),
+        objs: [],
+        commonObjs: [],
+        getViewport: ({ scale }: { scale: number }) => ({
+          width: 500 * scale,
+          height: 700 * scale,
+        }),
+        render: () => ({ promise: renderPage(), cancel: vi.fn() }),
       }),
     }),
   }),
@@ -142,12 +155,14 @@ it("requires successful previews and three confirmations before approving withou
   fireEvent.click(boxes[0]);
   fireEvent.click(boxes[1]);
   fireEvent.click(button("View CIPC document"));
+  await screen.findByText(/1 of 2 displayed/);
   await screen.findByRole("img", { name: "Page 1" });
   fireEvent.click(button("Zoom in"));
   expect(screen.getByText("125%")).toBeVisible();
   fireEvent.click(button("Fit width"));
   fireEvent.click(button("Next page"));
   await screen.findByRole("img", { name: "Page 2" });
+  await waitFor(() => expect(screen.queryByText("Opening…")).toBeNull());
   fireEvent.click(button("Close"));
   expect(approve).toBeDisabled();
   fireEvent.click(button("View Applicant ID"));
@@ -166,6 +181,23 @@ it("requires successful previews and three confirmations before approving withou
     expectedUpdatedAt: makeDetail().updatedAt,
     checks: { companyMatched: true, inBusiness: true, ownerConfirmed: true },
   });
+});
+
+it("withdraws the Viewed mark when a later page fails", async () => {
+  vi.mocked(fetchStaffEvidence).mockImplementation(async () => new Response("synthetic"));
+  show();
+  fireEvent.click(button("View CIPC document"));
+  await screen.findByText(/1 of 2 displayed/);
+  fireEvent.click(button("Next page"));
+  await screen.findByText("Viewed");
+  renderPage.mockRejectedValueOnce(new Error("page unavailable"));
+  fireEvent.click(button("Previous page"));
+  await screen.findByText(/could not display this file/i);
+  fireEvent.click(button("Close"));
+  expect(screen.queryByText("Viewed")).toBeNull();
+  fireEvent.click(button("View CIPC document"));
+  await screen.findByText(/1 of 2 displayed/);
+  expect(screen.queryByText("Viewed")).toBeNull();
 });
 
 it("shows missing documents and requires an applicant-facing note for rejection", async () => {

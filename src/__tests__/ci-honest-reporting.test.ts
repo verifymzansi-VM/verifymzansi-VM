@@ -607,11 +607,16 @@ describe("backup and alert scripts, run for real on sample inputs", () => {
     expect(unconfirmed.problems).toContain("not confirmed (close");
   });
 
-  it("changes nothing about database logins without its token", () => {
-    const run = access("open", [], "");
-    expect(run.status, run.log).toBe(0);
-    expect(run.calls + run.problems).toBe("");
-    expect(run.log).toContain("::warning::");
+  it("records missing network credentials for failure after the backup is stored", () => {
+    for (const mode of ["open", "close"] as const) {
+      for (const token of ["", "   "]) {
+        const run = access(mode, [], token);
+        expect(run.status, run.log).toBe(0);
+        expect(run.calls).toBe("");
+        expect(run.problems).toContain("list not checked (" + mode + ")");
+        expect(run.log).toContain("::error::");
+      }
+    }
   });
 
   it("counts one row per COPY line, escaped newlines included", () =>
@@ -900,11 +905,12 @@ describe("backup and alert scripts, run for real on sample inputs", () => {
         expect(result.log).not.toContain("Backups still use the app's storage key");
       });
 
-      it(`${label}: falls back to the app's storage key with a warning`, () => {
-        const result = run(legacy);
-        expect(result.status, result.log).toBe(0);
-        expect(result.log).toContain("used=app-id");
-        expect(result.log).toContain("::warning::Backups still use the app's storage key");
+      it(`${label}: refuses the application key without independent credentials`, () => {
+        for (const credentials of [legacy, { ...scoped, BACKUP_R2_SECRET_ACCESS_KEY: " " }]) {
+          const result = run(credentials);
+          expect(result.status, result.log).toBe(1);
+          expect(result.log).not.toContain("used=");
+        }
       });
 
       it(`${label}: refuses half a token and no credentials at all`, () => {

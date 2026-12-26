@@ -18,11 +18,6 @@ if [ "$mode" != open ] && [ "$mode" != close ]; then
   exit 2
 fi
 
-if [ -z "${SUPABASE_NETWORK_TOKEN:-}" ]; then
-  echo "::warning::Database logins are not limited to the backup's address: SUPABASE_NETWORK_TOKEN is not set in the backup environment (docs/RUNBOOK.md, 'Database login addresses')."
-  exit 0
-fi
-
 folder="$RUNNER_TEMP/backup"
 mkdir -p "$folder"
 problem() {
@@ -30,6 +25,10 @@ problem() {
   echo "$1" >> "$folder/problems.txt"
   exit 0
 }
+
+if [[ -z "${SUPABASE_NETWORK_TOKEN:-}" || "$SUPABASE_NETWORK_TOKEN" =~ [[:space:]] ]]; then
+  problem "database login list not checked ($mode): configure SUPABASE_NETWORK_TOKEN in the backup environment"
+fi
 
 api="https://api.supabase.com/v1/projects/${SUPABASE_PROJECT_REF}/network-restrictions"
 # Documentation-only addresses (RFC 5737, RFC 3849) that no computer can use.

@@ -240,13 +240,18 @@ function securityStore(): { client: S3Client; bucket: string } | null {
   const accessKeyId = readEnv("SECURITY_LOG_R2_ACCESS_KEY_ID");
   const secretAccessKey = readEnv("SECURITY_LOG_R2_SECRET_ACCESS_KEY");
   if (!accountId || !bucket || !accessKeyId || !secretAccessKey) return null;
+  if (
+    accessKeyId === readEnv("R2_ACCESS_KEY_ID") ||
+    secretAccessKey === readEnv("R2_SECRET_ACCESS_KEY")
+  )
+    return null;
   const config = JSON.stringify([accountId, accessKeyId, secretAccessKey]);
   if (storeClient?.config !== config) {
     storeClient = {
       config,
       client: new S3Client({
         region: "auto",
-        endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+        endpoint: `https://${accountId}.eu.r2.cloudflarestorage.com`,
         credentials: { accessKeyId, secretAccessKey },
         requestHandler: new FetchHttpHandler(),
         requestChecksumCalculation: "WHEN_REQUIRED",
@@ -264,19 +269,18 @@ export function securityEventObjectKey(record: SecurityEventRecord): string {
 }
 
 // Repeated rate-limit hits, and repeated failed sign-ins, from one source are
-// recorded once a minute per isolate, so a flood or password guessing cannot
-// exhaust the free storage operations. A failed sign-in with no fingerprint
-// (no hash key yet) is never suppressed: it would hide every other source.
+// recorded once a minute per isolate. Without a fingerprint we cannot tell
+// different sources apart, so do not suppress those events.
 const recentRateLimits = new Map<string, number>();
 
 function suppressRepeat(record: SecurityEventRecord, now: number): boolean {
   const source = record.key_fp ?? record.email_fp ?? record.ip_fp;
   if (
-    record.event !== "request.rate_limited" &&
-    !(record.event === "auth.sign_in.failed" && source)
+    !source ||
+    (record.event !== "request.rate_limited" && record.event !== "auth.sign_in.failed")
   )
     return false;
-  const signature = `${record.event}:${record.reason ?? ""}:${source ?? ""}`;
+  const signature = `${record.event}:${record.reason ?? ""}:${source}`;
   const last = recentRateLimits.get(signature);
   if (last !== undefined && now - last < 60_000) return true;
   if (recentRateLimits.size >= 2000) recentRateLimits.clear();
@@ -289,16 +293,27 @@ export async function writeSecurityEvent(input: SecurityEventInput): Promise<voi
   if (suppressRepeat(record, Date.now())) return;
   log.info("security_event", { ...record });
   const store = securityStore();
-  if (!store) return;
-  await store.client.send(
-    new PutObjectCommand({
-      Bucket: store.bucket,
-      Key: securityEventObjectKey(record),
-      Body: JSON.stringify(record) + "\n",
-      ContentType: "application/x-ndjson",
-    }),
-    { abortSignal: AbortSignal.timeout(5000) }
-  );
+  if ((store || process.env.ENVIRONMENT === "production") && !fingerprintKey())
+    log.error("security_fingerprint_unconfigured");
+  if (!store) {
+    if (process.env.ENVIRONMENT === "production") log.error("security_archive_unconfigured");
+    return;
+  }
+  try {
+    await store.client.send(
+      new PutObjectCommand({
+        Bucket: store.bucket,
+        Key: securityEventObjectKey(record),
+        Body: JSON.stringify(record) + "\n",
+        ContentType: "application/x-ndjson",
+      }),
+      { abortSignal: AbortSignal.timeout(5000) }
+    );
+  } catch {
+    // Provider errors may include request details. Only emit a fixed alarm.
+    log.error("security_archive_write_failed");
+    throw new Error("Security archive unavailable");
+  }
 }
 
 /** Fire-and-forget: never delays or fails the request it describes. */

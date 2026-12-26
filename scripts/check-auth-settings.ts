@@ -6,8 +6,7 @@
 // of /v1/projects/{ref}/config/auth) and compares the fields listed in
 // supabase/auth-settings.expected.json. It never changes a setting.
 //
-// - SUPABASE_ACCESS_TOKEN unset: a warning and "not checked" in the step
-//   summary, exit 0, so releases work before the owner adds the secret.
+// - Missing token or incomplete comparison: exit 1.
 // - Every listed field matches: exit 0.
 // - A field differs, or the live answer lacks a listed field (a wrong name in
 //   the expected file): exit 1, naming each field. Only field names and the
@@ -111,12 +110,12 @@ export async function runAuthSettingsCheck(io: Io): Promise<number> {
   const token = (io.env.SUPABASE_ACCESS_TOKEN ?? "").trim();
   if (!token) {
     io.log(
-      "::warning title=Sign-in settings not checked::SUPABASE_ACCESS_TOKEN is not set in the production environment, so the live sign-in settings were not compared with supabase/auth-settings.expected.json (docs/RUNBOOK.md, 'Live sign-in settings check')."
+      "::error title=Sign-in settings not checked::SUPABASE_ACCESS_TOKEN is not set in the production environment, so the live sign-in settings were not compared with supabase/auth-settings.expected.json (docs/RUNBOOK.md, 'Live sign-in settings check')."
     );
     io.summary(
       "**Sign-in settings: not checked.** Add the production secret SUPABASE_ACCESS_TOKEN to compare them on each release."
     );
-    return 0;
+    return 1;
   }
   if (/\s/.test(token)) {
     io.log("::error title=Sign-in settings not checked::SUPABASE_ACCESS_TOKEN contains spaces.");

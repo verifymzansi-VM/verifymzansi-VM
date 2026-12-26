@@ -1,4 +1,5 @@
 "use client";
+import { DocumentPreview } from "./document-preview";
 
 import { fetchStaffEvidence } from "@/lib/auth/staff-evidence-fetch";
 
@@ -54,12 +55,14 @@ export function EvidenceViewer({
   artifact,
   onInspected,
   onPreviewReady,
+  onPreviewUnavailable,
 }: {
   artifact: Artifact;
   onPreviewReady?: () => void;
+  onPreviewUnavailable?: () => void;
   onInspected?: (artifact: Artifact) => void;
 }) {
-  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [preview, setPreview] = useState<string | Blob | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [inspectedArtifact, setInspectedArtifact] = useState(artifact);
@@ -73,6 +76,8 @@ export function EvidenceViewer({
     onInspected?.(inspected);
   });
 
+  const invalidatePreview = useEffectEvent(() => onPreviewUnavailable?.());
+
   // Fetch decrypted evidence via server proxy
   useEffect(() => {
     let cancelled = false;
@@ -80,18 +85,19 @@ export function EvidenceViewer({
     let createdUrl: string | null = null;
 
     async function loadEvidence() {
+      invalidatePreview();
       setLoading(true);
       setError(null);
-      setBlobUrl(null);
+      setPreview(null);
 
       try {
         const blob = await fetchEvidenceBlob(artifact.id, reviewScope, controller.signal);
         if (!cancelled) {
           receiveInspected(blob);
-          const url = URL.createObjectURL(blob);
-          createdUrl = url;
-          setBlobUrl((prev) => {
-            if (prev) URL.revokeObjectURL(prev);
+          const url = blob.type === "application/pdf" ? blob : URL.createObjectURL(blob);
+          if (typeof url === "string") createdUrl = url;
+          setPreview((prev) => {
+            if (typeof prev === "string") URL.revokeObjectURL(prev);
             return url;
           });
         }
@@ -111,8 +117,8 @@ export function EvidenceViewer({
       controller.abort();
       if (createdUrl) URL.revokeObjectURL(createdUrl);
       // Revoke previous blob URL
-      setBlobUrl((prev) => {
-        if (prev) URL.revokeObjectURL(prev);
+      setPreview((prev) => {
+        if (typeof prev === "string") URL.revokeObjectURL(prev);
         return null;
       });
     };
@@ -129,15 +135,16 @@ export function EvidenceViewer({
   // Revoke blob on visibility change (tab switch / screenshot attempt)
   useEffect(() => {
     function handleVisibilityChange() {
-      if (document.hidden && blobUrl) {
-        URL.revokeObjectURL(blobUrl);
-        setBlobUrl(null);
+      if (document.hidden && preview) {
+        invalidatePreview();
+        if (typeof preview === "string") URL.revokeObjectURL(preview);
+        setPreview(null);
         setError("Evidence cleared for security. Click Retry to reload.");
       }
     }
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
-  }, [blobUrl]);
+  }, [preview]);
 
   const watermarkText = `CONFIDENTIAL — ${new Date().toISOString().slice(0, 16)}`;
 
@@ -183,18 +190,19 @@ export function EvidenceViewer({
           </div>
         )}
 
-        {blobUrl && !loading && !error && (
+        {preview && !loading && !error && (
           <div
             className="space-y-3 evidence-protected"
             onContextMenu={handleContextMenu}
             role="presentation"
           >
-            {isImage && (
+            {isImage && typeof preview === "string" && (
               <div className="relative">
                 {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/no-noninteractive-element-interactions -- Local blob load completion gates approval. */}
                 <img
                   onLoad={onPreviewReady}
-                  src={blobUrl}
+                  onError={onPreviewUnavailable}
+                  src={preview}
                   alt={`Evidence: ${artifact.step_type}`}
                   className="max-h-[500px] w-full rounded-md border border-border object-contain bg-muted select-none"
                   draggable={false}
@@ -213,13 +221,17 @@ export function EvidenceViewer({
 
             {isPdf && (
               <div className="relative">
-                {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Load completion gates approval. */}
-                <iframe
-                  onLoad={onPreviewReady}
-                  src={blobUrl}
-                  title={`Evidence: ${artifact.step_type}`}
-                  className="h-[500px] w-full rounded-md border border-border"
-                />
+                <div className="flex w-full flex-col h-[500px] rounded-md border border-border">
+                  {typeof preview !== "string" && (
+                    <DocumentPreview
+                      pdfBlob={preview}
+                      label={`Evidence: ${artifact.step_type}`}
+                      onOpened={onPreviewReady}
+                      onPending={onPreviewUnavailable}
+                      onFailure={onPreviewUnavailable}
+                    />
+                  )}
+                </div>
                 {/* Watermark overlay for PDF */}
                 <div
                   className="pointer-events-none absolute inset-0 flex items-center justify-center"

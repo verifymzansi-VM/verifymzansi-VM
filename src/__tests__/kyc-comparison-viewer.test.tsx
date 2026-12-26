@@ -1,9 +1,9 @@
 /**
  * @vitest-environment jsdom
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, act } from "@testing-library/react";
 import {
   ID_ARTIFACT,
   MEMBER,
@@ -61,6 +61,10 @@ vi.mock("@/components/ui/card", () => ({
 }));
 
 vi.mock("lucide-react", () => ({
+  Plus: () => null,
+  Minus: () => null,
+  ChevronLeft: () => null,
+  ChevronRight: () => null,
   Loader2: () => React.createElement("span", null, "loading"),
   FileText: () => React.createElement("span", null, "file"),
   AlertTriangle: () => React.createElement("span", null, "alert"),
@@ -78,7 +82,6 @@ const { getNativeUser } = vi.hoisted(() => ({ getNativeUser: vi.fn() }));
 vi.mock("@/lib/foundation/restored-browser-client", () => ({
   getRestoredFoundationBrowserClient: () => ({ auth: { getUser: getNativeUser } }),
 }));
-vi.stubGlobal("fetch", mockFetch);
 
 const mockCreateObjectURL = vi.fn((blob: Blob) => `blob:${blob.size}`);
 const mockRevokeObjectURL = vi.fn();
@@ -144,6 +147,34 @@ function renderViewer(props: Partial<React.ComponentProps<typeof KycComparisonVi
 const checkAllReviewChecks = () =>
   screen.getAllByRole("checkbox").forEach((checkbox) => fireEvent.click(checkbox));
 
+beforeEach(() => {
+  vi.stubGlobal("fetch", mockFetch);
+  vi.spyOn(HTMLCanvasElement.prototype, "clientWidth", "get").mockReturnValue(500);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const renderPage = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("unpdf/pdfjs", () => ({
+  getDocument: () => ({
+    destroy: vi.fn(),
+    promise: Promise.resolve({
+      numPages: 2,
+      getPage: async () => ({
+        objs: [],
+        commonObjs: [],
+        getViewport: ({ scale }: { scale: number }) => ({
+          width: 500 * scale,
+          height: 700 * scale,
+        }),
+        render: () => ({ promise: renderPage(), cancel: vi.fn() }),
+      }),
+    }),
+  }),
+}));
+
 describe("KycComparisonViewer", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -162,8 +193,8 @@ describe("KycComparisonViewer", () => {
     });
     const review = vi.fn();
     renderViewer({ onReviewStep: review, reviewableSteps: ["id_doc", "selfie"] });
-    await waitFor(() => expect(screen.getByTitle("ID document").tagName).toBe("IFRAME"));
-    expect(mockCreateObjectURL).toHaveBeenCalledTimes(2);
+    expect((await screen.findByRole("img", { name: "Page 1" })).tagName).toBe("CANVAS");
+    expect(mockCreateObjectURL).toHaveBeenCalledTimes(1);
     expect(screen.getByAltText("Selfie")).toBeInTheDocument();
     expect(screen.getByText(`Identity comparison: ${SUBJECT_LABEL}`)).toBeInTheDocument();
     expect(
@@ -171,12 +202,14 @@ describe("KycComparisonViewer", () => {
     ).toBeInTheDocument();
     const approve = screen.getByRole("button", { name: "Approve ID" });
     expect(approve).toBeDisabled();
-    fireEvent.load(screen.getByTitle("ID document"));
     fireEvent.load(screen.getByAltText("Selfie"));
     checkAllReviewChecks();
     expect(
       screen.getAllByRole("checkbox").map((checkbox) => (checkbox as HTMLInputElement).checked)
     ).toEqual([true, true, true]);
+    await screen.findByText(/1 of 2 displayed/);
+    expect(approve).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Approve ID" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Approve ID" }));
     expect(review).toHaveBeenCalledExactlyOnceWith("id_doc", "approved", {
@@ -192,6 +225,59 @@ describe("KycComparisonViewer", () => {
       { artifactId: ID_ARTIFACT, foundation: REVIEW_SCOPE },
       { artifactId: SELFIE_ARTIFACT, foundation: REVIEW_SCOPE },
     ]);
+  });
+
+  it("waits for a visible PDF and for each new render before enabling approval", async () => {
+    let width = 0;
+    let resize!: () => void;
+    vi.spyOn(HTMLCanvasElement.prototype, "clientWidth", "get").mockImplementation(() => width);
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private callback: () => void) {}
+        observe(target: Element) {
+          if (target instanceof HTMLCanvasElement) resize = this.callback;
+        }
+        disconnect() {}
+        unobserve() {}
+      }
+    );
+    serveFoundation({
+      bytes: {
+        [ID_ARTIFACT]: ["%PDF-1.4\n", "application/pdf"],
+        [SELFIE_ARTIFACT]: ["synthetic image", "image/png"],
+      },
+    });
+    renderViewer({ onReviewStep: vi.fn(), reviewableSteps: ["id_doc", "selfie"] });
+    const canvas = await screen.findByRole("img", { name: "Page 1" });
+    const approve = screen.getByRole("button", { name: "Approve ID" });
+    fireEvent.click(screen.getByRole("button", { name: "Selfie only" }));
+    fireEvent.load(screen.getByAltText("Selfie"));
+    checkAllReviewChecks();
+    expect(renderPage).not.toHaveBeenCalled();
+    expect(approve).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Side by side" }));
+    width = 420;
+    await act(async () => resize());
+    expect(canvas).toHaveAttribute("width", "420");
+    expect(approve).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    await waitFor(() => expect(approve).toBeEnabled());
+    for (const name of ["Previous page", "Zoom in"]) {
+      let finish!: () => void;
+      renderPage.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          })
+      );
+      fireEvent.click(screen.getAllByRole("button", { name })[0]);
+      expect(approve).toBeDisabled();
+      await waitFor(() => expect(finish).toBeDefined());
+      expect(approve).toBeDisabled();
+      await act(async () => finish());
+      expect(approve).toBeEnabled();
+    }
   });
 
   it("requires all review checks before approving a specific document", async () => {

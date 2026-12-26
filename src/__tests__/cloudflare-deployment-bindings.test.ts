@@ -2,10 +2,32 @@ import { describe, expect, it } from "vitest";
 import {
   activeVersionIds,
   inspectSecretBindings,
+  requiredArchiveSecrets,
   inspectPublicBindings,
 } from "../../scripts/lib/cloudflare-deployment-bindings.mjs";
 
 describe("deployed Worker security gate", () => {
+  it("requires four private archive bindings outside staging, including the default Worker", () => {
+    const names = [
+      "SECURITY_LOG_BUCKET",
+      "SECURITY_LOG_HASH_KEY",
+      "SECURITY_LOG_R2_ACCESS_KEY_ID",
+      "SECURITY_LOG_R2_SECRET_ACCESS_KEY",
+    ];
+    expect(requiredArchiveSecrets("staging")).toEqual([]);
+    for (const target of ["", "production"]) {
+      const required = requiredArchiveSecrets(target);
+      expect(inspectSecretBindings([], required, []).missing).toEqual(names);
+      expect(
+        inspectSecretBindings(
+          names.map((name) => ({ name, type: "plain_text" })),
+          required,
+          []
+        ).unsafe
+      ).toEqual(names);
+    }
+  });
+
   it("detects stale project/key pairs, missing selectors, wrong types and duplicate bindings without returning values", () => {
     const expected = {
       URL: "https://new.supabase.co",

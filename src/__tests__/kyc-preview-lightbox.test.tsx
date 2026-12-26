@@ -204,6 +204,19 @@ describe("KycPreviewLightbox", () => {
     });
   });
 
+  it("revokes the image URL when the queue removes the open lightbox", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      blob: () => Promise.resolve(new Blob(["img"], { type: "image/jpeg" })),
+    });
+    const view = render(
+      <KycPreviewLightbox open onOpenChange={vi.fn()} step={MOCK_STEP} artifact={MOCK_ARTIFACT} />
+    );
+    await waitFor(() => expect(mockCreateObjectURL).toHaveBeenCalled());
+    view.unmount();
+    expect(mockRevokeObjectURL).toHaveBeenCalledWith("blob:mock-lightbox-url");
+  });
+
   it("shows the account name and step type in header", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,
