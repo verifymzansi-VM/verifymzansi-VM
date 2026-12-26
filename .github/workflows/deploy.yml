@@ -745,10 +745,9 @@ jobs:
 
       # Compares the live sign-in settings with supabase/auth-settings.expected.json
       # through the Supabase Management API (one GET; it changes nothing). It
-      # needs the production secret SUPABASE_ACCESS_TOKEN; until the owner adds
-      # it, the step reports "not checked" and passes. A difference fails this
-      # run, naming each setting (never a live value); fix it in the dashboard,
-      # no rollback (docs/RUNBOOK.md, "Live sign-in settings check"). Like the
+      # requires the production secret SUPABASE_ACCESS_TOKEN.
+      # A difference fails the run and names the setting without live values.
+      # No rollback (docs/RUNBOOK.md, "Live sign-in settings check"). Like the
       # step above it runs after the rollback step, and also when the step above
       # fails, so both settings reports appear together.
       - name: Recheck live sign-in settings
@@ -760,10 +759,13 @@ jobs:
         run: pnpm auth:settings:check
 
       - name: Install Chromium for post-deploy verification
+        id: public-browser
+        if: ${{ !cancelled() && steps.auth-settings.outcome != 'skipped' }}
         uses: ./.github/actions/install-browsers
 
       - name: Verify public/auth pages in a real browser
         id: public-verify
+        if: ${{ !cancelled() && steps.public-browser.outcome == 'success' }}
         continue-on-error: true
         env:
           PUBLIC_VERIFY_REQUIRE_TURNSTILE: "1"

@@ -126,9 +126,7 @@ export function buildCsp(
     `media-src ${[...new Set(mediaSrcValues)].join(" ")}`,
     "font-src 'self'",
     connectSrc,
-    // blob: lets staff read decrypted PDF evidence in an iframe (KYC and CIPC
-    // case files are fetched, then shown from a same-origin blob URL).
-    `frame-src https://challenges.cloudflare.com blob:${options?.allowIdentityCheckFrame ? ` ${IDENTITY_CHECK_FRAME_ORIGIN}` : ""}`,
+    `frame-src https://challenges.cloudflare.com${options?.allowIdentityCheckFrame ? ` ${IDENTITY_CHECK_FRAME_ORIGIN}` : ""}`,
     "form-action 'self'",
     "worker-src 'self' blob:",
   ];

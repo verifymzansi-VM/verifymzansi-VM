@@ -134,13 +134,7 @@ const WORKER_BINDINGS = [
   "RATE_LIMITER_API_KEY",
   "TURNSTILE_SECRET_KEY",
 ];
-const BACKUP_STORAGE = [
-  "BACKUP_R2_ACCESS_KEY_ID",
-  "BACKUP_R2_SECRET_ACCESS_KEY",
-  "R2_ACCESS_KEY_ID",
-  "R2_ACCOUNT_ID",
-  "R2_SECRET_ACCESS_KEY",
-];
+const BACKUP_STORAGE = ["BACKUP_R2_ACCESS_KEY_ID", "BACKUP_R2_SECRET_ACCESS_KEY", "R2_ACCOUNT_ID"];
 
 // Every job in these workflows, its environment, and the only steps (by id)
 // allowed secrets, each pinned to its exact set of secret names. Add or widen
@@ -494,7 +488,7 @@ describe("production secrets reach only the steps that use them", () => {
     }
   });
 
-  it("backups never hand the app's storage key to the AWS CLI directly", () => {
+  it("backup jobs use only their own storage credentials", () => {
     for (const [file, jobName] of [
       ["database-backup.yml", "backup"],
       ["backup-freshness.yml", "stored-backup"],
@@ -503,8 +497,8 @@ describe("production secrets reach only the steps that use them", () => {
         ["upload", "newest-backup"].includes(step.id ?? "")
       )!;
       expect(storage.env?.AWS_ACCESS_KEY_ID, file).toBeUndefined();
-      expect(storage.env?.LEGACY_R2_ACCESS_KEY_ID, file).toBe("${{ secrets.R2_ACCESS_KEY_ID }}");
-      expect(storage.run, file).toContain("::warning::Backups still use the app's storage key");
+      expect(JSON.stringify(storage), file).not.toMatch(/LEGACY_|secrets\.R2_(?:ACCESS|SECRET)/);
+      expect(storage.run, file).toContain('AWS_ACCESS_KEY_ID="$BACKUP_R2_ACCESS_KEY_ID"');
     }
   });
 });
@@ -580,18 +574,11 @@ describe("protected environments across every workflow", () => {
 });
 
 describe("where each secret lives (docs/RUNBOOK.md, 'Where secrets live')", () => {
-  // Which environments read each secret, across every workflow. The backup
-  // jobs' transitional fallback to the app's storage key does not count: it
-  // stops resolving, as intended, once that key moves to `production`.
   const readers = new Map<string, Set<string>>();
   for (const file of readdirSync(WORKFLOWS)) {
     for (const job of Object.values(load(file).jobs ?? {})) {
       const where = environmentName(job.environment) ?? "repository";
-      const counted = structuredClone(job);
-      for (const step of counted.steps ?? [])
-        for (const key of Object.keys(step.env ?? {}))
-          if (key.startsWith("LEGACY_")) delete step.env![key];
-      for (const [, name] of JSON.stringify(counted).matchAll(/secrets\.([A-Z][A-Z0-9_]*)/g)) {
+      for (const [, name] of JSON.stringify(job).matchAll(/secrets\.([A-Z][A-Z0-9_]*)/g)) {
         if (name === "GITHUB_TOKEN") continue;
         readers.set(name, new Set([...(readers.get(name) ?? []), where]));
       }

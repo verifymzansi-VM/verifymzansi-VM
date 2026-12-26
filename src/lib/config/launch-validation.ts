@@ -495,17 +495,15 @@ export function validateLaunchConfiguration(
         checks,
         "KYC provider",
         "pass",
-        "KYC_PROVIDER=manual: every identity check goes to staff review"
+        "KYC_PROVIDER=manual. Confirm the active identity-check mode in the foundation settings."
       );
     } else {
-      // No provider integration is built, so the value changes nothing:
-      // identity checks still go to staff review. The value itself is not
-      // repeated (it is free text from the environment).
+      // The legacy flag is free text. Never repeat its value.
       addCheck(
         checks,
         "KYC provider",
         "warn",
-        "KYC_PROVIDER names a provider with no integration; identity checks still go to staff review. Set KYC_PROVIDER=manual"
+        "KYC_PROVIDER does not select the foundation identity-check mode. Use manual for this legacy setting."
       );
     }
   }

@@ -61,6 +61,10 @@ vi.mock("@/components/ui/card", () => ({
 }));
 
 vi.mock("lucide-react", () => ({
+  Plus: () => null,
+  Minus: () => null,
+  ChevronLeft: () => null,
+  ChevronRight: () => null,
   Loader2: () => React.createElement("span", null, "loading"),
   FileText: () => React.createElement("span", null, "file"),
   AlertTriangle: () => React.createElement("span", null, "alert"),
@@ -144,6 +148,19 @@ function renderViewer(props: Partial<React.ComponentProps<typeof KycComparisonVi
 const checkAllReviewChecks = () =>
   screen.getAllByRole("checkbox").forEach((checkbox) => fireEvent.click(checkbox));
 
+vi.mock("unpdf/pdfjs", () => ({
+  getDocument: () => ({
+    destroy: vi.fn(),
+    promise: Promise.resolve({
+      numPages: 2,
+      getPage: async () => ({
+        getViewport: () => ({ width: 500, height: 700 }),
+        render: () => ({ promise: Promise.resolve(), cancel: vi.fn() }),
+      }),
+    }),
+  }),
+}));
+
 describe("KycComparisonViewer", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -162,8 +179,8 @@ describe("KycComparisonViewer", () => {
     });
     const review = vi.fn();
     renderViewer({ onReviewStep: review, reviewableSteps: ["id_doc", "selfie"] });
-    await waitFor(() => expect(screen.getByTitle("ID document").tagName).toBe("IFRAME"));
-    expect(mockCreateObjectURL).toHaveBeenCalledTimes(2);
+    expect((await screen.findByRole("img", { name: "Page 1" })).tagName).toBe("CANVAS");
+    expect(mockCreateObjectURL).toHaveBeenCalledTimes(1);
     expect(screen.getByAltText("Selfie")).toBeInTheDocument();
     expect(screen.getByText(`Identity comparison: ${SUBJECT_LABEL}`)).toBeInTheDocument();
     expect(
@@ -171,7 +188,6 @@ describe("KycComparisonViewer", () => {
     ).toBeInTheDocument();
     const approve = screen.getByRole("button", { name: "Approve ID" });
     expect(approve).toBeDisabled();
-    fireEvent.load(screen.getByTitle("ID document"));
     fireEvent.load(screen.getByAltText("Selfie"));
     checkAllReviewChecks();
     expect(

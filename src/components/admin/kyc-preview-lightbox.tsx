@@ -1,4 +1,5 @@
 "use client";
+import { DocumentPreview } from "./document-preview";
 import { privateRequest } from "@/lib/verification/private-request";
 import {
   asksForNewerCode,
@@ -135,7 +136,7 @@ export function KycPreviewLightbox({
   onDecisionComplete,
   onCompare,
 }: KycPreviewLightboxProps) {
-  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [preview, setPreview] = useState<string | Blob | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needsCode, setNeedsCode] = useState(false);
@@ -216,9 +217,10 @@ export function KycPreviewLightbox({
         if (cachedBlob) {
           if (!cancelled) {
             receiveInspected(cachedBlob);
-            const cachedUrl = URL.createObjectURL(cachedBlob);
-            setBlobUrl((prev) => {
-              if (prev) URL.revokeObjectURL(prev);
+            const cachedUrl =
+              cachedBlob.type === "application/pdf" ? cachedBlob : URL.createObjectURL(cachedBlob);
+            setPreview((prev) => {
+              if (typeof prev === "string") URL.revokeObjectURL(prev);
               return cachedUrl;
             });
           }
@@ -314,9 +316,9 @@ export function KycPreviewLightbox({
         const blob = evidenceResult.blob;
         if (!cancelled) {
           receiveInspected(blob);
-          const url = URL.createObjectURL(blob);
-          setBlobUrl((prev) => {
-            if (prev) URL.revokeObjectURL(prev);
+          const url = blob.type === "application/pdf" ? blob : URL.createObjectURL(blob);
+          setPreview((prev) => {
+            if (typeof prev === "string") URL.revokeObjectURL(prev);
             return url;
           });
         }
@@ -343,21 +345,21 @@ export function KycPreviewLightbox({
 
   // Revoke blob when lightbox closes
   useEffect(() => {
-    if (!open && blobUrl) {
+    if (!open && preview) {
       queueMicrotask(() => {
-        URL.revokeObjectURL(blobUrl);
-        setBlobUrl(null);
+        if (typeof preview === "string") URL.revokeObjectURL(preview);
+        setPreview(null);
       });
     }
-  }, [open, blobUrl]);
+  }, [open, preview]);
 
   // Clear the visible URL while backgrounded, then reload automatically when
   // the reviewer returns. Cached blobs make this immediate in the common case.
   useEffect(() => {
     function handleVisibility() {
-      if (document.hidden && blobUrl) {
-        URL.revokeObjectURL(blobUrl);
-        setBlobUrl(null);
+      if (document.hidden && preview) {
+        if (typeof preview === "string") URL.revokeObjectURL(preview);
+        setPreview(null);
         setError(null);
       } else if (!document.hidden && open) {
         returnedRef.current = true;
@@ -366,20 +368,20 @@ export function KycPreviewLightbox({
     }
     document.addEventListener("visibilitychange", handleVisibility);
     return () => document.removeEventListener("visibilitychange", handleVisibility);
-  }, [blobUrl, open]);
+  }, [preview, open]);
 
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
   }, []);
 
   const retryDocumentLoad = useCallback(() => {
-    if (blobUrl) {
-      URL.revokeObjectURL(blobUrl);
-      setBlobUrl(null);
+    if (preview) {
+      if (typeof preview === "string") URL.revokeObjectURL(preview);
+      setPreview(null);
     }
     setError(null);
     setVisibilityReloadToken((token) => token + 1);
-  }, [blobUrl]);
+  }, [preview]);
 
   const handleZoomChange = useCallback((targetZoom: number) => {
     const boundedZoom = Math.min(3, Math.max(0.5, targetZoom));
@@ -575,9 +577,9 @@ export function KycPreviewLightbox({
             </div>
           )}
 
-          {blobUrl && !loading && !error && (
+          {preview && !loading && !error && (
             <div className="relative">
-              {isImage && (
+              {isImage && typeof preview === "string" && (
                 <div
                   className={`min-h-[30dvh] overflow-auto p-4 ${
                     zoom > 1 ? "cursor-grab active:cursor-grabbing" : ""
@@ -592,7 +594,7 @@ export function KycPreviewLightbox({
                     <div className={`shrink-0 ${getKycZoomWidthClass(zoom)}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={blobUrl}
+                        src={preview}
                         alt={`Evidence: ${kycStepLabel(step.step_type)}`}
                         className="h-auto w-full max-w-none rounded object-contain select-none pointer-events-none"
                         draggable={false}
@@ -603,11 +605,14 @@ export function KycPreviewLightbox({
               )}
 
               {isPdf && (
-                <iframe
-                  src={blobUrl}
-                  title={`Evidence: ${kycStepLabel(step.step_type)}`}
-                  className="h-[60vh] w-full"
-                />
+                <div className="flex w-full flex-col h-[60vh]">
+                  {typeof preview !== "string" && (
+                    <DocumentPreview
+                      pdfBlob={preview}
+                      label={`Evidence: ${kycStepLabel(step.step_type)}`}
+                    />
+                  )}
+                </div>
               )}
 
               {!isImage && !isPdf && (

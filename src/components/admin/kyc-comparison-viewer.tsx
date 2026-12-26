@@ -1,4 +1,5 @@
 "use client";
+import { DocumentPreview } from "./document-preview";
 
 import { nativeIdentityScopeSchema } from "@/lib/admin/native-identity-review";
 import { fetchStaffEvidence } from "@/lib/auth/staff-evidence-fetch";
@@ -153,7 +154,7 @@ function ComparisonSession({
   const [reviewChecks, setReviewChecks] = useState<string[]>([]);
   const [reviewSubjectLabel, setReviewSubjectLabel] = useState(displayName);
   const [artifacts, setArtifacts] = useState<Artifact[]>([]);
-  const [blobUrls, setBlobUrls] = useState<Record<string, string>>({});
+  const [previews, setPreviews] = useState<Record<string, string | Blob>>({});
   const [artifactErrors, setArtifactErrors] = useState<Record<string, string>>({});
   const [riskSignals, setRiskSignals] = useState<RiskSignal[]>([]);
   const [providerResults, setProviderResults] = useState<ProviderResult[]>([]);
@@ -199,8 +200,8 @@ function ComparisonSession({
     const createdUrls: string[] = [];
     const makeObjectUrl = (blob: Blob) => {
       if (cancelled || document.hidden) return null;
-      const url = URL.createObjectURL(blob);
-      createdUrls.push(url);
+      const url = blob.type === "application/pdf" ? blob : URL.createObjectURL(blob);
+      if (typeof url === "string") createdUrls.push(url);
       return url;
     };
 
@@ -208,7 +209,7 @@ function ComparisonSession({
       setLoading(true);
       setError(null);
       setArtifacts([]);
-      setBlobUrls({});
+      setPreviews({});
       setArtifactErrors({});
       setRiskSignals([]);
       setProviderResults([]);
@@ -285,7 +286,7 @@ function ComparisonSession({
         );
         setIdentityCheckUnavailable(meta.identityCheckUnavailable === true);
 
-        const urls: Record<string, string> = {};
+        const urls: Record<string, string | Blob> = {};
         const errors: Record<string, string> = {};
         const inspected = await Promise.all(
           sorted.map(async (artifact) => {
@@ -320,7 +321,7 @@ function ComparisonSession({
         );
         if (cancelled) return;
         setArtifacts(inspected);
-        setBlobUrls(urls);
+        setPreviews(urls);
         setArtifactErrors(errors);
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load documents");
@@ -457,7 +458,7 @@ function ComparisonSession({
 
   const previewsReady =
     comparisonArtifacts.length === 2 &&
-    comparisonArtifacts.every((a) => blobUrls[a.id] && loaded[a.id] && !artifactErrors[a.id]);
+    comparisonArtifacts.every((a) => previews[a.id] && loaded[a.id] && !artifactErrors[a.id]);
 
   function setPanelZoomLevel(
     stepType: string,
@@ -534,16 +535,16 @@ function ComparisonSession({
       );
     }
 
-    const blobUrl = blobUrls[artifact.id];
+    const preview = previews[artifact.id];
     const artifactError = artifactErrors[artifact.id];
     const zoomLevel = panelZoom[artifact.step_type] ?? 1;
-    const canZoom = artifact.content_type?.startsWith("image");
+    const canZoom = artifact.content_type?.startsWith("image") && typeof preview === "string";
     const markReady = () => setLoaded((prev) => ({ ...prev, [artifact.id]: true }));
     const failedPreview = () => {
       setReviewChecks([]);
       setArtifactErrors((prev) => ({
         ...prev,
-        [artifact.id]: "This photo could not be displayed.",
+        [artifact.id]: "This file could not be displayed.",
       }));
     };
 
@@ -613,7 +614,7 @@ function ComparisonSession({
                 Reload both photos
               </Button>
             </div>
-          ) : blobUrl ? (
+          ) : preview ? (
             <div
               style={{ height: viewMode === "compare" ? "clamp(31dvh, 60vw, 45dvh)" : "55dvh" }}
               className={`overflow-auto overscroll-contain rounded-lg bg-muted ${
@@ -635,14 +636,14 @@ function ComparisonSession({
               onMouseUp={handlePanelMouseUp}
               onMouseLeave={handlePanelMouseUp}
             >
-              {artifact.content_type?.startsWith("image") ? (
+              {artifact.content_type?.startsWith("image") && typeof preview === "string" ? (
                 <div className="h-full w-full">
                   <div
                     style={{ height: zoomLevel * 100 + "%" }}
                     className={`relative mx-auto ${getKycZoomWidthClass(zoomLevel)}`}
                   >
                     <Image
-                      src={blobUrl}
+                      src={preview}
                       alt={getStepLabel(artifact.step_type)}
                       width={1200}
                       height={900}
@@ -656,13 +657,16 @@ function ComparisonSession({
                   </div>
                 </div>
               ) : artifact.content_type === "application/pdf" ? (
-                // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Load completion gates approval.
-                <iframe
-                  src={blobUrl}
-                  title={getStepLabel(artifact.step_type)}
-                  onLoad={markReady}
-                  className="h-full w-full border-0"
-                />
+                <div className="flex w-full flex-col h-full">
+                  {typeof preview !== "string" && (
+                    <DocumentPreview
+                      pdfBlob={preview}
+                      label={getStepLabel(artifact.step_type)}
+                      onOpened={markReady}
+                      onFailure={failedPreview}
+                    />
+                  )}
+                </div>
               ) : (
                 <div className="flex flex-col items-center justify-center p-8 text-center">
                   <FileText className="mb-2 h-12 w-12 text-muted-foreground" />

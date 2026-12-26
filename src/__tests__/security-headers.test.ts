@@ -159,7 +159,7 @@ describe("buildCsp", () => {
 
   it("includes Cloudflare Turnstile in frame-src and script-src", () => {
     const csp = buildCsp(null);
-    expect(csp).toContain("frame-src https://challenges.cloudflare.com blob:");
+    expect(csp).toContain("frame-src https://challenges.cloudflare.com;");
     expect(csp).toContain("https://challenges.cloudflare.com");
   });
 });
@@ -268,7 +268,7 @@ describe("withSecurityHeaders", () => {
       const response = withSecurityHeaders(createRequest(path), NextResponse.next());
       expect(response.headers.get("Permissions-Policy")).toBe(IDENTITY_CHECK_PERMISSIONS_POLICY);
       expect(response.headers.get("Content-Security-Policy")).toContain(
-        "frame-src https://challenges.cloudflare.com blob: https://verify.didit.me;"
+        "frame-src https://challenges.cloudflare.com https://verify.didit.me;"
       );
     }
     // The camera only: the microphone stays off for the frame too.

@@ -188,7 +188,7 @@ describe("launch validation", () => {
     );
   });
 
-  it("warns, without failing, when KYC_PROVIDER names a provider with no integration", () => {
+  it("warns, without failing, when KYC_PROVIDER has an unexpected value", () => {
     const summary = validateLaunchConfiguration(
       {
         ...BASE_ENV,
@@ -203,7 +203,7 @@ describe("launch validation", () => {
         name: "KYC provider",
         status: "warn",
         detail:
-          "KYC_PROVIDER names a provider with no integration; identity checks still go to staff review. Set KYC_PROVIDER=manual",
+          "KYC_PROVIDER does not select the foundation identity-check mode. Use manual for this legacy setting.",
       })
     );
     expect(JSON.stringify(summary)).not.toContain("KYC_WEBHOOK_SECRET");

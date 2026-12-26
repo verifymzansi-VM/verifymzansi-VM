@@ -84,12 +84,12 @@ describe("check-auth-settings", () => {
     assert.equal(result.out.filter((line) => line.startsWith("::error")).length, 3);
   });
 
-  it("reports 'not checked' and passes when the token is missing, without calling the API", async () => {
+  it("reports 'not checked' and fails when the token is missing, without calling the API", async () => {
     for (const token of [undefined, "", "   "]) {
       const result = await run({ token });
-      assert.equal(result.code, 0);
+      assert.equal(result.code, 1);
       assert.equal(result.calls.length, 0);
-      assert.match(result.text, /::warning title=Sign-in settings not checked::/);
+      assert.match(result.text, /::error title=Sign-in settings not checked::/);
       assert.match(result.summary.join("\n"), /not checked/);
     }
   });

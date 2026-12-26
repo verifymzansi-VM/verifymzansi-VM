@@ -491,11 +491,17 @@ export function EvidenceDeskClient({
                       onPreviewReady={() =>
                         setReadyImages((prev) => ({ ...prev, [idArtifact.id]: true }))
                       }
+                      onPreviewFailure={() =>
+                        setReadyImages((prev) => ({ ...prev, [idArtifact.id]: false }))
+                      }
                     />
                     <EvidenceViewer
                       key={selfieArtifact.id}
                       onPreviewReady={() =>
                         setReadyImages((prev) => ({ ...prev, [selfieArtifact.id]: true }))
+                      }
+                      onPreviewFailure={() =>
+                        setReadyImages((prev) => ({ ...prev, [selfieArtifact.id]: false }))
                       }
                       artifact={selfieArtifact}
                       onInspected={recordInspectedArtifact}

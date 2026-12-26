@@ -69,15 +69,15 @@ describe("Health storage route", () => {
 
     expect(response.status).toBe(200);
     const payload = await response.json();
-    expect(payload).toEqual(
-      expect.objectContaining({
-        timestamp: expect.any(String),
-        processEnv: expect.objectContaining({
-          hasAccountId: expect.any(Boolean),
-          hasAccessKey: expect.any(Boolean),
-          hasSecretKey: expect.any(Boolean),
-        }),
-      })
-    );
+    expect(payload).toEqual({
+      timestamp: expect.any(String),
+      processEnv: {
+        hasAccountId: expect.any(Boolean),
+        hasAccessKey: expect.any(Boolean),
+        hasSecretKey: expect.any(Boolean),
+      },
+      privateBucketConfigured: expect.any(Boolean),
+      publicBucketConfigured: expect.any(Boolean),
+    });
   });
 });
